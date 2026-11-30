@@ -237,20 +237,28 @@ export default function ProfileTab({
               <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
             ) : positionTab === "Closed" && closedPositions.length > 0 ? (
               <ul className="space-y-2">
-                {closedPositions.map((position) => (
-                  <li key={position.id}>
-                    <button type="button" onClick={() => onOpenPosition(position.marketId)} className="flex w-full items-center gap-3 rounded-[18px] bg-white/75 p-3 text-left transition-transform motion-safe:active:scale-[0.97]">
-                      {position.image && <Image src={position.image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />}
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-sm font-semibold leading-tight">{position.title}</span>
-                        <span className="mt-1.5 block text-xs font-semibold tabular-nums">{dollars.format(position.stake)} → {dollars.format(position.payout)}</span>
-                      </span>
-                      <span className="shrink-0 text-right text-xs leading-tight text-black/55">
-                        Cashed<br />out
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {closedPositions.map((position) => {
+                  const stake = dollars.format(position.stake);
+                  const payout = dollars.format(position.payout);
+                  const payoutColor = payout === stake ? undefined : profitTextColor(position.payout - position.stake);
+
+                  return (
+                    <li key={position.id}>
+                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="flex w-full items-center gap-3 rounded-[18px] bg-white/75 p-3 text-left transition-transform motion-safe:active:scale-[0.97]">
+                        {position.image && <Image src={position.image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />}
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 text-sm font-semibold leading-tight">{position.title}</span>
+                          <span className="mt-1.5 block text-xs font-semibold tabular-nums">
+                            {stake} → <span style={{ color: payoutColor }}>{payout}</span>
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-center text-xs leading-tight text-black/55">
+                          Cashed<br />out
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="py-12 text-center text-[16px] font-medium text-black/50">
