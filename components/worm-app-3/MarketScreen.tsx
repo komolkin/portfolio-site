@@ -1144,8 +1144,8 @@ export default function MarketScreen({
                 className={MARKET_HEADER_BUTTON}
               >
                 <svg {...MARKET_HEADER_ICON}>
-                  <path d="M10 12V2.5m-3 3 3-3 3 3" />
-                  <path d="M6.5 8H5a1.5 1.5 0 0 0-1.5 1.5V16A1.5 1.5 0 0 0 5 17.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 15 8h-1.5" />
+                  <path d="M10 12.5v-10M6.5 6l3.5-3.5L13.5 6" />
+                  <path d="M2.5 10.5v3.75a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3V10.5" />
                 </svg>
               </button>
             </div>
