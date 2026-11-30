@@ -3,11 +3,11 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import type { ComboSheetPick } from "./ComboSheet";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { ComboPickEmblem, type ComboSheetPick } from "./ComboSheet";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
-import { cashOutValue, PositionValueSummary, type PlacedPosition } from "./PositionFooter";
+import { cashOutValue, PositionProgress, PositionValueSummary, type PlacedPosition } from "./PositionFooter";
 import { SHEET_ENTER_SPRING } from "./sheetMotion";
 
 export type PlacedCombo = {
@@ -30,6 +30,56 @@ const signedDollarFormat = {
   ...dollarFormat, signDisplay: "exceptZero", minimumFractionDigits: 0, maximumFractionDigits: 2,
 } as const;
 
+function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
+  const preview = combo.picks.slice(0, 3);
+  const remaining = combo.picks.length - preview.length;
+  const combinedChance = combo.picks.reduce((chance, pick) => chance * ((pick.percent ?? 50) / 100), 100);
+
+  return (
+    <details className="group rounded-[18px] bg-black/[0.04]">
+      <summary className="grid cursor-pointer list-none grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] p-3 transition-colors hover:bg-black/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+        <span className="row-span-2 grid size-14 grid-cols-2 grid-rows-2 gap-1 rounded-lg bg-black/[0.06] p-1" aria-hidden="true">
+          {preview.map((pick) => (
+            <span key={pick.id} className="overflow-hidden rounded-md [&>*]:rounded-none">
+              <ComboPickEmblem {...pick} size={22} />
+            </span>
+          ))}
+          {remaining > 0 && (
+            <span className="grid place-items-center rounded-md bg-black/[0.08] text-[8px] font-semibold leading-none text-black/70">
+              +{remaining}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 text-sm font-semibold leading-tight">{combo.picks.length}-pick combo</span>
+        <span className="grid size-7 place-items-center self-start rounded-full bg-black/[0.06] text-black/65">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          >
+            <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span className="col-span-2 col-start-2 min-w-0">
+          <PositionProgress stake={combo.stake} value={combo.payout} currentPercent={combinedChance} compact />
+        </span>
+      </summary>
+      <ul className="mx-3 space-y-2.5 border-t border-black/[0.08] py-3">
+        {combo.picks.map((pick) => (
+          <li key={pick.id} className="flex items-start gap-2.5">
+            <ComboPickEmblem {...pick} size={32} />
+            <div className="min-w-0 flex-1">
+              {pick.subtitle && <p className="text-sm font-medium leading-tight">{pick.subtitle}</p>}
+              <p className="mt-0.5 text-xs font-semibold tabular-nums text-black/60">{pick.label}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function PositionsSheet({
   open, realizedProfit, positions, combos, onClose, onOpenPosition,
 }: {
@@ -41,16 +91,21 @@ export default function PositionsSheet({
   onOpenPosition: (marketId: string) => void;
 }) {
   const reducedMotion = useReducedMotion();
+  const listScrollTop = useMotionValue(0);
+  const topFadeOpacity = useTransform(listScrollTop, [0, 24], [0, 1]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      listScrollTop.set(0);
+      return;
+    }
     closeButtonRef.current?.focus({ preventScroll: true });
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open, onClose]);
+  }, [open, onClose, listScrollTop]);
 
   let openPositionsValue = 0;
   let unrealizedProfit = 0;
@@ -87,33 +142,43 @@ export default function PositionsSheet({
             exit={{ y: "100%" }}
             transition={reducedMotion ? { duration: 0 } : SHEET_ENTER_SPRING}
           >
-            <header className="relative shrink-0 px-5 pb-5 pt-2 text-center [--number-flow-mask-height:0em]">
+            <header className="relative z-10 shrink-0 px-5 pb-3 pt-2 text-center">
               <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
               <button ref={closeButtonRef} type="button" aria-label="Close positions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                 <CloseIcon />
               </button>
               <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Positions</h2>
-              <p className="mt-6 text-[48px] font-semibold leading-none tracking-tight tabular-nums">
-                <span className="sr-only">Open positions value: </span>
-                <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
-              </p>
-              <p className="mt-2 text-[15px] font-semibold tabular-nums text-black/55">
-                <NumberFlow
-                  value={profit}
-                  locales="en-US"
-                  format={signedDollarFormat}
-                  trend={0}
-                  className={`transition-colors motion-reduce:transition-none ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}
-                /> in 24h
-              </p>
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-transparent"
+                style={{ opacity: topFadeOpacity }}
+              />
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2">
+            <div
+              onScroll={(event) => listScrollTop.set(event.currentTarget.scrollTop)}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]"
+            >
+              <div className="mb-3 flex h-[116px] flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
+                <p className="whitespace-nowrap text-[48px] font-semibold leading-none tracking-tight tabular-nums">
+                  <span className="sr-only">Open positions value: </span>
+                  <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
+                </p>
+                <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
+                  <NumberFlow
+                    value={profit}
+                    locales="en-US"
+                    format={signedDollarFormat}
+                    trend={0}
+                    className={`transition-colors motion-reduce:transition-none ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}
+                  /> 24h
+                </p>
+              </div>
               {positions.length || combos.length ? (
                 <ul className="space-y-2">
                   {positions.map(({ position, title, image, currentPercent }) => (
                     <li key={position.marketId}>
-                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-colors hover:bg-black/[0.07]">
-                        <Image src={image} alt="" width={44} height={44} className="row-span-2 size-11 rounded-xl object-cover" />
+                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-colors hover:bg-black/[0.07]">
+                        <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
                         <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
                         <span className="self-start pl-1 pr-1 pt-0.5">
                           <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
@@ -125,15 +190,8 @@ export default function PositionsSheet({
                     </li>
                   ))}
                   {combos.map((combo) => (
-                    <li key={combo.id} className="rounded-[18px] bg-black/[0.04] p-4">
-                      <div className="flex items-center justify-between gap-3 text-sm font-semibold">
-                        <span>{combo.picks.length}-pick combo</span>
-                        <span className="tabular-nums">{dollars.format(combo.stake)} staked</span>
-                      </div>
-                      <ul className="mt-2 space-y-1 text-sm text-black/65">
-                        {combo.picks.map((pick) => <li key={pick.id}>{pick.label} · {pick.subtitle}</li>)}
-                      </ul>
-                      <p className="mt-2 text-sm font-semibold tabular-nums">{dollars.format(combo.payout)} to win</p>
+                    <li key={combo.id}>
+                      <ComboPositionCard combo={combo} />
                     </li>
                   ))}
                 </ul>

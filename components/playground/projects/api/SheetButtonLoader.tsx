@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 
+export const CONFIRM_LOADER_MS = 2000;
+
 type LoaderOrigin = CSSProperties & {
   "--confirm-x": string;
   "--confirm-y": string;

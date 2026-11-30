@@ -128,13 +128,12 @@ function FlowUsd({
   value: number;
   className?: string;
   centsClassName?: string;
-  /** When true and value is under $100, render dimmable cents. */
+  /** Render dimmable cents. */
   showCents?: boolean;
 }) {
   const safe = Math.max(0, Number.isFinite(value) ? value : 0);
-  const withCents = showCents && safe < 100;
 
-  if (!withCents) {
+  if (!showCents) {
     return (
       <span className={`inline-flex items-baseline ${className ?? ""}`}>
         $
@@ -181,19 +180,12 @@ function FlowUsd({
   );
 }
 
-function FlowPercent({
-  value,
-  className,
-}: {
-  value: number;
-  className?: string;
-}) {
+function FlowPercent({ value }: { value: number }) {
   return (
     <NumberFlow
       value={Math.round(value)}
       suffix="%"
       trend={0}
-      className={className}
       style={nfMaskStyle}
     />
   );
@@ -210,15 +202,46 @@ export function PositionValueSummary({
   video?: boolean;
   compact?: boolean;
 }) {
+  return (
+    <PositionProgress
+      stake={position.stake}
+      value={cashOutValue(position, currentPercent)}
+      currentPercent={currentPercent}
+      entryPercent={position.entryPercent}
+      video={video}
+      compact={compact}
+    />
+  );
+}
+
+export function PositionProgress({
+  stake,
+  value,
+  currentPercent,
+  entryPercent,
+  video = false,
+  compact = false,
+}: {
+  stake: number;
+  value: number;
+  currentPercent: number;
+  /** Omit for a potential payout with no live cash-out quote. */
+  entryPercent?: number;
+  video?: boolean;
+  compact?: boolean;
+}) {
+  const quotedPayout = entryPercent === undefined;
   const displayPercent = Math.round(currentPercent);
-  const stakeLabel = formatCashUsd(position.stake);
-  // Mark-to-market: equals stake near entry, reaches full to-win only at 100%.
-  const valueNow = cashOutValue(position, currentPercent);
-  const valueLabel = formatCashUsdPrecise(valueNow);
-  const fill = Math.max(4, Math.min(100, currentPercent));
-  const entryMark = Math.max(1, Math.min(99, position.entryPercent));
-  const entryOverFill = entryMark <= fill;
-  const pnl = valueNow - position.stake;
+  const percentLabel = quotedPayout && currentPercent < 10
+    ? currentPercent < 0.1 ? "<0.1%" : `${Number(currentPercent.toFixed(1))}%`
+    : `${displayPercent}%`;
+  const stakeLabel = formatCashUsd(stake);
+  const valueLabel = quotedPayout
+    ? value.toLocaleString("en-US", { style: "currency", currency: "USD" })
+    : formatCashUsdPrecise(value);
+  const fill = Math.max(quotedPayout ? 0 : 4, Math.min(100, currentPercent));
+  const entryMark = entryPercent === undefined ? undefined : Math.max(1, Math.min(99, entryPercent));
+  const pnl = quotedPayout ? 0 : value - stake;
   const fillColor =
     pnl > 0.005 ? YES_COLOR : pnl < -0.005 ? NO_COLOR : video ? "#fff" : "#000";
 
@@ -226,7 +249,7 @@ export function PositionValueSummary({
     <span
       className={`flex flex-col ${compact ? "mt-2 gap-1.5" : "gap-2"}`}
       role="group"
-      aria-label={`${stakeLabel} → ${valueLabel}, ${displayPercent}% chance`}
+      aria-label={`${stakeLabel} → ${valueLabel}${quotedPayout ? " to win" : ""}, ${percentLabel} chance`}
     >
       <span
         aria-hidden
@@ -234,19 +257,19 @@ export function PositionValueSummary({
       >
         <span className={`min-w-0 truncate font-semibold leading-none tabular-nums ${compact ? "text-xs" : "text-[16px]"}`}>
           <span className="inline-flex items-baseline gap-x-1.5 tracking-normal">
-            <FlowUsd value={position.stake} />
+            <FlowUsd value={stake} />
             <span className={video ? "text-white/55" : "text-black/45"}>→</span>
             <FlowUsd
-              value={valueNow}
-              showCents
+              value={value}
+              showCents={quotedPayout || value < 100}
               centsClassName={video ? "text-white/45" : "text-black/35"}
             />
+            {quotedPayout && <span className="font-medium text-black/55">to win</span>}
           </span>
         </span>
-        <FlowPercent
-          value={displayPercent}
-          className={`shrink-0 font-semibold tabular-nums ${compact ? "text-xs" : "text-[16px]"}`}
-        />
+        <span className={`shrink-0 font-semibold tabular-nums ${compact ? "text-xs" : "text-[16px]"}`}>
+          {quotedPayout ? percentLabel : <FlowPercent value={displayPercent} />}
+        </span>
       </span>
       <span
         className={`relative overflow-hidden rounded-full ${compact ? "h-1.5" : "h-4"} ${
@@ -256,14 +279,16 @@ export function PositionValueSummary({
       >
         <span
           className="absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-500 ease-out"
-          style={{ width: `${fill}%`, backgroundColor: fillColor }}
+          style={{ width: `${fill}%`, minWidth: quotedPayout && fill > 0 ? 3 : undefined, backgroundColor: fillColor }}
         />
-        <span
-          className={`absolute ${compact ? "inset-y-px" : "inset-y-1"} z-[1] w-px border-l border-dashed ${
-            entryOverFill ? "border-white/40" : video ? "border-white/45" : "border-black/25"
-          }`}
-          style={{ left: `${entryMark}%` }}
-        />
+        {entryMark !== undefined && (
+          <span
+            className={`absolute ${compact ? "inset-y-px" : "inset-y-1"} z-[1] w-px border-l border-dashed ${
+              entryMark <= fill ? "border-white/40" : video ? "border-white/45" : "border-black/25"
+            }`}
+            style={{ left: `${entryMark}%` }}
+          />
+        )}
       </span>
     </span>
   );

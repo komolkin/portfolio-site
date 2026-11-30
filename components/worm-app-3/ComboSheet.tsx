@@ -8,6 +8,7 @@ import {
   type PanInfo,
 } from "framer-motion";
 import Image from "next/image";
+import { GlimmScope, type GlimmScopeHandle } from "glimm/react";
 import {
   useEffect,
   useLayoutEffect,
@@ -18,8 +19,10 @@ import {
 } from "react";
 import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
-import { playComboPlace } from "@/lib/combo-sound";
 import { hapticSuccess, hapticTap } from "@/lib/haptics";
+import { playTradeConfirm, playTradeSuccess } from "./tradeSounds";
+import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "@/components/playground/projects/api/PositionSuccess";
+import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "@/components/playground/projects/api/SheetButtonLoader";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
 import {
   AmountKeypad,
@@ -70,7 +73,7 @@ function formatUsd(value: number) {
   });
 }
 
-function Emblem({
+export function ComboPickEmblem({
   logo,
   mark,
   label,
@@ -108,6 +111,8 @@ function Emblem({
 
 type Step = "build" | "amount" | "deposit" | "success";
 
+type ComboReceipt = { picks: ComboSheetPick[]; stake: number; payout: number; multiplier: number };
+
 export function ComboSheet({
   open,
   picks,
@@ -131,6 +136,14 @@ export function ComboSheet({
 }) {
   const [step, setStep] = useState<Step>("build");
   const [amountDigits, setAmountDigits] = useState("");
+  const [receipt, setReceipt] = useState<ComboReceipt | null>(null);
+  const [confirmOrigin, setConfirmOrigin] = useState<ReturnType<typeof getSheetButtonLoaderOrigin>>(null);
+  const confirmTimer = useRef<number | null>(null);
+  const successSweepRef = useRef<GlimmScopeHandle>(null);
+  const activeSweepRef = useRef<ReturnType<GlimmScopeHandle["play"]> | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
   const [buildHeight, setBuildHeight] = useState<number>();
   const handleRef = useRef<HTMLDivElement>(null);
@@ -159,7 +172,8 @@ export function ComboSheet({
   const stakeCap = Math.max(0, Math.min(STAKE_CAP, Math.floor(balance)));
   const needsDeposit = stakeCap === 0;
   const depositing = step === "deposit";
-  const stake = step === "success" ? Number(amountDigits) : Math.min(Number(amountDigits), stakeCap);
+  const success = step === "success";
+  const stake = Math.min(Number(amountDigits), stakeCap);
   const stakeValid = stake >= 1 && picks.length >= MIN_PICKS;
   const payout = stake * multiplier;
   const canStake = picks.length >= MIN_PICKS;
@@ -173,30 +187,75 @@ export function ComboSheet({
   pressKeyRef.current = pressKey;
   const stepRef = useRef(step);
   stepRef.current = step;
+  const closeCombo = () => {
+    if (confirmTimer.current !== null) return;
+    if (success) onClear({ silent: true });
+    onOpenChange(false);
+  };
+  const closeComboRef = useRef(closeCombo);
+  closeComboRef.current = closeCombo;
+
   const placeCombo = () => {
-    if (stepRef.current !== "amount" || !stakeValid || !onPlace(picks, stake, payout)) return;
-    stepRef.current = "success";
-    hapticSuccess();
-    playComboPlace();
-    setAmountDigits(String(stake));
-    setStep("success");
+    if (stepRef.current !== "amount" || !stakeValid || confirmTimer.current !== null) return;
+    const pending = { picks: [...picks], stake, payout, multiplier };
+    const origin = getSheetButtonLoaderOrigin(sheetRef.current, confirmButtonRef.current);
+    playTradeConfirm();
+    setConfirmOrigin(origin);
+
+    const complete = () => {
+      confirmTimer.current = null;
+      setConfirmOrigin(null);
+      if (!onPlace(pending.picks, pending.stake, pending.payout)) return;
+      stepRef.current = "success";
+      setReceipt(pending);
+      setStep("success");
+      hapticSuccess();
+      playTradeSuccess();
+    };
+
+    if (!origin) {
+      complete();
+      return;
+    }
+    confirmTimer.current = window.setTimeout(() => {
+      const stage = stageRef.current;
+      if (reducedMotion || !successSweepRef.current || !stage) {
+        complete();
+        return;
+      }
+      activeSweepRef.current = successSweepRef.current.play({
+        at: [stage.clientWidth / 2, stage.clientHeight - 20],
+        change: complete,
+      });
+    }, CONFIRM_LOADER_MS);
   };
   const placeComboRef = useRef(placeCombo);
   placeComboRef.current = placeCombo;
 
   useEffect(() => {
     if (!open) {
+      setConfirmOrigin(null);
+      setReceipt(null);
       setStep("build");
       setAmountDigits("");
       setCopied(false);
     }
+    return () => {
+      activeSweepRef.current?.cancel();
+      activeSweepRef.current = null;
+      if (confirmTimer.current !== null) {
+        window.clearTimeout(confirmTimer.current);
+        confirmTimer.current = null;
+      }
+    };
   }, [open]);
 
   useEffect(() => {
     if (!open || depositing) return;
     const onKey = (event: KeyboardEvent) => {
+      if (confirmTimer.current !== null) return;
       if (event.key === "Escape") {
-        onOpenChange(false);
+        closeComboRef.current();
         return;
       }
       if (stepRef.current !== "amount") return;
@@ -213,20 +272,22 @@ export function ComboSheet({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, depositing, onOpenChange]);
+  }, [open, depositing]);
 
   const share = async () => {
+    if (!receipt) return;
+    const title = `${receipt.picks.length}-pick combo`;
     const text = [
-      heading,
-      ...picks.map(
+      title,
+      ...receipt.picks.map(
         (pick) =>
           `${pick.label}${pick.percent != null ? ` · ${pick.percent}¢` : ""}`,
       ),
-      `${formatUsd(stake)} to win ${formatUsd(payout)}`,
+      `${formatUsd(receipt.stake)} to win ${formatUsd(receipt.payout)}`,
     ].join("\n");
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: heading, text });
+        await navigator.share({ title, text });
         return;
       }
       await navigator.clipboard.writeText(text);
@@ -244,11 +305,12 @@ export function ComboSheet({
       info.offset.y > DISMISS_OFFSET_PX ||
       info.velocity.y > DISMISS_VELOCITY
     ) {
-      onOpenChange(false);
+      closeCombo();
     }
   };
 
   const startSheetDrag = (event: ReactPointerEvent) => {
+    if (confirmTimer.current !== null) return;
     const target = event.target as HTMLElement;
     if (target.closest("button, input, textarea, a, [data-no-sheet-drag]")) {
       return;
@@ -262,22 +324,28 @@ export function ComboSheet({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className={`absolute inset-0 z-50 flex items-end justify-center text-black ${allo.className}`}
+          ref={stageRef}
+          className={`absolute inset-0 z-50 text-black ${allo.className}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
         >
+          <GlimmScope ref={successSweepRef} {...positionSuccessSweep} palette={positionSuccessPalette} brightness={1}>
+          <div className="relative flex h-full w-full items-end justify-center">
           <button
             type="button"
             aria-label="Close combo"
             className="absolute inset-0 bg-black/25"
-            onClick={() => onOpenChange(false)}
+            onClick={closeCombo}
+            disabled={confirmOrigin !== null}
           />
           <motion.div
+            ref={sheetRef}
             role="dialog"
             aria-modal
-            aria-label={depositing ? "Deposit" : "Combo"}
+            aria-busy={confirmOrigin !== null}
+            aria-label={depositing ? "Deposit" : success ? "Combo placed" : "Combo"}
             initial={{ y: "100%" }}
             animate={{ y: 0, height: building ? buildHeight ?? "auto" : sheetHeight }}
             exit={{ y: "100%" }}
@@ -293,8 +361,12 @@ export function ComboSheet({
             onDragEnd={onDragEnd}
             onPointerDown={startSheetDrag}
             style={{ maxHeight: sheetHeight }}
-            className="relative z-[1] flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-white text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
+            className={`relative z-[1] flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)] transition-colors duration-[600ms] ${success ? "bg-[#F3F3F5]" : "bg-white"}`}
           >
+            <div
+              aria-hidden
+              className={`pointer-events-none absolute inset-0 bg-[radial-gradient(140%_66%_at_50%_100%,rgba(0,213,75,0.28)_0%,rgba(0,213,75,0.12)_42%,transparent_80%)] transition-opacity duration-700 ease-out ${success ? "opacity-100" : "opacity-0"}`}
+            />
             <div ref={handleRef} className="flex shrink-0 touch-none justify-center pb-2 pt-2.5" aria-hidden>
               <span className="h-1 w-10 rounded-full bg-black/15" />
             </div>
@@ -312,63 +384,38 @@ export function ComboSheet({
               />
             ) : (
             <div
-              ref={scrollRef}
-              className={`h-full overflow-y-auto overscroll-contain ${building ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))]"}`}
+              ref={success ? undefined : scrollRef}
+              aria-hidden={confirmOrigin ? true : undefined}
+              className={`h-full ${success ? "" : "overflow-y-auto overscroll-contain"} ${building || success ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))]"} ${confirmOrigin ? "invisible pointer-events-none" : ""}`}
             >
-              {step === "success" ? (
-                <div className="flex min-h-full flex-col gap-3">
-                  <AmountSheetHeader title={`${picks.length}-pick combo placed`} />
+              {success && receipt && (
+                <PositionSuccess
+                  title="You predicted!"
+                  cost={receipt.stake.toLocaleString("en-US", { style: "currency", currency: "USD" })}
+                  detailLabel="Multiplier"
+                  detail={`${receipt.multiplier.toFixed(2)}x`}
+                  payout={receipt.payout.toLocaleString("en-US", { style: "currency", currency: "USD" })}
+                  onClose={closeCombo}
+                  onShare={() => void share()}
+                  shareLabel={copied ? "Copied" : "Share"}
+                  scrollRef={scrollRef}
+                >
                   <div className="flex justify-center">
-                    <span className="flex max-w-full">
-                      {picks.map((pick, index) => (
-                        <Emblem
-                          key={pick.id}
-                          logo={pick.logo}
-                          mark={pick.mark}
-                          label={pick.label}
-                          size={32}
-                          className={index === 0 ? "" : "-ml-2"}
-                        />
-                      ))}
-                    </span>
+                    {receipt.picks.map((pick, index) => (
+                      <ComboPickEmblem key={pick.id} logo={pick.logo} mark={pick.mark} label={pick.label} size={36} className={index === 0 ? "" : "-ml-2"} />
+                    ))}
                   </div>
-                  <div className="flex flex-1 flex-col items-center justify-center gap-0 rounded-xl px-3 py-10">
-                    <p className="text-base font-semibold leading-none text-black">
-                      <span className="tabular-nums">{formatUsd(stake)}</span>
-                      {" to win"}
-                    </p>
-                    <p
-                      className="mt-2 text-[64px] font-semibold leading-none tracking-tight tabular-nums"
-                      style={{ color: GREEN }}
-                    >
-                      {formatUsd(payout)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticTap();
-                      void share();
-                    }}
-                    className={`${PRIMARY_BTN} gap-2 bg-black text-white`}
-                  >
-                    {copied ? "Copied" : "Share"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticTap();
-                      onClear({ silent: true });
-                      setStep("build");
-                      setAmountDigits("");
-                      onOpenChange(false);
-                    }}
-                    className={SECONDARY_BTN}
-                  >
-                    New combo
-                  </button>
-                </div>
-              ) : null}
+                  <p className="mt-2.5 text-[16px] font-semibold leading-[1.25]">{receipt.picks.length}-pick combo</p>
+                  <ul className="mt-3 w-full space-y-1.5 text-left text-[13px]">
+                    {receipt.picks.map((pick) => (
+                      <li key={pick.id} className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 truncate" title={pick.label}>{pick.label}</span>
+                        <span className="shrink-0 font-semibold">{pick.subtitle}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </PositionSuccess>
+              )}
 
               {step === "amount" ? (
                 <div className="flex min-h-full flex-col gap-3">
@@ -379,7 +426,7 @@ export function ComboSheet({
                   <div className="flex justify-center">
                     <span className="flex max-w-full">
                       {picks.map((pick, index) => (
-                        <Emblem
+                        <ComboPickEmblem
                           key={pick.id}
                           logo={pick.logo}
                           mark={pick.mark}
@@ -469,6 +516,7 @@ export function ComboSheet({
                       tone="light"
                     />
                     <button
+                      ref={confirmButtonRef}
                       type="button"
                       disabled={!needsDeposit && !stakeValid}
                       onClick={needsDeposit ? () => setStep("deposit") : placeCombo}
@@ -479,7 +527,7 @@ export function ComboSheet({
                           : "bg-black/[0.06] text-black/30"
                       }`}
                     >
-                      {needsDeposit ? "Deposit" : stakeValid ? "Place combo" : "Enter amount"}
+                      {needsDeposit ? "Deposit" : stakeValid ? "Confirm" : "Enter amount"}
                     </button>
                   </div>
                 </div>
@@ -527,7 +575,7 @@ export function ComboSheet({
                               />
                             ) : null}
                             <div className="relative z-10 flex h-full items-center justify-center">
-                              <Emblem
+                              <ComboPickEmblem
                                 logo={pick.logo}
                                 mark={pick.mark}
                                 label={pick.label}
@@ -627,7 +675,10 @@ export function ComboSheet({
             </div>
             )}
             </SheetPager>
+            {confirmOrigin && <SheetButtonLoader origin={confirmOrigin} label="Confirming combo" />}
           </motion.div>
+          </div>
+          </GlimmScope>
         </motion.div>
       ) : null}
     </AnimatePresence>
