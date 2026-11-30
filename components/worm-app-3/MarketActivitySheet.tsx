@@ -4,86 +4,81 @@ import Image from "next/image";
 import { OutcomeSticker } from "./OutcomeSticker";
 import { cashOutValue } from "./PositionFooter";
 import { ProfileListSheet } from "./ProfileFollowSheet";
+import { getMarketActivityPositions } from "./marketActivity";
 import type { Market } from "./markets";
 
-type ActivityPosition = {
-  name: string;
-  avatar?: string;
-  outcome: "Yes" | "No";
-  stake: number;
-  entryPercent: number;
-};
-
-export const marketActivity: Partial<Record<string, readonly ActivityPosition[]>> = {
-  "coventry-ipswich": [
-    { name: "Tanya", avatar: "6", outcome: "Yes", stake: 15, entryPercent: 40 },
-    { name: "Leen", avatar: "leen", outcome: "No", stake: 25, entryPercent: 52 },
-    { name: "Maya", avatar: "2", outcome: "Yes", stake: 10, entryPercent: 48 },
-    { name: "Sam", avatar: "3", outcome: "No", stake: 20, entryPercent: 50 },
-    { name: "Priya", avatar: "4", outcome: "Yes", stake: 40, entryPercent: 42 },
-    { name: "Jordan", avatar: "5", outcome: "No", stake: 12, entryPercent: 58 },
-    { name: "Ari", outcome: "Yes", stake: 8, entryPercent: 39 },
-    { name: "Kai", outcome: "No", stake: 30, entryPercent: 53 },
-    { name: "Alex", outcome: "Yes", stake: 18, entryPercent: 46 },
-    { name: "Morgan", outcome: "No", stake: 15, entryPercent: 54 },
-  ],
-  "nvidia-ceo": [
-    { name: "Tanya", avatar: "6", outcome: "No", stake: 20, entryPercent: 78 },
-    { name: "Leen", avatar: "leen", outcome: "Yes", stake: 15, entryPercent: 23 },
-    { name: "Maya", avatar: "2", outcome: "No", stake: 10, entryPercent: 80 },
-    { name: "Sam", avatar: "3", outcome: "No", stake: 25, entryPercent: 75 },
-    { name: "Priya", avatar: "4", outcome: "Yes", stake: 12, entryPercent: 16 },
-    { name: "Jordan", avatar: "5", outcome: "No", stake: 40, entryPercent: 77 },
-    { name: "Ari", outcome: "No", stake: 8, entryPercent: 84 },
-    { name: "Kai", outcome: "No", stake: 30, entryPercent: 80 },
-    { name: "Alex", outcome: "Yes", stake: 5, entryPercent: 24 },
-    { name: "Morgan", outcome: "No", stake: 15, entryPercent: 83 },
-    { name: "Riley", outcome: "No", stake: 12, entryPercent: 82 },
-    { name: "Avery", outcome: "No", stake: 18, entryPercent: 78 },
-    { name: "Jamie", outcome: "Yes", stake: 8, entryPercent: 19 },
-    { name: "Drew", outcome: "No", stake: 22, entryPercent: 79 },
-    { name: "Robin", outcome: "No", stake: 10, entryPercent: 85 },
-    { name: "Ellis", outcome: "No", stake: 35, entryPercent: 76 },
-    { name: "Blair", outcome: "No", stake: 15, entryPercent: 82 },
-    { name: "Casey", outcome: "No", stake: 20, entryPercent: 81 },
-    { name: "Cameron", outcome: "No", stake: 30, entryPercent: 74 },
-    { name: "Taylor", outcome: "No", stake: 12, entryPercent: 84 },
-    { name: "Reese", outcome: "No", stake: 6, entryPercent: 80 },
-    { name: "Sky", outcome: "No", stake: 14, entryPercent: 77 },
-  ],
-};
-
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0 });
+const podium = [
+  "bg-[#FFE6A5] text-[#62410D]",
+  "bg-[#DFE5ED] text-[#38485C]",
+  "bg-[#F4DFCE] text-[#713D23]",
+] as const;
 
-export default function MarketActivitySheet({ market, onClose }: { market: Market | null; onClose: () => void }) {
-  const positions = market ? marketActivity[market.id] : undefined;
+export default function MarketActivitySheet({ market, onClose, onOpenProfile }: {
+  market: Market | null;
+  onClose: () => void;
+  onOpenProfile: (name: string) => void;
+}) {
   return (
-    <ProfileListSheet open={Boolean(positions)} title="Positions" onClose={onClose}>
-      {market && positions && (
+    <ProfileListSheet open={Boolean(market?.social)} title="Top positions" onClose={onClose} fadeOnScroll>
+      {market && (
         <>
           <p className="mx-auto mb-2 max-w-72 text-center text-sm text-black/55">{market.question}</p>
-          <ul className="divide-y divide-black/[0.06]">
-            {positions.map((position) => {
-              const { name, outcome, stake } = position;
-              const value = cashOutValue(position, outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent);
-              return (
-                <li key={name} className="flex items-center gap-3 py-3">
-                  {position.avatar ? (
-                    <Image src={`/worm-app-3/stories/${position.avatar}.webp`} alt="" width={44} height={44} className="size-11 shrink-0 rounded-full object-cover" />
-                  ) : (
-                    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/[0.06] text-sm font-semibold">{name[0]}</span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{name.toLowerCase()}</p>
-                    <p className="text-xs tabular-nums text-black/55">{dollars.format(stake)} → {dollars.format(value)}</p>
-                  </div>
-                  <OutcomeSticker label={outcome} size="md" />
-                </li>
-              );
-            })}
-          </ul>
+          <RankedMarketPositions market={market} onOpenProfile={onOpenProfile} />
         </>
       )}
     </ProfileListSheet>
+  );
+}
+
+export function RankedMarketPositions({ market, onOpenProfile }: {
+  market: Market;
+  onOpenProfile: (name: string) => void;
+}) {
+  const positions = getMarketActivityPositions(market)
+    .map((position) => ({
+      ...position,
+      value: cashOutValue(position, position.outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent),
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  if (positions.length === 0) {
+    return <p className="py-4 text-center text-sm text-black/55">No predictions yet</p>;
+  }
+
+  return (
+    <ol role="list" aria-label="Positions ranked by current value" className="space-y-1">
+      {positions.map(({ name, avatar, outcome, stake, value }, index) => {
+        const highlight = podium[index];
+        return (
+          <li key={name} className="border-b border-black/[0.06] last:border-0">
+            <button
+              type="button"
+              aria-label={`View ${name}’s public profile, rank ${index + 1}, ${outcome}, ${dollars.format(stake)} to ${dollars.format(value)}`}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                onOpenProfile(name);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-3 text-left transition-colors hover:bg-black/[0.03] active:bg-black/[0.06]"
+            >
+              <span className={`grid size-7 shrink-0 place-items-center tabular-nums ${highlight ? `rounded-full text-sm font-bold ${highlight}` : "text-xs font-semibold text-black/55"}`}>
+                <span className="sr-only">Rank </span>{index + 1}
+              </span>
+              {avatar ? (
+                <Image src={`/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/[0.06] text-sm font-semibold">{name[0]}</span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{name.toLowerCase()}</span>
+                <span className="block text-xs tabular-nums text-black/55">{dollars.format(stake)} → {dollars.format(value)}</span>
+              </span>
+              <OutcomeSticker label={outcome} size="md" />
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

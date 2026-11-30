@@ -40,9 +40,11 @@ import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import ProfileTab from "./ProfileTab";
-import ProfileFollowSheet, { type FollowListKind } from "./ProfileFollowSheet";
+import SendWalletSheet from "./SendWalletSheet";
+import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
-import MarketActivitySheet, { marketActivity } from "./MarketActivitySheet";
+import MarketActivitySheet, { RankedMarketPositions } from "./MarketActivitySheet";
+import { getMarketActivityPositions } from "./marketActivity";
 import TopToast, { useTopToast } from "./TopToast";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
@@ -547,14 +549,15 @@ function MarketCard({
   activePositions: ActivePosition[];
   balance: number;
   onOpenMarket: (market: Market) => void;
-  socialActions?: { onOpenProfile: () => void; onOpenPositions: () => void };
+  socialActions: { onOpenProfile: (profile: PublicProfile) => void; onOpenPositions: () => void };
   onCommitTrade: (market: Market, outcome: Outcome, amount: number) => void;
   onToggleCombo: (market: Market, outcome: Outcome) => void;
   onCashOut: (position: PlacedPosition) => void;
   onAdjustPosition: (marketId: string, delta: number) => number;
 }) {
   const noPercent = 100 - market.yesPercent;
-  const activity = marketActivity[market.id];
+  const activity = market.social;
+  const featuredPredictor = activity && PUBLIC_PROFILES.find(({ name }) => name === activity.name);
   const [dragAmount, setDragAmount] = useState(0);
   const [dragOutcome, setDragOutcome] = useState<Outcome | null>(null);
   const [comboArmed, setComboArmed] = useState(false);
@@ -922,20 +925,16 @@ function MarketCard({
                 </button>
               </div>
 
-              {market.social ? (
+              {activity && featuredPredictor ? (
                 <p
                   className={`relative z-[2] mt-4 text-center text-[13px] font-medium ${
                     chrome ? "text-white/60" : "text-black/40"
                   }`}
                 >
-                  {socialActions && activity ? (
-                    <>
-                      <button type="button" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenProfile}>Nass</button>
-                      {" and "}
-                      <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>{activity.length} others</button>
-                      {" predicted"}
-                    </>
-                  ) : market.social}
+                  <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => socialActions.onOpenProfile(featuredPredictor)}>{featuredPredictor.name}</button>
+                  {" and "}
+                  <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>{activity.others} others</button>
+                  {" predicted"}
                 </p>
               ) : null}
             </motion.div>
@@ -977,8 +976,37 @@ const STORY_USERS = [
   ] },
 ] as const;
 
+type PublicProfile = FollowListPerson & {
+  follows: readonly string[];
+  predictions: readonly { marketId: string; outcome: Outcome }[];
+};
+
+const activityPredictions = new Map<string, { marketId: string; outcome: Outcome }[]>();
+const predictorNames = new Set<string>();
+for (const market of POSITION_MARKETS) {
+  if (market.social) predictorNames.add(market.social.name);
+  for (const { name, outcome } of getMarketActivityPositions(market)) {
+    predictorNames.add(name);
+    const prediction = { marketId: market.id, outcome };
+    const previous = activityPredictions.get(name);
+    if (previous) previous.push(prediction);
+    else activityPredictions.set(name, [prediction]);
+  }
+}
+
+const PUBLIC_PROFILES: readonly PublicProfile[] = [
+  ...STORY_USERS,
+  ...Array.from(predictorNames).filter((name) => !STORY_USERS.some((user) => user.name === name)).map((name) => ({
+    name,
+    avatar: name.toLowerCase(),
+    avatarSrc: null,
+    follows: [],
+    predictions: [],
+  })),
+];
+
 function storyFollowers(avatar: string) {
-  return STORY_USERS.filter(({ follows }) => follows.some((id) => id === avatar));
+  return PUBLIC_PROFILES.filter(({ follows }) => follows.includes(avatar));
 }
 
 const PROFILE_AVATAR = STORY_USERS[0].avatar;
@@ -1002,30 +1030,40 @@ function storyId(avatar: string, marketId: string) {
   return `${avatar}:${marketId}`;
 }
 
-function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, backLabel }: {
-  user: (typeof STORY_USERS)[number];
+function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, backLabel, featuredMarketId }: {
+  user: PublicProfile;
   followedProfiles: readonly string[];
   onToggleFollow: (avatar: string) => void;
   onBack: () => void;
   backLabel?: string;
+  featuredMarketId?: string;
 }) {
   const isFollowing = followedProfiles.includes(user.avatar);
-  const predictions = user.avatar === PROFILE_AVATAR
-    ? [{ marketId: "coventry-ipswich", outcome: "Yes" } as const, ...user.predictions]
-    : user.predictions;
+  const storyMarkets = new Set(user.predictions.map(({ marketId }) => marketId));
+  const predictions = [
+    ...MARKETS.flatMap(({ id, social }) => social?.name === user.name && !storyMarkets.has(id)
+      ? [{ marketId: id, outcome: social.outcome }]
+      : []),
+    ...user.predictions,
+  ];
+  const knownMarkets = new Set(predictions.map(({ marketId }) => marketId));
+  predictions.push(...(activityPredictions.get(user.name) ?? []).filter(({ marketId }) => !knownMarkets.has(marketId)));
+  if (featuredMarketId) {
+    predictions.sort((a, b) => Number(b.marketId === featuredMarketId) - Number(a.marketId === featuredMarketId));
+  }
 
   return (
     <StoryPublicProfile
       name={user.name}
-      avatar={`/worm-app-3/stories/${user.avatar}.webp`}
+      avatar={user.avatarSrc === undefined ? `/worm-app-3/stories/${user.avatar}.webp` : user.avatarSrc}
       followers={[...storyFollowers(user.avatar), ...(isFollowing ? [VIEWER] : [])]}
-      following={STORY_USERS.filter(({ avatar }) => user.avatar === PROFILE_AVATAR
+      following={PUBLIC_PROFILES.filter(({ avatar }) => user.avatar === PROFILE_AVATAR
         ? followedProfiles.includes(avatar)
         : user.follows.some((id) => id === avatar))}
       isFollowing={isFollowing}
       onToggleFollow={() => onToggleFollow(user.avatar)}
       predictions={predictions.flatMap(({ marketId, outcome }) => {
-        const market = MARKETS.find(({ id }) => id === marketId);
+        const market = POSITION_MARKETS.find(({ id }) => id === marketId);
         return market ? [{ id: market.id, question: market.question, image: market.thumb, outcome }] : [];
       })}
       onBack={onBack}
@@ -1942,12 +1980,13 @@ export default function MainFeed({
   const addDeposit = (amount: number) => setBalance((current) => current + amount);
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [profileDepositOpen, setProfileDepositOpen] = useState(false);
+  const [sendWalletOpen, setSendWalletOpen] = useState(false);
   const [profileFollowList, setProfileFollowList] = useState<FollowListKind | null>(null);
   const [activityMarket, setActivityMarket] = useState<Market | null>(null);
-  const [publicProfileOpen, setPublicProfileOpen] = useState(false);
+  const [publicProfile, setPublicProfile] = useState<PublicProfile | null>(null);
   const publicProfileDialog = useRef<HTMLDialogElement>(null);
   const [followedProfiles, setFollowedProfiles] = useState<string[] | null>(null);
-  const profileFollowing = STORY_USERS.filter(({ avatar }) => followedProfiles?.includes(avatar));
+  const profileFollowing = PUBLIC_PROFILES.filter(({ avatar }) => followedProfiles?.includes(avatar));
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
   const { message: bookmarkToast, showToast: showBookmarkToast } = useTopToast();
@@ -1958,8 +1997,8 @@ export default function MainFeed({
 
   useLayoutEffect(() => {
     const dialog = publicProfileDialog.current;
-    if (publicProfileOpen && dialog && !dialog.open) dialog.showModal();
-  }, [publicProfileOpen]);
+    if (publicProfile && dialog && !dialog.open) dialog.showModal();
+  }, [publicProfile]);
 
   useEffect(() => {
     try {
@@ -2224,6 +2263,14 @@ export default function MainFeed({
   positionsRef.current = positions;
   const balanceRef = useRef(balance);
   balanceRef.current = balance;
+  function sendCash(cents: number) {
+    const availableCents = Math.round(balanceRef.current * 100);
+    if (!isSignedIn || !Number.isSafeInteger(cents) || cents <= 0 || cents > availableCents) return false;
+    balanceRef.current = (availableCents - cents) / 100;
+    setBalance((current) => (Math.round(current * 100) - cents) / 100);
+    hapticSuccess();
+    return true;
+  }
   const placeCombo = useCallback((picks: ComboSheetPick[], stake: number, payout: number) => {
     if (stake <= 0 || stake > balanceRef.current) return false;
     balanceRef.current -= stake;
@@ -2337,16 +2384,20 @@ export default function MainFeed({
     ? toMarketScreenData(openMarket)
     : null;
 
+  function openPredictorProfile(name: string) {
+    const profile = PUBLIC_PROFILES.find((user) => user.name === name);
+    if (profile) setPublicProfile(profile);
+  }
+
   const marketSheet = openMarket && openMarketScreen ? (
     <MarketScreen
       key={openMarket.id}
-      covered={Boolean(tradeFlow || comboOpen)}
+      covered={Boolean(tradeFlow || comboOpen || publicProfile)}
       bookmarked={isSignedIn && bookmarkedIds?.includes(openMarket.id)}
       onToggleBookmark={() => toggleBookmark(openMarket.id)}
       market={openMarketScreen.market}
       pick={openMarketScreen.pick}
-      commentAuthor={isSignedIn ? username : null}
-      onSignIn={() => onOpenSignIn()}
+      topPredictions={<RankedMarketPositions market={openMarket} onOpenProfile={openPredictorProfile} />}
       activePositions={getActivePositions(openMarket)}
       balance={balance}
       onBack={closeMarketPage}
@@ -2433,7 +2484,7 @@ export default function MainFeed({
         ref={feedRef}
         layoutScroll
         initial={false}
-        animate={{ x: publicProfileOpen && !reducedMotion ? "-24%" : "0%" }}
+        animate={{ x: publicProfile && !activityMarket && !openMarket && !reducedMotion ? "-24%" : "0%" }}
         transition={PUBLIC_PROFILE_PUSH}
         className="h-full overflow-x-clip overflow-y-auto overscroll-y-contain [overscroll-behavior-x:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{
@@ -2448,9 +2499,6 @@ export default function MainFeed({
                 username={username}
                 onUsernameChange={setUsername}
                 balance={balance}
-                realizedProfit={realizedProfit}
-                positions={positionRows}
-                combos={placedCombos}
                 followerCount={PROFILE_FOLLOWERS.length}
                 followingCount={profileFollowing.length}
                 onOpenFollowList={setProfileFollowList}
@@ -2461,6 +2509,7 @@ export default function MainFeed({
                 }}
                 onResetOnboarding={onResetOnboarding}
                 onDeposit={() => setProfileDepositOpen(true)}
+                onSend={() => setSendWalletOpen(true)}
               />
             </div>
           )}
@@ -2508,7 +2557,7 @@ export default function MainFeed({
                       balance={balance}
                       onOpenMarket={openMarketPage}
                       socialActions={{
-                        onOpenProfile: () => setPublicProfileOpen(true),
+                        onOpenProfile: setPublicProfile,
                         onOpenPositions: () => setActivityMarket(market),
                       }}
                       onCommitTrade={openTrade}
@@ -2566,7 +2615,7 @@ export default function MainFeed({
         }}
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
-        pushedBack={publicProfileOpen && !reducedMotion}
+        pushedBack={Boolean(publicProfile && !activityMarket && !openMarket) && !reducedMotion}
       />
 
       {isSignedIn && profileDepositOpen && (
@@ -2583,21 +2632,31 @@ export default function MainFeed({
         </div>
       )}
 
-      <MarketActivitySheet market={activityMarket} onClose={() => setActivityMarket(null)} />
+      <SendWalletSheet
+        open={isSignedIn && sendWalletOpen}
+        balanceCents={Math.round(balance * 100)}
+        onClose={() => setSendWalletOpen(false)}
+        onSend={sendCash}
+      />
+      <MarketActivitySheet
+        market={activityMarket}
+        onClose={() => setActivityMarket(null)}
+        onOpenProfile={openPredictorProfile}
+      />
       <dialog
         ref={publicProfileDialog}
-        aria-label="Nass’s public profile"
+        aria-label={publicProfile ? `${publicProfile.name}’s public profile` : "Public profile"}
         onCancel={(event) => {
           if (event.target !== event.currentTarget) return;
           event.preventDefault();
-          setPublicProfileOpen(false);
+          setPublicProfile(null);
         }}
         className="worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 backdrop:bg-transparent"
       >
         <AnimatePresence onExitComplete={() => {
-          if (!publicProfileOpen) publicProfileDialog.current?.close();
+          if (!publicProfile) publicProfileDialog.current?.close();
         }}>
-          {publicProfileOpen && !reducedMotion && (
+          {publicProfile && !reducedMotion && (
             <motion.div
               key="feed-shade"
               aria-hidden="true"
@@ -2608,7 +2667,7 @@ export default function MainFeed({
               transition={PUBLIC_PROFILE_PUSH}
             />
           )}
-          {publicProfileOpen && (
+          {publicProfile && (
             <motion.div
               key="public-profile"
               className="absolute inset-0 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))] shadow-[-12px_0_30px_rgba(0,0,0,0.12)]"
@@ -2618,11 +2677,12 @@ export default function MainFeed({
               transition={reducedMotion ? { duration: 0 } : PUBLIC_PROFILE_PUSH}
             >
               <PredictionProfile
-                user={STORY_USERS[0]}
+                user={publicProfile}
                 followedProfiles={followedProfiles ?? []}
                 onToggleFollow={toggleFollow}
-                onBack={() => setPublicProfileOpen(false)}
-                backLabel="Back to feed"
+                onBack={() => setPublicProfile(null)}
+                backLabel={activityMarket ? "Back to top positions" : openMarket ? "Back to market" : "Back to feed"}
+                featuredMarketId={activityMarket?.id ?? openMarket?.id}
               />
             </motion.div>
           )}

@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
@@ -26,7 +27,6 @@ import {
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
-import MarketComments from "./MarketComments";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
 import {
@@ -683,8 +683,7 @@ export default function MarketScreen({
   covered = false,
   bookmarked = false,
   onToggleBookmark,
-  commentAuthor,
-  onSignIn,
+  topPredictions,
   onBack,
   onToggle,
   onTrade,
@@ -698,15 +697,14 @@ export default function MarketScreen({
   covered?: boolean;
   bookmarked?: boolean;
   onToggleBookmark?: () => void;
-  commentAuthor: string | null;
-  onSignIn: () => void;
+  topPredictions: ReactNode;
   onBack: () => void;
   onToggle: (option: MarketScreenOption) => void;
   onTrade?: (option: MarketScreenOption) => void;
   onCashOut?: (position: PlacedPosition) => void;
   onAdjustPosition?: (marketId: string, delta: number) => number;
 }) {
-  const [tab, setTab] = useState<"context" | "comments" | "rules">("context");
+  const [tab, setTab] = useState<"context" | "predictions" | "rules">("context");
   const [sheetPage, setSheetPage] = useState<"main" | "context">("main");
   const [cashingOutMarketId, setCashingOutMarketId] = useState<string | null>(null);
   const cashOutTimerRef = useRef<number | null>(null);
@@ -1368,7 +1366,7 @@ export default function MarketScreen({
               {(
                 [
                   ["context", "Context"],
-                  ["comments", "Comments"],
+                  ["predictions", "Top positions"],
                   ["rules", "Rules"],
                 ] as const
               ).map(([id, label]) => {
@@ -1414,8 +1412,8 @@ export default function MarketScreen({
               setSheetPage("context");
             }}
           />
-        ) : tab === "comments" ? (
-          <MarketComments marketId={market.id} author={commentAuthor} onSignIn={onSignIn} />
+        ) : tab === "predictions" ? (
+          <div className="mt-2">{topPredictions}</div>
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
             {pick.match

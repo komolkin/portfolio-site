@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import Image from "next/image";
 import CloseIcon from "./CloseIcon";
 import {
@@ -13,7 +13,7 @@ import {
 } from "./sheetMotion";
 
 export type FollowListKind = "followers" | "following";
-export type FollowListPerson = { name: string; avatar: string };
+export type FollowListPerson = { name: string; avatar: string; avatarSrc?: string | null };
 
 export default function ProfileFollowSheet({
   kind,
@@ -30,9 +30,13 @@ export default function ProfileFollowSheet({
     <ProfileListSheet open={kind !== null} title={kind === "following" ? "Following" : "Followers"} onClose={onClose}>
       {people.length ? (
         <ul className="divide-y divide-black/[0.06]">
-          {people.map(({ avatar, name }) => (
+          {people.map(({ avatar, avatarSrc, name }) => (
             <li key={name} className="flex items-center gap-3 py-3">
-              <Image src={`/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
+              {avatarSrc === null ? (
+                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/[0.06] text-sm font-semibold">{name[0]}</span>
+              ) : (
+                <Image src={avatarSrc ?? `/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
+              )}
               <span className="min-w-0 truncate text-sm font-semibold">{name.toLowerCase()}</span>
             </li>
           ))}
@@ -46,25 +50,29 @@ export default function ProfileFollowSheet({
   );
 }
 
-export function ProfileListSheet({ open, title, onClose, children }: {
+export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll = false }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  fadeOnScroll?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const titleId = useId();
+  const scrollTop = useMotionValue(0);
+  const fadeOpacity = useTransform(scrollTop, [0, 24], [0, 1]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (open && dialog && !dialog.open) {
+      scrollTop.set(0);
       dialog.showModal();
       closeButtonRef.current?.focus({ preventScroll: true });
     }
-  }, [open]);
+  }, [open, scrollTop]);
 
   return (
     <dialog
@@ -100,7 +108,7 @@ export function ProfileListSheet({ open, title, onClose, children }: {
             transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
             className="absolute inset-x-0 bottom-0 flex h-[80%] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
           >
-            <header className="relative shrink-0 px-5 pb-5 pt-2 text-center">
+            <header className="relative z-10 shrink-0 px-5 pb-5 pt-2 text-center">
               <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
               <h2 id={titleId} className="mt-4 text-[17px] font-semibold">{title}</h2>
               <button
@@ -112,8 +120,18 @@ export function ProfileListSheet({ open, title, onClose, children }: {
               >
                 <CloseIcon />
               </button>
+              {fadeOnScroll && (
+                <motion.div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-transparent"
+                  style={{ opacity: fadeOpacity }}
+                />
+              )}
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+            <div
+              onScroll={fadeOnScroll ? (event) => scrollTop.set(event.currentTarget.scrollTop) : undefined}
+              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))] ${fadeOnScroll ? "scroll-pt-6" : ""}`}
+            >
               {children}
             </div>
           </motion.section>

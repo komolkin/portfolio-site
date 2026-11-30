@@ -17,7 +17,7 @@ export type Market = {
   yesPercent: number;
   affirmativeLabel?: "Draw" | "Away";
   /** Optional social proof under Yes/No — omit on quieter cards. */
-  social?: string;
+  social?: { name: string; others: number; outcome: "Yes" | "No" };
 };
 
 export const MARKETS: readonly Market[] = [
@@ -37,7 +37,7 @@ export const MARKETS: readonly Market[] = [
       drawPercent: 29,
     },
     yesPercent: 44,
-    social: "Nass and 10 others predicted",
+    social: { name: "Nass", others: 10, outcome: "Yes" },
   },
   {
     id: "man-city-leeds",
@@ -74,7 +74,7 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/bg/jensen-huang-cover.jpg",
     video: "/worm-app-3/bg/alexes-nakamoto.mp4?v=2",
     yesPercent: 18,
-    social: "Nass and 22 others predicted",
+    social: { name: "Nass", others: 22, outcome: "Yes" },
   },
   {
     id: "gta-vi-nov19",
@@ -92,7 +92,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will the Hawks beat the Pistons tomorrow?",
     thumb: "/worm-app-3/bg/hawks-pistons.jpg",
     yesPercent: 45,
-    social: "Jordan and 31 others predicted",
+    social: { name: "Jordan", others: 31, outcome: "No" },
   },
   {
     id: "btc-100k",
@@ -101,7 +101,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Bitcoin close above $100,000 this month?",
     thumb: "/worm-app-3/logos/bitcoin.png",
     yesPercent: 62,
-    social: "Sam and 48 others predicted",
+    social: { name: "Sam", others: 48, outcome: "Yes" },
   },
   {
     id: "lakers-celtics",
@@ -110,7 +110,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will the Lakers cover −3.5 vs the Celtics?",
     thumb: "/worm-app-3/bg/lakers-celtics.jpg",
     yesPercent: 41,
-    social: "Maya and 76 others predicted",
+    social: { name: "Maya", others: 76, outcome: "No" },
   },
   {
     id: "barca-madrid",
@@ -138,7 +138,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will a contestant voluntarily quit the game during Season 4?",
     thumb: "/worm-app-3/bg/heroic-imperial.jpg",
     yesPercent: 30,
-    social: "Chris and 9 others predicted",
+    social: { name: "Chris", others: 9, outcome: "No" },
   },
   {
     id: "grammys-album",
@@ -147,7 +147,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will a hip-hop album win Album of the Year at the next Grammys?",
     thumb: "/worm-app-3/bg/assembly-hall.jpg",
     yesPercent: 34,
-    social: "Maya and 64 others predicted",
+    social: { name: "Maya", others: 64, outcome: "Yes" },
   },
   {
     id: "eth-5k",
@@ -156,7 +156,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Ethereum hit $5,000 before March 2027?",
     thumb: "/worm-app-3/logos/bitcoin.png",
     yesPercent: 37,
-    social: "Priya and 118 others predicted",
+    social: { name: "Priya", others: 118, outcome: "Yes" },
   },
   {
     id: "knicks-spurs",
@@ -173,7 +173,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will FaZe beat Wildcard in the next BO3?",
     thumb: "/worm-app-3/bg/faze-wildcard.jpg",
     yesPercent: 61,
-    social: "Rex and 87 others predicted",
+    social: { name: "Rex", others: 87, outcome: "Yes" },
   },
   {
     id: "openai-ipo",
@@ -182,7 +182,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will OpenAI file for an IPO before 2028?",
     thumb: "/worm-app-3/bg/jensen-huang.jpg",
     yesPercent: 44,
-    social: "Leen and 156 others predicted",
+    social: { name: "Leen", others: 156, outcome: "Yes" },
   },
   {
     id: "box-office-billion",
@@ -191,7 +191,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will any film cross $1B worldwide in 2026?",
     thumb: "/worm-app-3/bg/nba-2.jpg",
     yesPercent: 61,
-    social: "Ari and 93 others predicted",
+    social: { name: "Ari", others: 93, outcome: "Yes" },
   },
   {
     id: "netflix-top-title",
@@ -200,7 +200,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will a non-English series be Netflix’s #1 title this month?",
     thumb: "/worm-app-3/bg/heroic-imperial.jpg",
     yesPercent: 47,
-    social: "Sam and 41 others predicted",
+    social: { name: "Sam", others: 41, outcome: "No" },
   },
   {
     id: "sevilla-valencia",
@@ -225,7 +225,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Team Liquid win against BC.Game?",
     thumb: "/worm-app-3/bg/liquid-bcgame.jpg",
     yesPercent: 57,
-    social: "Kai and 72 others predicted",
+    social: { name: "Kai", others: 72, outcome: "Yes" },
   },
   {
     id: "fed-cut",
@@ -234,7 +234,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will the Fed cut rates at the next meeting?",
     thumb: "/worm-app-3/bg/fed-rates.jpg",
     yesPercent: 52,
-    social: "Tanya and 134 others predicted",
+    social: { name: "Tanya", others: 134, outcome: "Yes" },
   },
   {
     id: "midterm-turnout",
@@ -243,7 +243,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will midterm turnout top 50% of eligible voters?",
     thumb: "/worm-app-3/bg/ballot.jpg",
     yesPercent: 41,
-    social: "Leen and 88 others predicted",
+    social: { name: "Leen", others: 88, outcome: "No" },
   },
   {
     id: "scotus-ai",
@@ -252,7 +252,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will the Supreme Court take up an AI copyright case this term?",
     thumb: "/worm-app-3/bg/lady-justice.jpg",
     yesPercent: 58,
-    social: "Nass and 112 others predicted",
+    social: { name: "Nass", others: 112, outcome: "Yes" },
   },
   {
     id: "shutdown-week",
@@ -261,7 +261,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will a government shutdown last longer than a week?",
     thumb: "/worm-app-3/bg/dc-monument.jpg",
     yesPercent: 37,
-    social: "Foad and 76 others predicted",
+    social: { name: "Foad", others: 76, outcome: "Yes" },
   },
   {
     id: "getafe-atletico",
@@ -278,7 +278,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Apple announce a foldable iPhone in 2027?",
     thumb: "/worm-app-3/logos/apple.png",
     yesPercent: 35,
-    social: "Foad and 99 others predicted",
+    social: { name: "Foad", others: 99, outcome: "Yes" },
   },
   {
     id: "sol-300",
@@ -295,7 +295,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will a non-English film win Best Picture this year?",
     thumb: "/worm-app-3/bg/assembly-hall.jpg",
     yesPercent: 24,
-    social: "Ari and 51 others predicted",
+    social: { name: "Ari", others: 51, outcome: "Yes" },
   },
   {
     id: "met-gala-theme",
@@ -307,7 +307,7 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/bg/met-gala.jpg",
     imagePosition: "50% 0%",
     yesPercent: 42,
-    social: "Leen and 27 others predicted",
+    social: { name: "Leen", others: 27, outcome: "Yes" },
   },
   {
     id: "taylor-swift-album",
@@ -327,7 +327,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will a solo female artist hold Spotify’s Global #1 for 7+ days?",
     thumb: "/worm-app-3/bg/nba-3.jpg",
     yesPercent: 55,
-    social: "Priya and 82 others predicted",
+    social: { name: "Priya", others: 82, outcome: "Yes" },
   },
   {
     id: "fortnite-collab",
@@ -336,7 +336,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Fortnite launch a new music-artist collab before April 2027?",
     thumb: "/worm-app-3/logos/gta-vi-cover.png",
     yesPercent: 68,
-    social: "Rex and 119 others predicted",
+    social: { name: "Rex", others: 119, outcome: "Yes" },
   },
   {
     id: "coachella-headliner",
@@ -345,7 +345,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Coachella announce all three weekend headliners before New Year’s?",
     thumb: "/worm-app-3/bg/soccer-2.jpg",
     yesPercent: 39,
-    social: "Chris and 36 others predicted",
+    social: { name: "Chris", others: 36, outcome: "Yes" },
   },
   {
     id: "stranger-things-finale",
@@ -354,7 +354,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Stranger Things’ final season top 50M views in its first week?",
     thumb: "/worm-app-3/bg/soccer-3.jpg",
     yesPercent: 71,
-    social: "Jordan and 204 others predicted",
+    social: { name: "Jordan", others: 204, outcome: "Yes" },
   },
 ];
 

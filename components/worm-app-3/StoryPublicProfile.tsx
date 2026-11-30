@@ -28,7 +28,7 @@ export default function StoryPublicProfile({
   backLabel = "Back to story",
 }: {
   name: string;
-  avatar: string;
+  avatar: string | null;
   followers: readonly FollowListPerson[];
   following: readonly FollowListPerson[];
   isFollowing: boolean;
@@ -62,7 +62,11 @@ export default function StoryPublicProfile({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(24px,env(safe-area-inset-bottom))]">
         <div className="-mx-4 border-b border-black/[0.08] px-4 pb-5 pt-4">
           <div className="flex items-start justify-between gap-3">
-            <Image src={avatar} alt="" width={76} height={76} className="size-[76px] rounded-full object-cover" />
+            {avatar ? (
+              <Image src={avatar} alt="" width={76} height={76} className="size-[76px] rounded-full object-cover" />
+            ) : (
+              <span aria-hidden="true" className="grid size-[76px] place-items-center rounded-full bg-black/[0.06] text-2xl font-semibold">{name[0]}</span>
+            )}
             <button
               type="button"
               aria-pressed={isFollowing}

@@ -4,12 +4,10 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
-import { profitTextColor } from "./marketColors";
 import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
 import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
-import { getPositionTotals, type PlacedCombo, type PositionRow } from "./PositionsSheet";
 import type { FollowListKind } from "./ProfileFollowSheet";
 
 type Page = "profile" | "settings" | "edit";
@@ -18,7 +16,6 @@ const initialName = "Nass";
 const profileAvatar = "/worm-app-3/stories/1.webp";
 const countFormat = new Intl.NumberFormat("en-US");
 const dollarFormat = { style: "currency", currency: "USD" } as const;
-const signedDollarFormat = { ...dollarFormat, signDisplay: "always" } as const;
 const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94] disabled:bg-black/[0.06] disabled:text-black/30 disabled:active:scale-100";
 
 const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
@@ -71,26 +68,22 @@ export default function ProfileTab({
   username,
   onUsernameChange,
   balance,
-  realizedProfit,
-  positions,
-  combos,
   followerCount,
   followingCount,
   onOpenFollowList,
   onDeposit,
+  onSend,
   onSignOut,
   onResetOnboarding,
 }: {
   username: string;
   onUsernameChange: (username: string) => void;
   balance: number;
-  realizedProfit: number;
-  positions: PositionRow[];
-  combos: PlacedCombo[];
   followerCount: number;
   followingCount: number;
   onOpenFollowList: (kind: FollowListKind) => void;
   onDeposit: () => void;
+  onSend: () => void;
   onSignOut: () => void;
   onResetOnboarding: () => void;
 }) {
@@ -102,7 +95,6 @@ export default function ProfileTab({
   const [draftName, setDraftName] = useState(initialName);
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
-  const { profit } = getPositionTotals(positions, combos, realizedProfit);
 
   function navigate(next: Page) {
     setNavigation((navigation) => navigation.current === next
@@ -183,22 +175,14 @@ export default function ProfileTab({
           </div>
         </header>
 
-        <section aria-label="Available balance" className="mt-5 flex items-center justify-between gap-3 px-0.5 [--number-flow-mask-height:0em]">
+        <section aria-labelledby="profile-balance-title" className="mt-5 flex aspect-[1.586] flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
           <div className="min-w-0">
-            <p className="text-[44px] font-semibold leading-none tracking-tight tabular-nums">
+            <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Available balance</h2>
+            <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
               <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} />
             </p>
-            <p className="mt-1 text-[18px] font-medium tabular-nums text-black/50">
-              <NumberFlow
-                value={profit === 0 ? 0 : profit}
-                locales="en-US"
-                format={signedDollarFormat}
-                trend={0}
-                style={{ color: profitTextColor(profit) }}
-              /> 24h
-            </p>
           </div>
-          <div className="grid shrink-0 grid-cols-2 gap-3">
+          <div className="grid shrink-0 grid-cols-2 gap-3 self-end">
             <button type="button" onClick={onDeposit} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
               <span className="grid size-[42px] place-items-center rounded-full bg-black text-white">
                 <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
@@ -207,7 +191,7 @@ export default function ProfileTab({
               </span>
               Add cash
             </button>
-            <button type="button" disabled className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-black/45">
+            <button type="button" aria-haspopup="dialog" onClick={onSend} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
               <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
                 <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" />
