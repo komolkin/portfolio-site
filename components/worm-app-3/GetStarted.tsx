@@ -8,10 +8,10 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function GetStarted({
   onStart,
-  onAddToHomescreen,
+  onSignIn,
 }: {
   onStart: () => void;
-  onAddToHomescreen: () => void;
+  onSignIn: () => void;
 }) {
   return (
     <div
@@ -46,9 +46,9 @@ export default function GetStarted({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: 0.34 }}
-          onClick={onAddToHomescreen}
+          onClick={onSignIn}
         >
-          Add to Home Screen
+          I already have an account
         </motion.button>
       </div>
     </div>

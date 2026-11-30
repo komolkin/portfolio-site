@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { hapticTap, unlockHaptics } from "@/lib/haptics";
 import { playPress } from "@/lib/sfx";
 import { syncWormAppHeight } from "@/lib/wormAppHeight";
-import AddToHomescreenSheet from "./AddToHomescreenSheet";
 import GetStarted from "./GetStarted";
 import HapticsProvider from "./HapticsProvider";
 import MainFeed from "./MainFeed";
@@ -21,7 +20,6 @@ export default function WormApp3Shell() {
   const [interests, setInterests] = useState<Interest[]>([]);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
-  const [homescreenOpen, setHomescreenOpen] = useState(false);
   const onSignInSuccess = useRef<(() => void) | undefined>(undefined);
 
   const openSignIn = (onSuccess?: () => void) => {
@@ -133,13 +131,9 @@ export default function WormApp3Shell() {
         ) : page === "welcome" ? (
           <GetStarted
             onStart={() => setPage("onboarding")}
-            onAddToHomescreen={() => {
-              hapticTap();
-              setHomescreenOpen(true);
-            }}
+            onSignIn={() => openSignIn()}
           />
         ) : null}
-        <AddToHomescreenSheet open={homescreenOpen} onClose={() => setHomescreenOpen(false)} />
         <SignInSheet
           open={signInOpen}
           onClose={closeSignIn}
