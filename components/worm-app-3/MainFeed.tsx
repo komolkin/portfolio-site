@@ -42,7 +42,7 @@ import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import ProfileTab, { type ClosedPosition } from "./ProfileTab";
 import ProfileFollowSheet, { type FollowListKind } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
-import MarketActivitySheet from "./MarketActivitySheet";
+import MarketActivitySheet, { marketActivity } from "./MarketActivitySheet";
 import TopToast, { useTopToast } from "./TopToast";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
@@ -546,6 +546,7 @@ function MarketCard({
   onAdjustPosition: (marketId: string, delta: number) => number;
 }) {
   const noPercent = 100 - market.yesPercent;
+  const activity = marketActivity[market.id];
   const [dragAmount, setDragAmount] = useState(0);
   const [dragOutcome, setDragOutcome] = useState<Outcome | null>(null);
   const [comboArmed, setComboArmed] = useState(false);
@@ -924,11 +925,11 @@ function MarketCard({
                     chrome ? "text-white/60" : "text-black/40"
                   }`}
                 >
-                  {socialActions ? (
+                  {socialActions && activity ? (
                     <>
-                      <button type="button" className="font-semibold text-black" onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenProfile}>Nass</button>
+                      <button type="button" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenProfile}>Nass</button>
                       {" and "}
-                      <button type="button" aria-haspopup="dialog" className="font-semibold text-black" onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>10 others</button>
+                      <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>{activity.length} others</button>
                       {" predicted"}
                     </>
                   ) : market.social}
@@ -2493,10 +2494,10 @@ export default function MainFeed({
                       balance={balance}
                       stickerReady={!heldStickers.has(market.id)}
                       onOpenMarket={openMarketPage}
-                      socialActions={market.id === "coventry-ipswich" ? {
+                      socialActions={{
                         onOpenProfile: () => setPublicProfileOpen(true),
                         onOpenPositions: () => setActivityMarket(market),
-                      } : undefined}
+                      }}
                       onCommitTrade={openTrade}
                       onToggleCombo={toggleCombo}
                       onCashOut={cashOutPosition}
