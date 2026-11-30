@@ -30,14 +30,18 @@ import {
   type OutcomeStickerStyle,
   outcomeStickerToneFromLabel,
 } from "@/components/worm-app-3/OutcomeSticker";
-import { SHEET_BACKDROP_ENTER_SECONDS, SHEET_ENTER_SPRING } from "@/components/worm-app-3/sheetMotion";
+import {
+  SHEET_BACKDROP_CLASS,
+  SHEET_BACKDROP_ENTER_SECONDS,
+  SHEET_ENTER_SPRING,
+  SHEET_EXIT_CSS_EASE,
+  SHEET_EXIT_MS,
+  SHEET_EXIT_TRANSITION,
+  SHEET_INSTANT_TRANSITION,
+} from "@/components/worm-app-3/sheetMotion";
 import { playTradeConfirm, playTradeSuccess } from "@/components/worm-app-3/tradeSounds";
 
 const SUCCESS_GLIMM_NO = accentPair("#FF3B5C", "#6B4EFF");
-const SHEET_SLIDE_MS = 320;
-const SHEET_SLIDE_CURVE = [0.32, 0.72, 0, 1] as const;
-const SHEET_SLIDE_EASE = `cubic-bezier(${SHEET_SLIDE_CURVE.join(", ")})`;
-
 const CLOSE_THRESHOLD_PX = 72;
 const QUICK_AMOUNTS = [5, 25, 100] as const;
 
@@ -430,6 +434,7 @@ export default function TradeFlowModal({
   });
   const amountFeedback = useAnimationControls();
   const reducedMotion = useReducedMotion();
+  const skipSheetMotion = useMarketSheetMotion && reducedMotion;
   const [takeOpen, setTakeOpen] = useState(false);
   const [takeMessage, setTakeMessage] = useState("");
   const [takeGif, setTakeGif] = useState<string | null>(null);
@@ -493,10 +498,12 @@ export default function TradeFlowModal({
     setOpen(false);
     setDrawerOffset(0);
     setIsDragging(false);
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
+    if (closeTimerRef.current !== null) return;
+    if (skipSheetMotion) {
+      onCloseRef.current();
+      return;
     }
-    closeTimerRef.current = window.setTimeout(() => onCloseRef.current(), SHEET_SLIDE_MS);
+    closeTimerRef.current = window.setTimeout(() => onCloseRef.current(), SHEET_EXIT_MS);
   };
 
   const shakeAmount = () => {
@@ -607,10 +614,13 @@ export default function TradeFlowModal({
   useEffect(() => {
     // Give a newly mounted sheet a frame at its offscreen position before sliding it in.
     let id = window.requestAnimationFrame(() => {
-      id = window.requestAnimationFrame(() => setOpen(true));
+      id = window.requestAnimationFrame(() => {
+        if (closeTimerRef.current === null) setOpen(true);
+      });
     });
     return () => {
       window.cancelAnimationFrame(id);
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
       if (confirmTimerRef.current !== null) {
         window.clearTimeout(confirmTimerRef.current);
       }
@@ -812,13 +822,13 @@ export default function TradeFlowModal({
           nested
             ? "bg-transparent"
             : light
-              ? "bg-black/25"
+              ? SHEET_BACKDROP_CLASS
               : ui.backdrop
         } ${open ? "opacity-100" : "opacity-0"}`}
         style={{
-          transition: useMarketSheetMotion && open
+          transition: skipSheetMotion ? "none" : useMarketSheetMotion && open
             ? `opacity ${SHEET_BACKDROP_ENTER_SECONDS}s ease-out`
-            : `opacity ${SHEET_SLIDE_MS}ms ${SHEET_SLIDE_EASE}`,
+            : `opacity ${SHEET_EXIT_MS}ms ${SHEET_EXIT_CSS_EASE}`,
         }}
         onClick={step === "deposit" ? undefined : closeSheet}
         aria-hidden
@@ -828,11 +838,11 @@ export default function TradeFlowModal({
         initial={useMarketSheetMotion ? { y: "100%" } : false}
         animate={useMarketSheetMotion ? { y: open ? drawerOffset : "100%" } : undefined}
         transition={{
-          y: isDragging
-            ? { duration: 0 }
+          y: isDragging || skipSheetMotion
+            ? SHEET_INSTANT_TRANSITION
             : open
               ? SHEET_ENTER_SPRING
-              : { duration: SHEET_SLIDE_MS / 1000, ease: SHEET_SLIDE_CURVE },
+              : SHEET_EXIT_TRANSITION,
         }}
         role="dialog"
         aria-modal="true"
@@ -870,7 +880,7 @@ export default function TradeFlowModal({
             : open ? `translateY(${drawerOffset}px)` : "translateY(100%)",
           transition: isDragging
             ? "none"
-            : `${useMarketSheetMotion ? "" : `transform ${SHEET_SLIDE_MS}ms ${SHEET_SLIDE_EASE}, `}height 0.55s ${SHEET_SLIDE_EASE}, max-height 0.55s ${SHEET_SLIDE_EASE}, border-radius 0.55s ${SHEET_SLIDE_EASE}, background-color 0.6s ease`,
+            : `${useMarketSheetMotion ? "" : `transform ${SHEET_EXIT_MS}ms ${SHEET_EXIT_CSS_EASE}, `}height 0.55s ${SHEET_EXIT_CSS_EASE}, max-height 0.55s ${SHEET_EXIT_CSS_EASE}, border-radius 0.55s ${SHEET_EXIT_CSS_EASE}, background-color 0.6s ease`,
           touchAction: "pan-y",
         }}
         onPointerDown={handlePointerDown}

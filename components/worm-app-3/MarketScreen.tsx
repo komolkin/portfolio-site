@@ -14,6 +14,7 @@ import {
   motion,
   useAnimationControls,
   useDragControls,
+  useReducedMotion,
   type PanInfo,
 } from "framer-motion";
 import Image from "next/image";
@@ -24,7 +25,13 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
-import { SHEET_BACKDROP_ENTER_SECONDS, SHEET_ENTER_SPRING } from "./sheetMotion";
+import {
+  SHEET_BACKDROP_CLASS,
+  SHEET_BACKDROP_ENTER_SECONDS,
+  SHEET_ENTER_SPRING,
+  SHEET_EXIT_TRANSITION,
+  SHEET_INSTANT_TRANSITION,
+} from "./sheetMotion";
 import {
   PositionFooter,
   POSITION_ADJUST_STEP,
@@ -742,6 +749,8 @@ export default function MarketScreen({
   const backdropControls = useAnimationControls();
   const scrollRef = useRef<HTMLDivElement>(null);
   const dismissingRef = useRef(false);
+  const reducedMotion = useReducedMotion();
+  const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const sheetDraggingRef = useRef(false);
   const touchStartYRef = useRef(0);
 
@@ -953,12 +962,11 @@ export default function MarketScreen({
   const dismissSheet = useCallback(() => {
     if (dismissingRef.current) return;
     dismissingRef.current = true;
-    const transition = { duration: 0.32, ease: [0.32, 0.72, 0, 1] as const };
     void Promise.all([
-      sheetControls.start({ y: "110%", transition }),
-      backdropControls.start({ opacity: 0, transition }),
+      sheetControls.start({ y: "100%", transition: exitTransition }),
+      backdropControls.start({ opacity: 0, transition: exitTransition }),
     ]).then(onBack);
-  }, [backdropControls, onBack, sheetControls]);
+  }, [backdropControls, exitTransition, onBack, sheetControls]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -979,8 +987,11 @@ export default function MarketScreen({
 
   useEffect(() => {
     void sheetControls.start({ y: 0 });
-    void backdropControls.start({ opacity: 1, transition: { duration: SHEET_BACKDROP_ENTER_SECONDS } });
-  }, [backdropControls, sheetControls]);
+    void backdropControls.start({
+      opacity: 1,
+      transition: { duration: reducedMotion ? 0 : SHEET_BACKDROP_ENTER_SECONDS, ease: "easeOut" },
+    });
+  }, [backdropControls, reducedMotion, sheetControls]);
 
   const onSheetDragStart = () => {
     sheetDraggingRef.current = true;
@@ -1030,29 +1041,24 @@ export default function MarketScreen({
   };
 
   return (
-    <motion.div
-      className={`absolute inset-0 z-40 flex items-end justify-center text-black ${allo.className}`}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-    >
+    <div className={`absolute inset-0 z-40 flex items-end justify-center text-black ${allo.className}`}>
       <motion.button
         type="button"
         aria-label="Close market"
-        className="absolute inset-0 bg-black/35"
+        className={`absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
         initial={{ opacity: 0 }}
         animate={backdropControls}
+        exit={{ opacity: 0, transition: exitTransition }}
         onClick={dismissSheet}
       />
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-label={pick.title}
-        initial={{ y: "100%" }}
+        initial={reducedMotion ? false : { y: "100%" }}
         animate={sheetControls}
-        exit={{ y: "100%" }}
-        transition={SHEET_ENTER_SPRING}
+        exit={{ y: "100%", transition: exitTransition }}
+        transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
         drag="y"
         dragControls={dragControls}
         dragListener={false}
@@ -1478,6 +1484,6 @@ export default function MarketScreen({
         </AnimatePresence>
         </div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

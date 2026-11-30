@@ -1,18 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { unlockHaptics } from "@/lib/haptics";
+import { hapticTap, unlockHaptics } from "@/lib/haptics";
 import { playPress } from "@/lib/sfx";
 import { syncWormAppHeight } from "@/lib/wormAppHeight";
 import GetStarted from "./GetStarted";
 import HapticsProvider from "./HapticsProvider";
 import MainFeed from "./MainFeed";
+import SignInSheet from "./SignInSheet";
 
 const BG = "#E8E8E8";
 const STAGE = "#121214";
 
-export default function WormApp3Shell() {
+export default function WormApp3Shell({ isSignedIn = false }: { isSignedIn?: boolean }) {
   const [started, setStarted] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
+
+  const openSignIn = () => {
+    hapticTap();
+    setSignInOpen(true);
+  };
 
   useEffect(() => {
     const html = document.documentElement;
@@ -56,10 +63,11 @@ export default function WormApp3Shell() {
         }}
       >
         {started ? (
-          <MainFeed />
+          <MainFeed isSignedIn={isSignedIn} onOpenSignIn={openSignIn} />
         ) : (
-          <GetStarted onComplete={() => setStarted(true)} />
+          <GetStarted onComplete={() => setStarted(true)} onSignIn={openSignIn} />
         )}
+        <SignInSheet open={signInOpen} onClose={() => setSignInOpen(false)} />
       </div>
     </HapticsProvider>
   );

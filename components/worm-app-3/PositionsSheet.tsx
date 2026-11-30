@@ -3,12 +3,20 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
+import DepositModal from "@/components/playground/projects/api/DepositModal";
+import { SheetPager } from "@/components/playground/projects/api/ui";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { ComboPickEmblem, type ComboSheetPick } from "./ComboSheet";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import { cashOutValue, PositionProgress, PositionValueSummary, type PlacedPosition } from "./PositionFooter";
-import { SHEET_ENTER_SPRING } from "./sheetMotion";
+import {
+  SHEET_BACKDROP_CLASS,
+  SHEET_BACKDROP_ENTER_SECONDS,
+  SHEET_ENTER_SPRING,
+  SHEET_EXIT_TRANSITION,
+  SHEET_INSTANT_TRANSITION,
+} from "./sheetMotion";
 
 export type PlacedCombo = {
   id: number;
@@ -97,31 +105,40 @@ function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
 }
 
 export default function PositionsSheet({
-  open, realizedProfit, positions, combos, onClose, onOpenPosition,
+  open, isSignedIn, balance, realizedProfit, positions, combos,
+  onClose, onOpenPosition, onSignIn, onDepositComplete,
 }: {
   open: boolean;
+  isSignedIn: boolean;
+  balance: number;
   realizedProfit: number;
   positions: PositionRow[];
   combos: PlacedCombo[];
   onClose: () => void;
   onOpenPosition: (marketId: string) => void;
+  onSignIn: () => void;
+  onDepositComplete: (amount: number) => void;
 }) {
+  const [showDeposit, setShowDeposit] = useState(false);
   const reducedMotion = useReducedMotion();
+  const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const listScrollTop = useMotionValue(0);
   const topFadeOpacity = useTransform(listScrollTop, [0, 24], [0, 1]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) {
       listScrollTop.set(0);
+      setShowDeposit(false);
       return;
     }
+    if (showDeposit) return;
     closeButtonRef.current?.focus({ preventScroll: true });
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open, onClose, listScrollTop]);
+  }, [open, onClose, listScrollTop, showDeposit]);
 
   let openPositionsValue = 0;
   let unrealizedProfit = 0;
@@ -133,6 +150,12 @@ export default function PositionsSheet({
   // Combos have a potential payout but no live cash-out quote.
   openPositionsValue += combos.reduce((total, combo) => total + combo.stake, 0);
   const profit = Math.round((realizedProfit + unrealizedProfit) * 100) / 100;
+  const hasPositions = positions.length > 0 || combos.length > 0;
+  const emptyState = !isSignedIn
+    ? { title: "Sign in to see your positions", action: "Sign in", onAction: onSignIn }
+    : balance <= 0
+      ? { title: "Add funds to get started", text: "Make a deposit to place your first prediction.", action: "Deposit", onAction: () => setShowDeposit(true) }
+      : { title: "No open positions yet", text: "Your positions will appear here after you place a prediction." };
 
   return (
     <AnimatePresence>
@@ -141,80 +164,116 @@ export default function PositionsSheet({
           <motion.button
             type="button"
             aria-label="Dismiss positions"
-            className="pointer-events-auto absolute inset-0 bg-black/25"
+            className={`pointer-events-auto absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.28 }}
+            exit={{ opacity: 0, transition: exitTransition }}
+            transition={{ duration: reducedMotion ? 0 : SHEET_BACKDROP_ENTER_SECONDS, ease: "easeOut" }}
             onClick={onClose}
+            disabled={showDeposit}
           />
           <motion.section
             role="dialog"
             aria-modal="true"
-            aria-labelledby="worm-positions-title"
+            aria-label={showDeposit ? "Deposit" : undefined}
+            aria-labelledby={showDeposit ? undefined : "worm-positions-title"}
             className="pointer-events-auto absolute inset-x-0 bottom-0 flex h-[92%] flex-col overflow-hidden rounded-t-[28px] bg-white text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
             initial={reducedMotion ? false : { y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={reducedMotion ? { duration: 0 } : SHEET_ENTER_SPRING}
+            exit={{ y: "100%", transition: exitTransition }}
+            transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
           >
-            <header className="relative z-10 shrink-0 px-5 pb-3 pt-2 text-center">
-              <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
-              <button ref={closeButtonRef} type="button" aria-label="Close positions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
-                <CloseIcon />
-              </button>
-              <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Positions</h2>
-              <motion.div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-transparent"
-                style={{ opacity: topFadeOpacity }}
-              />
-            </header>
-            <div
-              onScroll={(event) => listScrollTop.set(event.currentTarget.scrollTop)}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]"
-            >
-              <div className="mb-3 flex h-[116px] flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
-                <p className="whitespace-nowrap text-[48px] font-semibold leading-none tracking-tight tabular-nums">
-                  <span className="sr-only">Open positions value: </span>
-                  <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
-                </p>
-                <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
-                  <NumberFlow
-                    value={profit}
-                    locales="en-US"
-                    format={signedDollarFormat}
-                    trend={0}
-                    className={`transition-colors motion-reduce:transition-none ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}
-                  /> 24h
-                </p>
-              </div>
-              {positions.length || combos.length ? (
-                <ul className="space-y-2">
-                  {positions.map(({ position, title, image, currentPercent }) => (
-                    <li key={position.marketId}>
-                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]">
-                        <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
-                        <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
-                        <span className="self-start pl-1 pr-1 pt-0.5">
-                          <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
-                        </span>
-                        <span className="col-span-2 col-start-2 min-w-0">
-                          <PositionValueSummary position={position} currentPercent={currentPercent} compact />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  {combos.map((combo) => (
-                    <li key={combo.id}>
-                      <ComboPositionCard combo={combo} />
-                    </li>
-                  ))}
-                </ul>
+            <SheetPager step={showDeposit ? "deposit" : "positions"} direction={showDeposit ? 1 : -1} fill>
+              {showDeposit ? (
+                <>
+                  <div aria-hidden className="mx-auto mb-3 mt-2 h-1 w-10 shrink-0 rounded-full bg-black/15" />
+                  <DepositModal
+                    embedded
+                    theme="light"
+                    wallet=""
+                    balance={balance}
+                    backLabel="Back to positions"
+                    onClose={() => setShowDeposit(false)}
+                    onComplete={onDepositComplete}
+                  />
+                </>
               ) : (
-                <p className="rounded-[18px] bg-black/[0.04] p-4 text-sm text-black/55">No open positions yet.</p>
+                <>
+                  <header className="relative z-10 shrink-0 px-5 pb-3 pt-2 text-center">
+                    <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
+                    <button ref={closeButtonRef} type="button" aria-label="Close positions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
+                      <CloseIcon />
+                    </button>
+                    <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Positions</h2>
+                    <motion.div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-transparent"
+                      style={{ opacity: topFadeOpacity }}
+                    />
+                  </header>
+                  <div
+                    onScroll={(event) => listScrollTop.set(event.currentTarget.scrollTop)}
+                    className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]"
+                  >
+                    <div className="mb-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
+                      <p className="whitespace-nowrap text-[48px] font-semibold leading-none tracking-tight tabular-nums">
+                        <span className="sr-only">Open positions value: </span>
+                        <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
+                      </p>
+                      <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
+                        <NumberFlow
+                          value={profit}
+                          locales="en-US"
+                          format={signedDollarFormat}
+                          trend={0}
+                          className={`transition-colors motion-reduce:transition-none ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}
+                        /> 24h
+                      </p>
+                    </div>
+                    {hasPositions ? (
+                      <ul className="shrink-0 space-y-2">
+                        {positions.map(({ position, title, image, currentPercent }) => (
+                          <li key={position.marketId}>
+                            <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]">
+                              <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
+                              <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
+                              <span className="self-start pl-1 pr-1 pt-0.5">
+                                <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
+                              </span>
+                              <span className="col-span-2 col-start-2 min-w-0">
+                                <PositionValueSummary position={position} currentPercent={currentPercent} compact />
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                        {combos.map((combo) => (
+                          <li key={combo.id}>
+                            <ComboPositionCard combo={combo} />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+                        <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>
+                        {emptyState.text && (
+                          <p className="mt-1.5 max-w-[240px] text-sm text-black/55">{emptyState.text}</p>
+                        )}
+                        {emptyState.action && (
+                          <button
+                            type="button"
+                            aria-haspopup={isSignedIn ? undefined : "dialog"}
+                            onClick={emptyState.onAction}
+                            className="mt-4 flex h-[52px] w-full max-w-[220px] items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94]"
+                          >
+                            {emptyState.action}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
-            </div>
+            </SheetPager>
           </motion.section>
         </div>
       )}

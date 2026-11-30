@@ -1507,6 +1507,7 @@ function PredictionStories({
 }) {
   const [viewed, setViewed] = useState<string[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [manuallyPaused, setManuallyPaused] = useState(false);
   const [openingMask, setOpeningMask] = useState<[string, string] | null>(null);
   const [direction, setDirection] = useState(1);
   const reducedMotion = useReducedMotion();
@@ -1515,6 +1516,8 @@ function PredictionStories({
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
   const market = active && MARKETS.find((item) => item.id === active.prediction.marketId);
   const position = market ? positions[market.id] : undefined;
+  const playbackPaused = paused || manuallyPaused;
+  const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
 
   useEffect(() => {
     try {
@@ -1603,6 +1606,7 @@ function PredictionStories({
         aria-label="Prediction Stories"
         onClose={() => {
           setActiveIndex(null);
+          setManuallyPaused(false);
           setOpeningMask(null);
         }}
         onCancel={(event) => {
@@ -1637,10 +1641,10 @@ function PredictionStories({
                       className="block h-full origin-left rounded-full bg-white"
                       style={{
                         animation: `worm-story-progress ${STORY_DURATION_SECONDS}s linear both`,
-                        animationPlayState: paused ? "paused" : "running",
+                        animationPlayState: playbackPaused ? "paused" : "running",
                       }}
                       onAnimationEnd={() => {
-                        if (paused || !dialogRef.current?.open) return;
+                        if (playbackPaused || !dialogRef.current?.open) return;
                         if (activeIndex + 1 < PREDICTION_STORIES.length) {
                           openStory(activeIndex + 1, true);
                         } else {
@@ -1679,7 +1683,7 @@ function PredictionStories({
                         className="object-cover opacity-60"
                       />
                       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95" />
-                      <div className="relative flex h-11 items-center gap-3 pr-14">
+                      <div className="relative flex h-11 items-center gap-3 pr-[104px]">
                         <Image
                           src={`/worm-app-3/stories/${active.user.avatar}.webp`}
                           alt=""
@@ -1688,7 +1692,7 @@ function PredictionStories({
                           unoptimized
                           className="size-9 rounded-full object-cover"
                         />
-                        <p className="flex-1 text-[16px] font-semibold">{active.user.name} predicted</p>
+                        <p className="min-w-0 flex-1 truncate text-[16px] font-semibold">{active.user.name} predicted</p>
                       </div>
                       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
                         <h2 className="text-balance text-[30px] font-semibold leading-tight">{market.question}</h2>
@@ -1719,14 +1723,36 @@ function PredictionStories({
                   </motion.div>
               </AnimatePresence>
             </div>
-            <button
-              type="button"
-              aria-label="Close story"
-              onClick={() => dialogRef.current?.close()}
-              className="absolute right-5 top-[calc(max(10px,env(safe-area-inset-top))+12px)] z-10 grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none"
-            >
-              <CloseIcon />
-            </button>
+            <div className="absolute right-5 top-[calc(max(10px,env(safe-area-inset-top))+12px)] z-10 flex gap-2">
+              <button
+                type="button"
+                aria-label={manuallyPaused ? "Play story" : "Pause story"}
+                onClick={() => {
+                  hapticTap();
+                  setManuallyPaused((current) => !current);
+                }}
+                className={storyControlClass}
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="currentColor">
+                  {manuallyPaused ? (
+                    <path d="M7 4.8a.8.8 0 0 1 1.23-.67l8 5.2a.8.8 0 0 1 0 1.34l-8 5.2A.8.8 0 0 1 7 15.2Z" />
+                  ) : (
+                    <>
+                      <rect x="5.5" y="4.5" width="3" height="11" rx="1" />
+                      <rect x="11.5" y="4.5" width="3" height="11" rx="1" />
+                    </>
+                  )}
+                </svg>
+              </button>
+              <button
+                type="button"
+                aria-label="Close story"
+                onClick={() => dialogRef.current?.close()}
+                className={storyControlClass}
+              >
+                <CloseIcon />
+              </button>
+            </div>
             <button type="button" aria-label="Previous story" disabled={activeIndex === 0} onClick={() => openStory(activeIndex - 1)} className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
             <button type="button" aria-label="Next story" disabled={activeIndex === PREDICTION_STORIES.length - 1} onClick={() => openStory(activeIndex + 1)} className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
           </motion.div>
@@ -2062,10 +2088,12 @@ function BottomNav({
   positionCount,
   onHomeClick,
   onOpenPositions,
+  onOpenProfile,
 }: {
   positionCount: number;
   onHomeClick?: () => void;
   onOpenPositions: () => void;
+  onOpenProfile?: () => void;
 }) {
   const item =
     "relative flex h-full min-w-0 flex-1 items-center justify-center";
@@ -2122,7 +2150,7 @@ function BottomNav({
           />
         </svg>
       </button>
-      <button type="button" aria-label="Profile" className={`${item} text-black/45`}>
+      <button type="button" aria-label="Profile" aria-haspopup={onOpenProfile ? "dialog" : undefined} onClick={onOpenProfile} className={`${item} text-black/45`}>
         <svg viewBox="0 0 24 24" width={24} height={24} fill="none" aria-hidden>
           {/* Amicons person (round/line) — https://amicons.design/icons/person */}
           <path
@@ -2141,6 +2169,7 @@ function BottomChrome({
   positionCount,
   onOpenCombo,
   onOpenPositions,
+  onOpenProfile,
   shakeKey = 0,
   elevated = false,
 }: {
@@ -2149,6 +2178,7 @@ function BottomChrome({
   positionCount: number;
   onOpenCombo: () => void;
   onOpenPositions: () => void;
+  onOpenProfile?: () => void;
   shakeKey?: number;
   /** Sit above MarketScreen; keep combo chip, hide feed tab bar. */
   elevated?: boolean;
@@ -2192,6 +2222,7 @@ function BottomChrome({
           <BottomNav
             positionCount={positionCount}
             onOpenPositions={onOpenPositions}
+            onOpenProfile={onOpenProfile}
             onHomeClick={() => {
               feedRef.current?.scrollTo({ top: 0, behavior: "smooth" });
             }}
@@ -2202,9 +2233,16 @@ function BottomChrome({
   );
 }
 
-export default function MainFeed() {
+export default function MainFeed({
+  isSignedIn,
+  onOpenSignIn,
+}: {
+  isSignedIn: boolean;
+  onOpenSignIn: () => void;
+}) {
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
   const [balance, setBalance] = useState(0);
+  const addDeposit = (amount: number) => setBalance((current) => current + amount);
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [realizedPnL, setRealizedPnL] = useState<{ amount: number; at: number }[]>([]);
@@ -2458,7 +2496,7 @@ export default function MainFeed() {
         referralCode="worm"
         maxAmount={balance}
         depositBalance={balance}
-        onDepositComplete={(amount) => setBalance((current) => current + amount)}
+        onDepositComplete={addDeposit}
         theme="light"
         sheetHeight={MARKET_SHEET_HEIGHT}
         onClose={closeTrade}
@@ -2570,6 +2608,7 @@ export default function MainFeed() {
         picks={comboPicks}
         positionCount={Object.keys(positions).length + placedCombos.length}
         onOpenCombo={() => setComboOpen(true)}
+        onOpenProfile={isSignedIn ? undefined : onOpenSignIn}
         onOpenPositions={() => {
           hapticTap();
           setPositionsOpen(true);
@@ -2583,7 +2622,7 @@ export default function MainFeed() {
         picks={comboPicks}
         balance={balance}
         sheetHeight={MARKET_SHEET_HEIGHT}
-        onDepositComplete={(amount) => setBalance((current) => current + amount)}
+        onDepositComplete={addDeposit}
         onPlace={placeCombo}
         onOpenChange={setComboOpen}
         onRemove={(id) => {
@@ -2603,6 +2642,13 @@ export default function MainFeed() {
 
       <PositionsSheet
         open={positionsOpen}
+        isSignedIn={isSignedIn}
+        balance={balance}
+        onSignIn={() => {
+          closePositions();
+          onOpenSignIn();
+        }}
+        onDepositComplete={addDeposit}
         realizedProfit={realizedPnL.reduce((total, entry) => (
           Date.now() - entry.at < 86_400_000 ? total + entry.amount : total
         ), 0)}
@@ -2627,7 +2673,7 @@ export default function MainFeed() {
         {openMarket && openMarketScreen ? (
           <MarketScreen
             key={openMarket.id}
-            covered={Boolean(tradeFlow)}
+            covered={Boolean(tradeFlow || comboOpen)}
             market={openMarketScreen.market}
             pick={openMarketScreen.pick}
             position={positions[openMarket.id] ?? null}

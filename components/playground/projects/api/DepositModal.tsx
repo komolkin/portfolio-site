@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useIsPresent } from "framer-motion";
-import { SHEET_BACKDROP_ENTER_SECONDS, SHEET_ENTER_SPRING } from "@/components/worm-app-3/sheetMotion";
+import { motion, useIsPresent, useReducedMotion } from "framer-motion";
+import {
+  SHEET_BACKDROP_CLASS,
+  SHEET_BACKDROP_ENTER_SECONDS,
+  SHEET_ENTER_SPRING,
+  SHEET_EXIT_CSS_EASE,
+  SHEET_EXIT_MS,
+  SHEET_EXIT_TRANSITION,
+  SHEET_INSTANT_TRANSITION,
+} from "@/components/worm-app-3/sheetMotion";
 import NumberFlow from "@number-flow/react";
 import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
@@ -281,6 +289,7 @@ export default function DepositModal({
   onComplete: (amountUsd: number) => void;
 }) {
   const light = theme === "light";
+  const reducedMotion = useReducedMotion();
   const isPresent = useIsPresent();
   const surface = light ? "bg-black/[0.04]" : "bg-white/[0.08]";
   const inset = light ? "bg-black/[0.06]" : "bg-white/[0.1]";
@@ -348,10 +357,12 @@ export default function DepositModal({
     setOpen(false);
     setDrawerOffset(0);
     setIsDragging(false);
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
+    if (closeTimerRef.current !== null) return;
+    if (light && reducedMotion) {
+      onCloseRef.current();
+      return;
     }
-    closeTimerRef.current = window.setTimeout(() => onCloseRef.current(), light ? 320 : 280);
+    closeTimerRef.current = window.setTimeout(() => onCloseRef.current(), light ? SHEET_EXIT_MS : 280);
   };
 
   const closeSheetRef = useRef(closeSheet);
@@ -359,8 +370,13 @@ export default function DepositModal({
 
   useEffect(() => {
     if (embedded) return;
-    const id = window.requestAnimationFrame(() => setOpen(true));
-    return () => window.cancelAnimationFrame(id);
+    const id = window.requestAnimationFrame(() => {
+      if (closeTimerRef.current === null) setOpen(true);
+    });
+    return () => {
+      window.cancelAnimationFrame(id);
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    };
   }, [embedded]);
 
   useEffect(() => {
@@ -856,17 +872,21 @@ export default function DepositModal({
   return (
     <div className="absolute inset-0 z-40">
       <div
-        className={`absolute inset-0 ${light ? "bg-black/25" : ui.backdrop} transition-opacity ${
+        className={`absolute inset-0 ${light ? SHEET_BACKDROP_CLASS : ui.backdrop} transition-opacity ${
           open ? "opacity-100" : "opacity-0"
         }`}
-        style={{ transitionDuration: light && open ? `${SHEET_BACKDROP_ENTER_SECONDS}s` : "320ms" }}
+        style={light ? {
+          transition: reducedMotion ? "none" : open
+            ? `opacity ${SHEET_BACKDROP_ENTER_SECONDS}s ease-out`
+            : `opacity ${SHEET_EXIT_MS}ms ${SHEET_EXIT_CSS_EASE}`,
+        } : { transitionDuration: "320ms" }}
         onClick={step === "processing" ? undefined : closeSheet}
         aria-hidden
       />
       <motion.div
         initial={light ? { y: "100%" } : false}
         animate={light ? { y: open ? drawerOffset : "100%" } : undefined}
-        transition={{ y: isDragging ? { duration: 0 } : open ? SHEET_ENTER_SPRING : { duration: 0.32, ease: [0.32, 0.72, 0, 1] } }}
+        transition={{ y: isDragging || reducedMotion ? SHEET_INSTANT_TRANSITION : open ? SHEET_ENTER_SPRING : SHEET_EXIT_TRANSITION }}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}

@@ -21,6 +21,13 @@ import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
 import { hapticSuccess, hapticTap } from "@/lib/haptics";
 import { playTradeConfirm, playTradeSuccess } from "./tradeSounds";
+import {
+  SHEET_BACKDROP_CLASS,
+  SHEET_BACKDROP_ENTER_SECONDS,
+  SHEET_ENTER_SPRING,
+  SHEET_EXIT_TRANSITION,
+  SHEET_INSTANT_TRANSITION,
+} from "./sheetMotion";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "@/components/playground/projects/api/PositionSuccess";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "@/components/playground/projects/api/SheetButtonLoader";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
@@ -150,6 +157,7 @@ export function ComboSheet({
   const buildContentRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const reducedMotion = useReducedMotion();
+  const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const building = step === "build";
 
   useLayoutEffect(() => {
@@ -188,7 +196,7 @@ export function ComboSheet({
   const stepRef = useRef(step);
   stepRef.current = step;
   const closeCombo = () => {
-    if (confirmTimer.current !== null) return;
+    if (depositing || confirmTimer.current !== null) return;
     if (success) onClear({ silent: true });
     onOpenChange(false);
   };
@@ -310,7 +318,7 @@ export function ComboSheet({
   };
 
   const startSheetDrag = (event: ReactPointerEvent) => {
-    if (confirmTimer.current !== null) return;
+    if (depositing || confirmTimer.current !== null) return;
     const target = event.target as HTMLElement;
     if (target.closest("button, input, textarea, a, [data-no-sheet-drag]")) {
       return;
@@ -323,22 +331,22 @@ export function ComboSheet({
   return (
     <AnimatePresence>
       {open ? (
-        <motion.div
+        <div
           ref={stageRef}
           className={`absolute inset-0 z-50 text-black ${allo.className}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
         >
           <GlimmScope ref={successSweepRef} {...positionSuccessSweep} palette={positionSuccessPalette} brightness={1}>
           <div className="relative flex h-full w-full items-end justify-center">
-          <button
+          <motion.button
             type="button"
             aria-label="Close combo"
-            className="absolute inset-0 bg-black/25"
+            className={`absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: exitTransition }}
+            transition={{ duration: reducedMotion ? 0 : SHEET_BACKDROP_ENTER_SECONDS, ease: "easeOut" }}
             onClick={closeCombo}
-            disabled={confirmOrigin !== null}
+            disabled={depositing || confirmOrigin !== null}
           />
           <motion.div
             ref={sheetRef}
@@ -346,18 +354,19 @@ export function ComboSheet({
             aria-modal
             aria-busy={confirmOrigin !== null}
             aria-label={depositing ? "Deposit" : success ? "Combo placed" : "Combo"}
-            initial={{ y: "100%" }}
+            initial={reducedMotion ? false : { y: "100%" }}
             animate={{ y: 0, height: building ? buildHeight ?? "auto" : sheetHeight }}
-            exit={{ y: "100%" }}
+            exit={{ y: "100%", transition: exitTransition }}
             transition={{
-              type: "spring", stiffness: 420, damping: 38, mass: 0.85,
+              y: reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING,
               height: reducedMotion ? { duration: 0 } : { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
             }}
             drag="y"
             dragControls={dragControls}
             dragListener={false}
             dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.55 }}
+            dragElastic={{ top: 0, bottom: 0.42 }}
+            dragMomentum={false}
             onDragEnd={onDragEnd}
             onPointerDown={startSheetDrag}
             style={{ maxHeight: sheetHeight }}
@@ -671,7 +680,7 @@ export function ComboSheet({
           </motion.div>
           </div>
           </GlimmScope>
-        </motion.div>
+        </div>
       ) : null}
     </AnimatePresence>
   );
