@@ -290,7 +290,7 @@ function AiOverview({
 
   return (
     <div className="mt-4">
-      <p className="text-[15px] leading-snug text-black/65">
+      <p className="text-[15px] leading-snug text-black">
         {playStream ? (
           revealId > 0 ? (
             <ContextStream

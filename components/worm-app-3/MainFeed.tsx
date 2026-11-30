@@ -2611,8 +2611,7 @@ export default function MainFeed() {
 
       <PositionsSheet
         open={positionsOpen}
-        balance={balance}
-        profit={realizedPnL.reduce((total, entry) => (
+        realizedProfit={realizedPnL.reduce((total, entry) => (
           Date.now() - entry.at < 86_400_000 ? total + entry.amount : total
         ), 0)}
         positions={MARKETS.flatMap((market) => {

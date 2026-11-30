@@ -2,11 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
+import NumberFlow from "@number-flow/react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { ComboSheetPick } from "./ComboSheet";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
-import { PositionValueSummary, type PlacedPosition } from "./PositionFooter";
+import { cashOutValue, PositionValueSummary, type PlacedPosition } from "./PositionFooter";
 import { SHEET_ENTER_SPRING } from "./sheetMotion";
 
 export type PlacedCombo = {
@@ -23,18 +24,17 @@ type PositionRow = {
   currentPercent: number;
 };
 
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const signedDollars = new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", signDisplay: "exceptZero",
-  minimumFractionDigits: 0, maximumFractionDigits: 2,
-});
+const dollarFormat = { style: "currency", currency: "USD" } as const;
+const dollars = new Intl.NumberFormat("en-US", dollarFormat);
+const signedDollarFormat = {
+  ...dollarFormat, signDisplay: "exceptZero", minimumFractionDigits: 0, maximumFractionDigits: 2,
+} as const;
 
 export default function PositionsSheet({
-  open, balance, profit, positions, combos, onClose, onOpenPosition,
+  open, realizedProfit, positions, combos, onClose, onOpenPosition,
 }: {
   open: boolean;
-  balance: number;
-  profit: number;
+  realizedProfit: number;
   positions: PositionRow[];
   combos: PlacedCombo[];
   onClose: () => void;
@@ -51,6 +51,17 @@ export default function PositionsSheet({
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [open, onClose]);
+
+  let openPositionsValue = 0;
+  let unrealizedProfit = 0;
+  for (const { position, currentPercent } of positions) {
+    const currentValue = cashOutValue(position, currentPercent);
+    openPositionsValue += currentValue;
+    unrealizedProfit += currentValue - position.stake;
+  }
+  // Combos have a potential payout but no live cash-out quote.
+  openPositionsValue += combos.reduce((total, combo) => total + combo.stake, 0);
+  const profit = Math.round((realizedProfit + unrealizedProfit) * 100) / 100;
 
   return (
     <AnimatePresence>
@@ -76,17 +87,24 @@ export default function PositionsSheet({
             exit={{ y: "100%" }}
             transition={reducedMotion ? { duration: 0 } : SHEET_ENTER_SPRING}
           >
-            <header className="relative shrink-0 px-5 pb-5 pt-2 text-center">
+            <header className="relative shrink-0 px-5 pb-5 pt-2 text-center [--number-flow-mask-height:0em]">
               <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
               <button ref={closeButtonRef} type="button" aria-label="Close positions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                 <CloseIcon />
               </button>
               <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Positions</h2>
               <p className="mt-6 text-[48px] font-semibold leading-none tracking-tight tabular-nums">
-                <span className="sr-only">Balance: </span>{dollars.format(balance)}
+                <span className="sr-only">Open positions value: </span>
+                <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
               </p>
-              <p className={`mt-2 text-[15px] font-semibold tabular-nums ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}>
-                {signedDollars.format(profit)} in 24h
+              <p className="mt-2 text-[15px] font-semibold tabular-nums text-black/55">
+                <NumberFlow
+                  value={profit}
+                  locales="en-US"
+                  format={signedDollarFormat}
+                  trend={0}
+                  className={`transition-colors motion-reduce:transition-none ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}
+                /> in 24h
               </p>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2">
@@ -97,7 +115,7 @@ export default function PositionsSheet({
                       <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-colors hover:bg-black/[0.07]">
                         <Image src={image} alt="" width={44} height={44} className="row-span-2 size-11 rounded-xl object-cover" />
                         <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
-                        <span className="self-start pl-1">
+                        <span className="self-start pl-1 pr-1 pt-0.5">
                           <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
                         </span>
                         <span className="col-span-2 col-start-2 min-w-0">
