@@ -583,6 +583,50 @@ function DeleteKeyIcon({ className }: { className?: string }) {
   );
 }
 
+export function SheetBackIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden>
+      <path
+        d="M10 3.5L5.5 8L10 12.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function AmountSheetHeader({
+  title,
+  back,
+  trailing,
+  tone = "light",
+}: {
+  title: string;
+  back?: { label: string; onClick: () => void; autoFocus?: boolean };
+  trailing?: ReactNode;
+  tone?: "light" | "dark";
+}) {
+  return (
+    <header className={`relative flex h-10 shrink-0 touch-none items-center ${trailing ? "justify-between gap-3" : "justify-center"}`}>
+      {back && (
+        <button
+          type="button"
+          aria-label={back.label}
+          autoFocus={back.autoFocus}
+          onClick={back.onClick}
+          className={`absolute left-0 grid size-9 place-items-center rounded-full transition-transform active:scale-95 ${tone === "light" ? "bg-black/[0.06] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+        >
+          <SheetBackIcon className="size-4" />
+        </button>
+      )}
+      <h2 className={`truncate text-[17px] font-semibold tracking-[-0.01em] ${back ? "mx-11" : ""}`}>{title}</h2>
+      {trailing}
+    </header>
+  );
+}
+
 export function AmountKeypad({
   onKey,
   className = "",

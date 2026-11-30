@@ -449,7 +449,7 @@ export default function TradeFlowModal({
   theme = "dark",
   sheetHeight,
   onDepositComplete,
-  depositBalance = 0,
+  depositBalance,
   onClose,
   onComplete,
   onShare,
@@ -1006,7 +1006,7 @@ export default function TradeFlowModal({
               <DepositModal
                 embedded
                 theme={theme}
-                balance={depositBalance}
+                balance={depositBalance ?? 0}
                 wallet=""
                 onClose={() => goTo("amount", -1)}
                 onComplete={onDepositComplete}
@@ -1086,22 +1086,34 @@ export default function TradeFlowModal({
                       })}
                     </TextMorph>
                   </p>
-                  <p
-                    className={`mt-2 text-[20px] font-medium transition-opacity duration-200 ${muted} ${
-                      amountValid ? "opacity-100" : "opacity-0"
-                    }`}
-                    aria-hidden={!amountValid}
-                  >
-                    to win{" "}
-                    <TextMorph
-                      as="span"
-                      numbers
-                      duration={240}
-                      className={`font-semibold text-[#00D54B] ${appFont}`}
+                  <div className="mt-2 grid place-items-center">
+                    {!amountValid && depositBalance !== undefined && (
+                      <p className={`col-start-1 row-start-1 text-[13px] font-medium tabular-nums ${muted}`}>
+                        Balance: {depositBalance.toLocaleString("en-US", {
+                          style: "currency",
+                          currency: "USD",
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 2,
+                        })}
+                      </p>
+                    )}
+                    <p
+                      className={`col-start-1 row-start-1 text-[20px] font-medium transition-opacity duration-200 ${muted} ${
+                        amountValid ? "opacity-100" : "opacity-0"
+                      } ${!amountValid && depositBalance !== undefined ? "invisible" : ""}`}
+                      aria-hidden={!amountValid}
                     >
-                      {formatUsdCents(toWin)}
-                    </TextMorph>
-                  </p>
+                      to win{" "}
+                      <TextMorph
+                        as="span"
+                        numbers
+                        duration={240}
+                        className={`font-semibold text-[#00D54B] ${appFont}`}
+                      >
+                        {formatUsdCents(toWin)}
+                      </TextMorph>
+                    </p>
+                  </div>
                 </motion.div>
                 <div className="min-h-0 flex-1" aria-hidden />
 

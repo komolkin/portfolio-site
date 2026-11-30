@@ -6,7 +6,7 @@ import { SHEET_BACKDROP_ENTER_SECONDS, SHEET_ENTER_SPRING } from "@/components/w
 import NumberFlow from "@number-flow/react";
 import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
-import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
+import { AmountKeypad, AmountSheetHeader, SheetBackIcon as BackIcon, SheetPager, applyAmountKey, ui } from "./ui";
 import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
 
 const CLOSE_THRESHOLD_PX = 72;
@@ -99,20 +99,6 @@ function SparkleIcon({ size }: { size: number }) {
       aria-hidden
     >
       <path d="M6 0.4 7.15 4.85 11.6 6 7.15 7.15 6 11.6 4.85 7.15 0.4 6 4.85 4.85Z" />
-    </svg>
-  );
-}
-
-function BackIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden>
-      <path
-        d="M10 3.5L5.5 8L10 12.5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
     </svg>
   );
 }
@@ -499,22 +485,11 @@ export default function DepositModal({
       <SheetPager step={step} direction={stepDir} fill>
         {step === "amount" && (
           <div className="flex h-full min-h-0 flex-col overflow-y-auto px-5 pb-[max(20px,env(safe-area-inset-bottom))] [scrollbar-width:none]">
-            <div className="relative flex h-10 shrink-0 items-center justify-center">
-              {embedded && (
-                <button
-                  type="button"
-                  aria-label={backLabel}
-                  autoFocus
-                  className={`absolute left-0 grid size-9 place-items-center rounded-full ${backButton}`}
-                  onClick={closeSheet}
-                >
-                  <BackIcon className="size-4" />
-                </button>
-              )}
-              <h2 className="text-[17px] font-semibold tracking-[-0.01em]">
-                Deposit
-              </h2>
-            </div>
+            <AmountSheetHeader
+              title="Deposit"
+              tone={theme}
+              back={embedded ? { label: backLabel, onClick: closeSheet, autoFocus: true } : undefined}
+            />
             <div className={`flex items-center justify-center py-6 ${light ? "min-h-fit flex-1" : "shrink-0"}`}>
               <p
                 className={`inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight ${instrumentSans.className}`}

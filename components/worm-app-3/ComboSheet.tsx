@@ -23,6 +23,7 @@ import { hapticSuccess, hapticTap } from "@/lib/haptics";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
 import {
   AmountKeypad,
+  AmountSheetHeader,
   SheetPager,
   applyAmountKey,
 } from "@/components/playground/projects/api/ui";
@@ -163,7 +164,7 @@ export function ComboSheet({
   const payout = stake * multiplier;
   const canStake = picks.length >= MIN_PICKS;
   const heading =
-    picks.length >= 2 ? `${picks.length} picks Combo` : "Build Combo";
+    picks.length >= 2 ? `${picks.length}-pick combo` : "Build combo";
 
   const pressKey = (key: string) => {
     if (stakeCap > 0) setAmountDigits((prev) => applyAmountKey(prev, key, stakeCap));
@@ -312,15 +313,11 @@ export function ComboSheet({
             ) : (
             <div
               ref={scrollRef}
-              className={`h-full overflow-y-auto overscroll-contain ${building ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2"}`}
+              className={`h-full overflow-y-auto overscroll-contain ${building ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))]"}`}
             >
               {step === "success" ? (
                 <div className="flex min-h-full flex-col gap-3">
-                  <header className="relative flex h-8 shrink-0 touch-none items-center justify-center">
-                    <p className="text-base font-semibold leading-none tracking-tight text-black">
-                      {picks.length}-picks combo placed
-                    </p>
-                  </header>
+                  <AmountSheetHeader title={`${picks.length}-pick combo placed`} />
                   <div className="flex justify-center">
                     <span className="flex max-w-full">
                       {picks.map((pick, index) => (
@@ -341,7 +338,7 @@ export function ComboSheet({
                       {" to win"}
                     </p>
                     <p
-                      className="mt-2 text-[52px] font-semibold leading-none tabular-nums"
+                      className="mt-2 text-[64px] font-semibold leading-none tracking-tight tabular-nums"
                       style={{ color: GREEN }}
                     >
                       {formatUsd(payout)}
@@ -375,28 +372,10 @@ export function ComboSheet({
 
               {step === "amount" ? (
                 <div className="flex min-h-full flex-col gap-3">
-                  <header className="relative flex h-8 shrink-0 touch-none items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      aria-label="Back to picks"
-                      onClick={() => setStep("build")}
-                      className="relative z-10 grid size-7 shrink-0 place-items-center rounded-full text-black/45"
-                    >
-                      <svg viewBox="0 0 20 20" className="size-5" fill="none" aria-hidden>
-                        <path
-                          d="M12.5 4.5 7 10l5.5 5.5"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </button>
-                    <h2 className="pointer-events-none absolute inset-x-0 text-center text-base font-semibold leading-none tracking-tight text-black">
-                      {picks.length} picks combo
-                    </h2>
-                    <span className="size-7 shrink-0" aria-hidden />
-                  </header>
+                  <AmountSheetHeader
+                    title={heading}
+                    back={{ label: "Back to picks", onClick: () => setStep("build") }}
+                  />
                   <div className="flex justify-center">
                     <span className="flex max-w-full">
                       {picks.map((pick, index) => (
@@ -412,9 +391,9 @@ export function ComboSheet({
                     </span>
                   </div>
                   <div className="flex flex-1 flex-col items-center justify-center py-2">
-                    <p className="text-sm font-semibold text-black/40">Stake</p>
+                    <p className="text-[15px] font-semibold text-black/55">Stake</p>
                     <p
-                      className="mt-1 inline-flex items-baseline justify-center text-[44px] font-semibold leading-none tracking-tight tabular-nums text-black"
+                      className="mt-1 inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight tabular-nums text-black"
                       aria-live="polite"
                     >
                       <TextMorph
@@ -426,23 +405,30 @@ export function ComboSheet({
                         {formatUsd(stake)}
                       </TextMorph>
                     </p>
-                    <p
-                      className={`mt-2 text-sm font-semibold text-black/40 transition-opacity duration-200 ${
-                        stakeValid ? "opacity-100" : "opacity-0"
-                      }`}
-                      aria-hidden={!stakeValid}
-                    >
-                      To win{" "}
-                      <TextMorph
-                        as="span"
-                        numbers
-                        duration={240}
-                        className="tabular-nums"
-                        style={{ color: GREEN }}
+                    <div className="mt-2 grid place-items-center text-black/55">
+                      {!stakeValid && (
+                        <p className="col-start-1 row-start-1 text-[13px] font-medium tabular-nums">
+                          Balance: {formatUsd(balance)}
+                        </p>
+                      )}
+                      <p
+                        className={`col-start-1 row-start-1 text-[20px] font-medium transition-opacity duration-200 ${
+                          stakeValid ? "opacity-100" : "invisible opacity-0"
+                        }`}
+                        aria-hidden={!stakeValid}
                       >
-                        {formatUsd(payout)}
-                      </TextMorph>
-                    </p>
+                        to win{" "}
+                        <TextMorph
+                          as="span"
+                          numbers
+                          duration={240}
+                          className="font-semibold tabular-nums"
+                          style={{ color: GREEN }}
+                        >
+                          {formatUsd(payout)}
+                        </TextMorph>
+                      </p>
+                    </div>
                   </div>
                   <div className="mt-auto flex flex-col gap-2" data-no-sheet-drag>
                     <div className="grid shrink-0 grid-cols-4 gap-2">
@@ -500,12 +486,9 @@ export function ComboSheet({
               ) : null}
 
               {building ? (
-                <div ref={buildContentRef} className="px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2">
-                  <header className="relative mb-4 flex h-8 shrink-0 touch-none items-center justify-between gap-3">
-                    <h2 className="truncate text-2xl font-semibold tracking-tight text-black">
-                      {heading}
-                    </h2>
-                    <div className="flex items-center gap-1.5" aria-hidden>
+                <div ref={buildContentRef} className="px-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+                  <AmountSheetHeader title={heading} trailing={
+                    <div className="flex shrink-0 items-center gap-1.5" aria-hidden>
                       {Array.from({ length: MAX_SLOTS }, (_, index) => (
                         <span
                           key={index}
@@ -517,9 +500,9 @@ export function ComboSheet({
                         />
                       ))}
                     </div>
-                  </header>
+                  } />
 
-                  <div className="mb-2">
+                  <div className="mb-2 mt-4">
                     {picks.length === 0 ? (
                       <p className="py-8 text-center text-sm font-semibold text-black/40">
                         Pick 2 or more markets
