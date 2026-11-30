@@ -1590,11 +1590,12 @@ function PredictionStories({
               aria-label={user.name + (seen ? ", viewed story" : ", new story")}
               onClick={(event) => {
                 const avatar = event.currentTarget.firstElementChild?.getBoundingClientRect();
-                if (avatar) {
-                  const x = avatar.left + avatar.width / 2 - window.innerWidth / 2;
-                  const y = avatar.top + avatar.height / 2;
-                  const origin = `at calc(50% + ${x}px) ${y}px`;
-                  const radius = Math.ceil(Math.hypot(window.innerWidth, window.innerHeight));
+                const frame = event.currentTarget.closest(".worm-app-3-device")?.getBoundingClientRect();
+                if (avatar && frame) {
+                  const x = avatar.left - frame.left + avatar.width / 2;
+                  const y = avatar.top - frame.top + avatar.height / 2;
+                  const origin = `at ${x}px ${y}px`;
+                  const radius = Math.ceil(Math.hypot(frame.width, frame.height));
                   setOpeningMask([`circle(${avatar.width / 2}px ${origin})`, `circle(${radius}px ${origin})`]);
                 }
                 openStory(index);
@@ -1638,8 +1639,17 @@ function PredictionStories({
             openStory(activeIndex + 1);
           }
         }}
-        className={`worm-story-dialog fixed inset-0 m-auto h-dvh max-h-none w-full max-w-[430px] overflow-hidden bg-transparent text-white backdrop:bg-black/75 ${allo.className}`}
+        className={`worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 text-white backdrop:bg-transparent ${allo.className}`}
       >
+        {active && (
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-black/75"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : 0.38, ease: "easeOut" }}
+          />
+        )}
         {active && market && activeIndex !== null && (
           <motion.div
             ref={storyContentRef}
@@ -1821,15 +1831,6 @@ function PredictionStories({
         </AnimatePresence>
       </dialog>
       <style>{`
-        @media (prefers-reduced-motion: no-preference) {
-          .worm-story-dialog[open]::backdrop {
-            animation: worm-story-backdrop-in 380ms ease-out both;
-          }
-        }
-        @keyframes worm-story-backdrop-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
         @keyframes worm-story-progress {
           from { transform: scaleX(0); }
           to { transform: scaleX(1); }

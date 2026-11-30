@@ -39,7 +39,7 @@ const signedDollarFormat = {
   ...dollarFormat, signDisplay: "always",
 } as const;
 
-function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
+function ComboPositionCard({ combo, surface }: { combo: PlacedCombo; surface: "white" | "muted" }) {
   const [expanded, setExpanded] = useState(false);
   const picksListId = useId();
   const preview = combo.picks.slice(0, 3);
@@ -47,7 +47,7 @@ function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
   const combinedChance = combo.picks.reduce((chance, pick) => chance * ((pick.percent ?? 50) / 100), 100);
 
   return (
-    <div className="rounded-[18px] bg-black/[0.04] transition-transform duration-150 ease-out motion-safe:[&:has(>button:active)]:scale-[0.97]">
+    <div className={`rounded-[18px] transition-transform duration-150 ease-out motion-safe:[&:has(>button:active)]:scale-[0.97] ${surface === "white" ? "bg-white" : "bg-black/[0.04]"}`}>
       <button
         type="button"
         aria-expanded={expanded}
@@ -109,16 +109,18 @@ export function OpenPositionList({
   positions,
   combos,
   onOpenPosition,
+  surface = "muted",
 }: {
   positions: PositionRow[];
   combos: PlacedCombo[];
   onOpenPosition: (marketId: string) => void;
+  surface?: "white" | "muted";
 }) {
   return (
     <ul className="shrink-0 space-y-2">
       {positions.map(({ position, title, image, currentPercent }) => (
         <li key={position.marketId}>
-          <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]">
+          <button type="button" onClick={() => onOpenPosition(position.marketId)} className={`grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] p-3 text-left transition-[transform,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] ${surface === "white" ? "bg-white hover:bg-neutral-50" : "bg-black/[0.04] hover:bg-black/[0.07]"}`}>
             <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
             <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
             <span className="self-start pl-1 pr-1 pt-0.5">
@@ -132,7 +134,7 @@ export function OpenPositionList({
       ))}
       {combos.map((combo) => (
         <li key={combo.id}>
-          <ComboPositionCard combo={combo} />
+          <ComboPositionCard combo={combo} surface={surface} />
         </li>
       ))}
     </ul>

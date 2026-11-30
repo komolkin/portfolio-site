@@ -249,7 +249,7 @@ export default function ProfileTab({
 
           <div className="mt-3">
             {positionTab === "Open" && (positions.length > 0 || combos.length > 0) ? (
-              <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
+              <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} surface="white" />
             ) : positionTab === "Closed" && closedPositions.length > 0 ? (
               <ul className="space-y-2">
                 {closedPositions.map((position) => {

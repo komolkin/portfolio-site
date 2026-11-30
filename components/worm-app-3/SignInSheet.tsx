@@ -38,7 +38,7 @@ export default function SignInSheet({
         onClose();
       }}
       aria-labelledby="worm-sign-in-title"
-      className="fixed inset-0 m-auto h-full max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 text-[#121214] backdrop:bg-transparent md:h-[min(852px,calc(100svh-56px))] md:w-[min(393px,calc(100vw-56px))] md:rounded-[44px]"
+      className="worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 text-[#121214] backdrop:bg-transparent"
     >
       <AnimatePresence onExitComplete={() => {
         if (!open) dialogRef.current?.close();
