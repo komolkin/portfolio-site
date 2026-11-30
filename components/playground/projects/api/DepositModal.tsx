@@ -15,8 +15,10 @@ import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 import NumberFlow from "@number-flow/react";
 import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
-import { AmountKeypad, AmountSheetHeader, SheetBackIcon as BackIcon, SheetPager, applyAmountKey, ui } from "./ui";
+import { AmountKeypad, AmountSheetHeader, CopyIcon, SheetBackIcon as BackIcon, SheetPager, applyAmountKey, ui } from "./ui";
 import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
+
+export const DEMO_WALLET_ADDRESS = "0xA1b2C3d4E5f6789012345678901234567890AbCd";
 
 const CLOSE_THRESHOLD_PX = 72;
 const MIN_AMOUNT = 10;
@@ -121,28 +123,6 @@ function ChevronIcon({ className }: { className?: string }) {
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CopyIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden>
-      <rect
-        x="5.5"
-        y="5.5"
-        width="8"
-        height="8"
-        rx="1.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
-      <path
-        d="M3.5 10.5v-6a1.5 1.5 0 0 1 1.5-1.5h6"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
       />
     </svg>
   );
@@ -336,7 +316,7 @@ export default function DepositModal({
   const cryptoAddress =
     wallet && wallet.startsWith("0x")
       ? wallet
-      : "0xA1b2C3d4E5f6789012345678901234567890AbCd";
+      : DEMO_WALLET_ADDRESS;
   const amount = amountDigits === "" ? 0 : Number(amountDigits);
   const amountValid = amount >= MIN_AMOUNT;
   const cardDigits = cardNumber.replace(/\D/g, "");

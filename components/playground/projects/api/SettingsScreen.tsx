@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import UserAvatar from "./UserAvatar";
+import { CopyIcon } from "./ui";
 import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 
 const appearance = {
@@ -135,6 +136,7 @@ export default function SettingsScreen({
   onSignOut = onResetOnboarding,
   onEditProfile,
   avatarSrc,
+  showWalletInHeader = true,
   showPulseActivity = true,
   theme = "dark",
 }: {
@@ -150,6 +152,7 @@ export default function SettingsScreen({
   onSignOut?: () => void;
   onEditProfile?: () => void;
   avatarSrc?: string;
+  showWalletInHeader?: boolean;
   showPulseActivity?: boolean;
   theme?: keyof typeof appearance;
 }) {
@@ -160,6 +163,23 @@ export default function SettingsScreen({
   const [pushEnabled, setPushEnabled] = useState(true);
   const [tradeAlerts, setTradeAlerts] = useState(true);
   const [feedActivity, setFeedActivity] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
+  const copyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  async function copyWalletAddress() {
+    if (!wallet) return;
+    window.clearTimeout(copyTimer.current);
+    try {
+      await navigator.clipboard.writeText(wallet);
+      setCopyStatus("Copied");
+    } catch {
+      setCopyStatus("Copy failed");
+    }
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyStatus(""), 2000);
+  }
 
   const trimmed = draftUsername.trim().replace(/^@/, "");
   const usernameValid = /^[a-zA-Z0-9_]{3,16}$/.test(trimmed);
@@ -187,7 +207,7 @@ export default function SettingsScreen({
             <p className="truncate text-[15px] font-semibold">
               {username ?? "Trader"}
             </p>
-            {wallet ? (
+            {wallet && showWalletInHeader ? (
               <p className={`mt-0.5 text-[11px] tabular-nums ${colors.muted}`}>
                 {shortWallet(wallet)}
               </p>
@@ -267,6 +287,17 @@ export default function SettingsScreen({
             colors={colors}
             label="Connected wallet"
             detail={wallet ? shortWallet(wallet) : "Not connected"}
+            action={wallet && (
+              <button
+                type="button"
+                aria-label="Copy wallet address"
+                data-sfx="click"
+                onClick={copyWalletAddress}
+                className={`grid min-h-9 min-w-9 shrink-0 place-items-center rounded-full px-2 text-[11px] font-semibold ${colors.secondary}`}
+              >
+                <span role="status">{copyStatus || <CopyIcon className="size-4" />}</span>
+              </button>
+            )}
           />
         </div>
       </section>

@@ -7,6 +7,7 @@ import NumberFlow from "@number-flow/react";
 import { profitTextColor } from "./marketColors";
 import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
+import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import { getPositionTotals, OpenPositionList, type PlacedCombo, type PositionRow } from "./PositionsSheet";
 import type { FollowListKind } from "./ProfileFollowSheet";
@@ -313,7 +314,8 @@ export default function ProfileTab({
             showPulseActivity={false}
             username={profile.username}
             avatarSrc={profileAvatar}
-            wallet={null}
+            wallet={DEMO_WALLET_ADDRESS}
+            showWalletInHeader={false}
             onUsernameChange={(username) => setProfile((current) => ({ ...current, username }))}
             onEditProfile={openEditor}
             onSignOut={onSignOut}
