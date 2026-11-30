@@ -991,6 +991,9 @@ export default function MarketScreen({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (covered || event.key !== "Escape") return;
+      const activeDialog = document.activeElement?.closest("dialog[open]");
+      if (activeDialog && activeDialog !== backButtonRef.current?.closest("dialog[open]")) return;
+      event.preventDefault();
       if (sheetPage === "context") {
         setSheetPage("main");
         return;

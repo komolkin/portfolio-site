@@ -95,7 +95,7 @@ function SizeDeltaFlashLabel({
  * Mark-to-market value at the current chance of your outcome.
  * At entry ≈ stake; at 100% = full to-win (stake / entry%).
  */
-export function cashOutValue(position: PlacedPosition, currentPercent: number) {
+export function cashOutValue(position: Pick<PlacedPosition, "stake" | "entryPercent">, currentPercent: number) {
   if (position.entryPercent <= 0) return position.stake;
   return (
     position.stake * (Math.max(1, currentPercent) / position.entryPercent)

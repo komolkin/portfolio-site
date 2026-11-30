@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import CloseIcon from "./CloseIcon";
@@ -26,20 +26,45 @@ export default function ProfileFollowSheet({
   onClose: () => void;
   followingEmptyText?: string;
 }) {
+  return (
+    <ProfileListSheet open={kind !== null} title={kind === "following" ? "Following" : "Followers"} onClose={onClose}>
+      {people.length ? (
+        <ul className="divide-y divide-black/[0.06]">
+          {people.map(({ avatar, name }) => (
+            <li key={name} className="flex items-center gap-3 py-3">
+              <Image src={`/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
+              <span className="min-w-0 truncate text-sm font-semibold">@{name.toLowerCase()}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="grid h-full place-items-center text-center text-sm text-black/50">
+          {kind === "following" ? followingEmptyText : "No followers yet."}
+        </div>
+      )}
+    </ProfileListSheet>
+  );
+}
+
+export function ProfileListSheet({ open, title, onClose, children }: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
-  const title = kind === "following" ? "Following" : "Followers";
   const titleId = useId();
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (kind && dialog && !dialog.open) {
+    if (open && dialog && !dialog.open) {
       dialog.showModal();
       closeButtonRef.current?.focus({ preventScroll: true });
     }
-  }, [kind]);
+  }, [open]);
 
   return (
     <dialog
@@ -52,9 +77,9 @@ export default function ProfileFollowSheet({
       className="worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 text-black backdrop:bg-transparent"
     >
       <AnimatePresence onExitComplete={() => {
-        if (!kind) dialogRef.current?.close();
+        if (!open) dialogRef.current?.close();
       }}>
-        {kind && (
+        {open && (
           <motion.div
             key="backdrop"
             aria-hidden="true"
@@ -66,7 +91,7 @@ export default function ProfileFollowSheet({
             onClick={onClose}
           />
         )}
-        {kind && (
+        {open && (
           <motion.section
             key="panel"
             initial={reducedMotion ? false : { y: "100%" }}
@@ -89,20 +114,7 @@ export default function ProfileFollowSheet({
               </button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))]">
-              {people.length ? (
-                <ul className="divide-y divide-black/[0.06]">
-                  {people.map(({ avatar, name }) => (
-                    <li key={name} className="flex items-center gap-3 py-3">
-                      <Image src={`/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
-                      <span className="min-w-0 truncate text-sm font-semibold">@{name.toLowerCase()}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="grid h-full place-items-center text-center text-sm text-black/50">
-                  {kind === "following" ? followingEmptyText : "No followers yet."}
-                </div>
-              )}
+              {children}
             </div>
           </motion.section>
         )}

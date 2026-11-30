@@ -25,6 +25,7 @@ export default function StoryPublicProfile({
   predictions,
   onToggleFollow,
   onBack,
+  backLabel = "Back to story",
 }: {
   name: string;
   avatar: string;
@@ -34,6 +35,7 @@ export default function StoryPublicProfile({
   predictions: PublicPrediction[];
   onToggleFollow: () => void;
   onBack: () => void;
+  backLabel?: string;
 }) {
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const { message, showToast } = useTopToast();
@@ -49,7 +51,7 @@ export default function StoryPublicProfile({
         <button
           ref={backButtonRef}
           type="button"
-          aria-label="Back to story"
+          aria-label={backLabel}
           onClick={onBack}
           className="absolute left-0 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
         >

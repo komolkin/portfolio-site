@@ -42,6 +42,7 @@ import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import ProfileTab, { type ClosedPosition } from "./ProfileTab";
 import ProfileFollowSheet, { type FollowListKind } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
+import MarketActivitySheet from "./MarketActivitySheet";
 import TopToast, { useTopToast } from "./TopToast";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
@@ -524,6 +525,7 @@ function MarketCard({
   balance,
   stickerReady,
   onOpenMarket,
+  socialActions,
   onCommitTrade,
   onToggleCombo,
   onCashOut,
@@ -536,6 +538,7 @@ function MarketCard({
   balance: number;
   stickerReady: boolean;
   onOpenMarket: (market: Market) => void;
+  socialActions?: { onOpenProfile: () => void; onOpenPositions: () => void };
   onCommitTrade: (market: Market, outcome: Outcome, amount: number) => void;
   onToggleCombo: (market: Market, outcome: Outcome) => void;
   onCashOut: (position: PlacedPosition) => void;
@@ -920,7 +923,14 @@ function MarketCard({
                     chrome ? "text-white/60" : "text-black/40"
                   }`}
                 >
-                  {market.social}
+                  {socialActions ? (
+                    <>
+                      <button type="button" className="font-semibold text-black" onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenProfile}>Nass</button>
+                      {" and "}
+                      <button type="button" aria-haspopup="dialog" className="font-semibold text-black" onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>10 others</button>
+                      {" predicted"}
+                    </>
+                  ) : market.social}
                 </p>
               ) : null}
             </motion.div>
@@ -933,32 +943,32 @@ function MarketCard({
 
 const STORY_USERS = [
   { name: "Nass", avatar: "1", follows: [], predictions: [
-    { marketId: "nvidia-ceo", outcome: "Yes" },
-    { marketId: "scotus-ai", outcome: "Yes" },
+    { marketId: "nvidia-ceo", outcome: "Yes", stake: 25, entryPercent: 16 },
+    { marketId: "scotus-ai", outcome: "Yes", stake: 10, entryPercent: 52 },
   ] },
   { name: "Tanya", avatar: "6", follows: ["1", "leen", "2"], predictions: [
-    { marketId: "fed-cut", outcome: "Yes" },
+    { marketId: "fed-cut", outcome: "Yes", stake: 20, entryPercent: 49 },
   ] },
   { name: "Leen", avatar: "leen", follows: ["1", "6", "4"], predictions: [
-    { marketId: "openai-ipo", outcome: "Yes" },
-    { marketId: "midterm-turnout", outcome: "No" },
-    { marketId: "met-gala-theme", outcome: "Yes" },
+    { marketId: "openai-ipo", outcome: "Yes", stake: 25, entryPercent: 38 },
+    { marketId: "midterm-turnout", outcome: "No", stake: 15, entryPercent: 63 },
+    { marketId: "met-gala-theme", outcome: "Yes", stake: 10, entryPercent: 21 },
   ] },
   { name: "Maya", avatar: "2", follows: ["1", "leen", "3"], predictions: [
-    { marketId: "lakers-celtics", outcome: "No" },
-    { marketId: "grammys-album", outcome: "Yes" },
+    { marketId: "lakers-celtics", outcome: "No", stake: 30, entryPercent: 55 },
+    { marketId: "grammys-album", outcome: "Yes", stake: 12, entryPercent: 39 },
   ] },
   { name: "Sam", avatar: "3", follows: ["1", "2", "5"], predictions: [
-    { marketId: "btc-100k", outcome: "Yes" },
-    { marketId: "netflix-top-title", outcome: "No" },
+    { marketId: "btc-100k", outcome: "Yes", stake: 25, entryPercent: 57 },
+    { marketId: "netflix-top-title", outcome: "No", stake: 15, entryPercent: 56 },
   ] },
   { name: "Priya", avatar: "4", follows: ["1", "6", "3"], predictions: [
-    { marketId: "eth-5k", outcome: "Yes" },
-    { marketId: "spotify-global-1", outcome: "Yes" },
+    { marketId: "eth-5k", outcome: "Yes", stake: 20, entryPercent: 42 },
+    { marketId: "spotify-global-1", outcome: "Yes", stake: 10, entryPercent: 50 },
   ] },
   { name: "Jordan", avatar: "5", follows: ["1", "leen", "4"], predictions: [
-    { marketId: "nba-hawks", outcome: "No" },
-    { marketId: "stranger-things-finale", outcome: "Yes" },
+    { marketId: "nba-hawks", outcome: "No", stake: 25, entryPercent: 52 },
+    { marketId: "stranger-things-finale", outcome: "Yes", stake: 15, entryPercent: 65 },
   ] },
 ] as const;
 
@@ -973,6 +983,12 @@ const PREDICTION_STORIES = STORY_USERS.flatMap((user) =>
   user.predictions.map((prediction, cardIndex) => ({ user, prediction, cardIndex })),
 );
 const STORY_DURATION_SECONDS = 8;
+const storyDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
 
 const VIEWED_STORIES_KEY = "worm-app-3:completed-prediction-stories";
 const FOLLOWED_PROFILES_KEY = "worm-app-3:followed-story-profiles";
@@ -981,14 +997,48 @@ function storyId(avatar: string, marketId: string) {
   return `${avatar}:${marketId}`;
 }
 
+function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, backLabel }: {
+  user: (typeof STORY_USERS)[number];
+  followedProfiles: readonly string[];
+  onToggleFollow: (avatar: string) => void;
+  onBack: () => void;
+  backLabel?: string;
+}) {
+  const isFollowing = followedProfiles.includes(user.avatar);
+  const predictions = user.avatar === PROFILE_AVATAR
+    ? [{ marketId: "coventry-ipswich", outcome: "Yes" } as const, ...user.predictions]
+    : user.predictions;
+
+  return (
+    <StoryPublicProfile
+      name={user.name}
+      avatar={`/worm-app-3/stories/${user.avatar}.webp`}
+      followers={[...storyFollowers(user.avatar), ...(isFollowing ? [VIEWER] : [])]}
+      following={STORY_USERS.filter(({ avatar }) => user.avatar === PROFILE_AVATAR
+        ? followedProfiles.includes(avatar)
+        : user.follows.some((id) => id === avatar))}
+      isFollowing={isFollowing}
+      onToggleFollow={() => onToggleFollow(user.avatar)}
+      predictions={predictions.flatMap(({ marketId, outcome }) => {
+        const market = MARKETS.find(({ id }) => id === marketId);
+        return market ? [{ id: market.id, question: market.question, image: market.thumb, outcome }] : [];
+      })}
+      onBack={onBack}
+      backLabel={backLabel}
+    />
+  );
+}
+
 function PredictionStories({
   followedProfiles,
+  onOpenMarket,
   onPredict,
   onToggleFollow,
   paused,
   positions,
 }: {
   followedProfiles: readonly string[];
+  onOpenMarket: (market: Market, storyDialog: HTMLDialogElement) => void;
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
   onToggleFollow: (avatar: string) => void;
   paused: boolean;
@@ -1003,11 +1053,16 @@ function PredictionStories({
   const reducedMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const storyContentRef = useRef<HTMLDivElement>(null);
-  const profileTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const storyTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const storyPointer = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
+  const isLastStory = activeIndex === PREDICTION_STORIES.length - 1;
   const activeUser = active?.user;
-  const isFollowing = activeUser ? followedProfiles.includes(activeUser.avatar) : false;
   const market = active && MARKETS.find((item) => item.id === active.prediction.marketId);
+  const storyPosition = active?.prediction;
+  const storyValue = storyPosition && market
+    ? cashOutValue(storyPosition, storyPosition.outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent)
+    : null;
   const position = market ? positions[market.id] : undefined;
   const profileCoveringStory = profilePage !== "story";
   const playbackPaused = paused || manuallyPaused || profileCoveringStory;
@@ -1031,9 +1086,9 @@ function PredictionStories({
 
   useLayoutEffect(() => {
     if (storyContentRef.current) storyContentRef.current.inert = paused || profileCoveringStory;
-    if (!paused && !profileCoveringStory && profileTriggerRef.current) {
-      profileTriggerRef.current.focus({ preventScroll: true });
-      profileTriggerRef.current = null;
+    if (!paused && !profileCoveringStory && storyTriggerRef.current) {
+      storyTriggerRef.current.focus({ preventScroll: true });
+      storyTriggerRef.current = null;
     }
   }, [activeIndex, paused, profileCoveringStory]);
 
@@ -1115,7 +1170,7 @@ function PredictionStories({
           setManuallyPaused(false);
           setOpeningMask(null);
           setProfilePage("story");
-          profileTriggerRef.current = null;
+          storyTriggerRef.current = null;
         }}
         onCancel={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -1209,10 +1264,39 @@ function PredictionStories({
                       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95" />
                       <button
                         type="button"
+                        aria-label={`Open market: ${market.question}`}
+                        onPointerDown={(event) => {
+                          if (!event.isPrimary || event.button !== 0) return;
+                          storyPointer.current = { x: event.clientX, y: event.clientY, swiped: false };
+                          event.currentTarget.setPointerCapture(event.pointerId);
+                        }}
+                        onPointerUp={(event) => {
+                          const start = storyPointer.current;
+                          if (!event.isPrimary || !start) return;
+                          const dx = event.clientX - start.x;
+                          const dy = event.clientY - start.y;
+                          if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
+                          start.swiped = true;
+                          const nextIndex = activeIndex + (dx < 0 ? 1 : -1);
+                          if (nextIndex >= 0 && nextIndex < PREDICTION_STORIES.length) openStory(nextIndex);
+                        }}
+                        onClick={(event) => {
+                          if (event.detail > 0 && storyPointer.current?.swiped) return;
+                          const dialog = dialogRef.current;
+                          if (!dialog?.open) return;
+                          hapticTap();
+                          storyTriggerRef.current = event.currentTarget;
+                          onOpenMarket(market, dialog);
+                        }}
+                        className="absolute inset-x-1/4 bottom-24 top-20 touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+                      />
+                      <button
+                        type="button"
                         aria-label={`View ${active.user.name}’s profile`}
+                        aria-describedby={storyValue === null ? undefined : `worm-story-value-${activeIndex}`}
                         onClick={(event) => {
                           hapticTap();
-                          profileTriggerRef.current = event.currentTarget;
+                          storyTriggerRef.current = event.currentTarget;
                           setProfilePage("profile");
                         }}
                         className="relative flex h-11 w-fit max-w-[calc(100%-104px)] shrink-0 items-center gap-3 rounded-full text-left transition-transform active:scale-95"
@@ -1225,19 +1309,26 @@ function PredictionStories({
                           unoptimized
                           className="size-9 shrink-0 rounded-full object-cover"
                         />
-                        <span className="min-w-0 truncate text-[16px] font-semibold">{active.user.name} predicted</span>
+                        <span className="min-w-0 leading-tight">
+                          <span className="block truncate text-[16px] font-semibold">{active.user.name} predicted</span>
+                          {storyValue !== null && (
+                            <span id={`worm-story-value-${activeIndex}`} className="mt-0.5 block whitespace-nowrap text-xs font-medium tabular-nums text-white/75">
+                              {storyDollars.format(active.prediction.stake)} → {storyDollars.format(storyValue)}
+                            </span>
+                          )}
+                        </span>
                       </button>
-                      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
+                      <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
                         <h2 className="text-balance text-[30px] font-semibold leading-tight">{market.question}</h2>
                         <OutcomeSticker label={active.prediction.outcome} size="xl" />
                       </div>
                       {position ? (
-                        <div className="relative flex h-[52px] items-center justify-center gap-3 rounded-[18px] bg-white/[0.06] text-[16px] font-semibold">
+                        <div className="pointer-events-none relative flex h-[52px] items-center justify-center gap-3 rounded-[18px] bg-white/[0.06] text-[16px] font-semibold">
                           <span>You predicted</span>
                           <OutcomeSticker label={position.outcome} size="md" stickerStyle={position.stickerStyle} />
                         </div>
                       ) : (
-                        <div className="relative grid grid-cols-2 gap-2.5">
+                        <div className="pointer-events-none relative grid grid-cols-2 gap-2.5">
                           {(["Yes", "No"] as const).map((outcome) => (
                             <button
                               key={outcome}
@@ -1246,7 +1337,7 @@ function PredictionStories({
                                 const dialog = dialogRef.current;
                                 if (dialog) onPredict(market, outcome, 0, dialog);
                               }}
-                              className="flex h-[52px] select-none items-center justify-center rounded-[18px] bg-white/[0.06] text-[16px] font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.94]"
+                              className="pointer-events-auto flex h-[52px] select-none items-center justify-center rounded-[18px] bg-white/[0.06] text-[16px] font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.94]"
                             >
                               {outcome} {outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent}%
                             </button>
@@ -1286,8 +1377,26 @@ function PredictionStories({
                 <CloseIcon />
               </button>
             </div>
-            <button type="button" aria-label="Previous story" disabled={activeIndex === 0} onClick={() => openStory(activeIndex - 1)} className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
-            <button type="button" aria-label="Next story" disabled={activeIndex === PREDICTION_STORIES.length - 1} onClick={() => openStory(activeIndex + 1)} className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
+            <button
+              type="button"
+              aria-label="Previous story"
+              disabled={activeIndex === 0}
+              onClick={() => openStory(activeIndex - 1)}
+              className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden"
+            />
+            <button
+              type="button"
+              aria-label={isLastStory ? "Close story viewer" : "Next story"}
+              onClick={() => {
+                if (isLastStory) {
+                  hapticTap();
+                  dialogRef.current?.close();
+                } else {
+                  openStory(activeIndex + 1);
+                }
+              }}
+              className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+            />
           </motion.div>
         )}
         <AnimatePresence onExitComplete={() => {
@@ -1303,24 +1412,10 @@ function PredictionStories({
               exit={{ x: "100%" }}
               transition={{ duration: reducedMotion ? 0 : 0.36, ease: SHEET_EXIT_EASE }}
             >
-              <StoryPublicProfile
-                name={activeUser.name}
-                avatar={`/worm-app-3/stories/${activeUser.avatar}.webp`}
-                followers={[...storyFollowers(activeUser.avatar), ...(isFollowing ? [VIEWER] : [])]}
-                following={STORY_USERS.filter(({ avatar }) => activeUser.avatar === PROFILE_AVATAR
-                  ? followedProfiles.includes(avatar)
-                  : activeUser.follows.some((id) => id === avatar))}
-                isFollowing={isFollowing}
-                onToggleFollow={() => onToggleFollow(activeUser.avatar)}
-                predictions={activeUser.predictions.flatMap((prediction) => {
-                  const item = MARKETS.find(({ id }) => id === prediction.marketId);
-                  return item ? [{
-                    id: item.id,
-                    question: item.question,
-                    image: item.thumb,
-                    outcome: prediction.outcome,
-                  }] : [];
-                })}
+              <PredictionProfile
+                user={activeUser}
+                followedProfiles={followedProfiles}
+                onToggleFollow={onToggleFollow}
                 onBack={closePublicProfile}
               />
             </motion.section>
@@ -1837,6 +1932,9 @@ export default function MainFeed({
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [profileDepositOpen, setProfileDepositOpen] = useState(false);
   const [profileFollowList, setProfileFollowList] = useState<FollowListKind | null>(null);
+  const [activityMarket, setActivityMarket] = useState<Market | null>(null);
+  const [publicProfileOpen, setPublicProfileOpen] = useState(false);
+  const publicProfileDialog = useRef<HTMLDialogElement>(null);
   const [followedProfiles, setFollowedProfiles] = useState<string[] | null>(null);
   const profileFollowing = STORY_USERS.filter(({ avatar }) => followedProfiles?.includes(avatar));
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
@@ -1846,6 +1944,11 @@ export default function MainFeed({
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPosition[]>([]);
   const nextComboId = useRef(0);
+
+  useLayoutEffect(() => {
+    const dialog = publicProfileDialog.current;
+    if (publicProfileOpen && dialog && !dialog.open) dialog.showModal();
+  }, [publicProfileOpen]);
 
   useEffect(() => {
     try {
@@ -1948,6 +2051,7 @@ export default function MainFeed({
   const [comboOpen, setComboOpen] = useState(false);
   const [comboShakeKey, setComboShakeKey] = useState(0);
   const [openMarket, setOpenMarket] = useState<Market | null>(null);
+  const [marketStoryDialog, setMarketStoryDialog] = useState<HTMLDialogElement | null>(null);
   /** Market ids whose outcome sticker is held until the success sheet closes. */
   const [heldStickers, setHeldStickers] = useState<Set<string>>(
     () => new Set(),
@@ -2038,7 +2142,8 @@ export default function MainFeed({
     [],
   );
 
-  const openMarketPage = useCallback((market: Market) => {
+  const openMarketPage = useCallback((market: Market, storyDialog?: HTMLDialogElement) => {
+    setMarketStoryDialog(storyDialog ?? null);
     setOpenMarket(market);
   }, []);
 
@@ -2209,6 +2314,34 @@ export default function MainFeed({
     ? toMarketScreenData(openMarket)
     : null;
 
+  const marketSheet = openMarket && openMarketScreen ? (
+    <MarketScreen
+      key={openMarket.id}
+      covered={Boolean(tradeFlow || comboOpen)}
+      bookmarked={isSignedIn && bookmarkedIds?.includes(openMarket.id)}
+      onToggleBookmark={() => toggleBookmark(openMarket.id)}
+      market={openMarketScreen.market}
+      pick={openMarketScreen.pick}
+      position={positions[openMarket.id] ?? null}
+      livePositionPercent={positions[openMarket.id] ? currentPositionOdds(positions[openMarket.id], openMarket, simulatedOdds[openMarket.id]) : undefined}
+      balance={balance}
+      stickerReady={!heldStickers.has(openMarket.id)}
+      onBack={closeMarketPage}
+      onTrade={(option: MarketScreenOption) => {
+        const outcome: Outcome =
+          option.label.toLowerCase() === "no" ? "No" : "Yes";
+        openTrade(openMarket, outcome, 0, marketStoryDialog ?? undefined);
+      }}
+      onToggle={(option: MarketScreenOption) => {
+        const outcome: Outcome =
+          option.label.toLowerCase() === "no" ? "No" : "Yes";
+        toggleCombo(openMarket, outcome);
+      }}
+      onCashOut={cashOutPosition}
+      onAdjustPosition={adjustPosition}
+    />
+  ) : null;
+
   const tradeSheet = tradeFlow && tradeMarket ? (
     <div className="absolute inset-0 z-50">
       <TradeFlowModal
@@ -2319,9 +2452,10 @@ export default function MainFeed({
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
                     followedProfiles={followedProfiles ?? []}
+                    onOpenMarket={openMarketPage}
                     onPredict={openTrade}
                     onToggleFollow={toggleFollow}
-                    paused={Boolean(tradeFlow?.storyDialog)}
+                    paused={Boolean(tradeFlow?.storyDialog || marketStoryDialog)}
                     positions={positions}
                   />
                 </div>
@@ -2350,6 +2484,10 @@ export default function MainFeed({
                       balance={balance}
                       stickerReady={!heldStickers.has(market.id)}
                       onOpenMarket={openMarketPage}
+                      socialActions={market.id === "coventry-ipswich" ? {
+                        onOpenProfile: () => setPublicProfileOpen(true),
+                        onOpenPositions: () => setActivityMarket(market),
+                      } : undefined}
                       onCommitTrade={openTrade}
                       onToggleCombo={toggleCombo}
                       onCashOut={cashOutPosition}
@@ -2421,6 +2559,40 @@ export default function MainFeed({
         </div>
       )}
 
+      <MarketActivitySheet market={activityMarket} onClose={() => setActivityMarket(null)} />
+      <dialog
+        ref={publicProfileDialog}
+        aria-label="Nass’s public profile"
+        onCancel={(event) => {
+          if (event.target !== event.currentTarget) return;
+          event.preventDefault();
+          setPublicProfileOpen(false);
+        }}
+        className="worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 backdrop:bg-transparent"
+      >
+        <AnimatePresence onExitComplete={() => {
+          if (!publicProfileOpen) publicProfileDialog.current?.close();
+        }}>
+          {publicProfileOpen && (
+            <motion.div
+              className="absolute inset-0 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))]"
+              initial={reducedMotion ? false : { x: "100%" }}
+              animate={{ x: "0%" }}
+              exit={{ x: "100%" }}
+              transition={{ duration: reducedMotion ? 0 : 0.36, ease: SHEET_EXIT_EASE }}
+            >
+              <PredictionProfile
+                user={STORY_USERS[0]}
+                followedProfiles={followedProfiles ?? []}
+                onToggleFollow={toggleFollow}
+                onBack={() => setPublicProfileOpen(false)}
+                backLabel="Back to feed"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </dialog>
+
       <ProfileFollowSheet
         kind={profileFollowList}
         people={profileFollowList === "following" ? profileFollowing : PROFILE_FOLLOWERS}
@@ -2472,38 +2644,19 @@ export default function MainFeed({
         }}
       />
 
-      <AnimatePresence>
-        {openMarket && openMarketScreen ? (
-          <MarketScreen
-            key={openMarket.id}
-            covered={Boolean(tradeFlow || comboOpen)}
-            bookmarked={isSignedIn && bookmarkedIds?.includes(openMarket.id)}
-            onToggleBookmark={() => toggleBookmark(openMarket.id)}
-            market={openMarketScreen.market}
-            pick={openMarketScreen.pick}
-            position={positions[openMarket.id] ?? null}
-            livePositionPercent={positions[openMarket.id] ? currentPositionOdds(positions[openMarket.id], openMarket, simulatedOdds[openMarket.id]) : undefined}
-            balance={balance}
-            stickerReady={!heldStickers.has(openMarket.id)}
-            onBack={closeMarketPage}
-            onTrade={(option: MarketScreenOption) => {
-              const outcome: Outcome =
-                option.label.toLowerCase() === "no" ? "No" : "Yes";
-              openTrade(openMarket, outcome, 0);
-            }}
-            onToggle={(option: MarketScreenOption) => {
-              const outcome: Outcome =
-                option.label.toLowerCase() === "no" ? "No" : "Yes";
-              toggleCombo(openMarket, outcome);
-            }}
-            onCashOut={cashOutPosition}
-            onAdjustPosition={adjustPosition}
-          />
-        ) : null}
-      </AnimatePresence>
+      <AnimatePresence>{!marketStoryDialog && marketSheet}</AnimatePresence>
+      {marketStoryDialog && createPortal(
+        <>
+          <AnimatePresence onExitComplete={() => setMarketStoryDialog(null)}>
+            {marketSheet}
+          </AnimatePresence>
+          <TopToast message={isSignedIn ? bookmarkToast : null} />
+        </>,
+        marketStoryDialog,
+      )}
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
-      <TopToast message={isSignedIn ? bookmarkToast : null} />
+      {!marketStoryDialog && <TopToast message={isSignedIn ? bookmarkToast : null} />}
     </div>
   );
 }
