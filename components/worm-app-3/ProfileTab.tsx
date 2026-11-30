@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
+import { profitTextColor } from "./marketColors";
 import { SheetBackIcon } from "@/components/playground/projects/api/ui";
+import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
+import { SHEET_EXIT_EASE } from "./sheetMotion";
 import { getPositionTotals, OpenPositionList, type PlacedCombo, type PositionRow } from "./PositionsSheet";
 
 export type ClosedPosition = {
@@ -22,14 +25,62 @@ type Profile = {
   username: string;
 };
 
-type Page = "profile" | "edit";
+type Page = "profile" | "settings" | "edit";
 
 const initialProfile: Profile = { name: "Nass", username: "nass" };
+const profileAvatar = "/worm-app-3/stories/1.webp";
+const followingCount = 8;
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const signedDollarFormat = { ...dollarFormat, signDisplay: "always" } as const;
 const dollars = new Intl.NumberFormat("en-US", dollarFormat);
 const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94] disabled:bg-black/[0.06] disabled:text-black/30 disabled:active:scale-100";
 const positionTabs = ["Open", "Closed"] as const;
+
+const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
+
+function ProfilePage({
+  page,
+  current,
+  previous,
+  reducedMotion,
+  onSettled,
+  children,
+}: {
+  page: Page;
+  current: Page;
+  previous: Page | null;
+  reducedMotion: boolean;
+  onSettled: (page: Page) => void;
+  children: ReactNode;
+}) {
+  const active = page === current;
+  const behind = pageDepth[page] < pageDepth[current];
+  const panelRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (panelRef.current) panelRef.current.inert = !active;
+  }, [active]);
+
+  return (
+    <motion.section
+      ref={panelRef}
+      aria-hidden={!active || undefined}
+      initial={false}
+      animate={{ x: active ? "0%" : behind ? "-24%" : "100%", opacity: behind ? 0.72 : 1 }}
+      transition={reducedMotion ? { duration: 0 } : { duration: 0.36, ease: SHEET_EXIT_EASE }}
+      onAnimationComplete={() => {
+        if (active && previous) onSettled(page);
+      }}
+      className="col-start-1 row-start-1 min-w-0 bg-inherit px-4"
+      style={{
+        zIndex: pageDepth[page],
+        display: active || page === previous ? undefined : "none",
+      }}
+    >
+      {children}
+    </motion.section>
+  );
+}
 
 export default function ProfileTab({
   balance,
@@ -39,6 +90,8 @@ export default function ProfileTab({
   closedPositions,
   onDeposit,
   onOpenPosition,
+  onSignOut,
+  onResetOnboarding,
 }: {
   balance: number;
   realizedProfit: number;
@@ -47,29 +100,44 @@ export default function ProfileTab({
   closedPositions: ClosedPosition[];
   onDeposit: () => void;
   onOpenPosition: (marketId: string) => void;
+  onSignOut: () => void;
+  onResetOnboarding: () => void;
 }) {
-  const [page, setPage] = useState<Page>("profile");
+  const [{ current: page, previous }, setNavigation] = useState<{ current: Page; previous: Page | null }>({
+    current: "profile",
+    previous: null,
+  });
   const [profile, setProfile] = useState(initialProfile);
-  const [draft, setDraft] = useState(initialProfile);
+  const [draftName, setDraftName] = useState(initialProfile.name);
   const [positionTab, setPositionTab] = useState<(typeof positionTabs)[number]>("Open");
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
-  const backToProfile = () => setPage("profile");
-  const onProfile = page === "profile";
-  const draftName = draft.name.trim();
-  const draftUsername = draft.username.trim().replace(/^@+/, "");
-  const title = onProfile ? "Profile" : "Edit profile";
   const { profit } = getPositionTotals(positions, combos, realizedProfit);
 
+  function navigate(next: Page) {
+    setNavigation((navigation) => navigation.current === next
+      ? navigation
+      : { current: next, previous: reducedMotion ? null : navigation.current });
+  }
+
+  function finishNavigation(pane: Page) {
+    setNavigation((navigation) => navigation.current === pane && navigation.previous
+      ? { current: pane, previous: null }
+      : navigation);
+  }
+
+  const pageProps = { current: page, previous, reducedMotion: Boolean(reducedMotion), onSettled: finishNavigation };
+
   function openEditor() {
-    setDraft(profile);
-    setPage("edit");
+    setDraftName(profile.name);
+    navigate("edit");
   }
 
   function saveProfile() {
-    if (!draftName || !draftUsername) return;
-    setProfile({ ...draft, name: draftName, username: draftUsername });
-    backToProfile();
+    const name = draftName.trim();
+    if (!name) return;
+    setProfile((current) => ({ ...current, name }));
+    navigate("settings");
   }
 
   async function invite() {
@@ -90,121 +158,148 @@ export default function ProfileTab({
   }
 
   return (
-    <section aria-label={title}>
-      {!onProfile && (
+    <div className="relative isolate -mx-4 grid overflow-clip bg-[#E8E8E8]">
+      <ProfilePage page="profile" {...pageProps}>
+        <header className="-mx-4 border-b border-black/[0.08] px-[18px] pb-5 pt-1">
+          <div className="flex items-start justify-between gap-3">
+            <Image
+              src={profileAvatar}
+              alt={profile.name}
+              width={76}
+              height={76}
+              className="size-[76px] rounded-full object-cover"
+            />
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => void invite()} className="h-[42px] rounded-[15px] bg-black/[0.06] px-5 text-[15px] font-semibold transition-transform active:scale-95">
+                Invite
+              </button>
+              <button type="button" onClick={() => navigate("settings")} aria-label="Profile settings" className="grid size-[42px] place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
+                  <path d="m10 2-.6 2.5-1.7 1-2.5-.8-2 3.5 1.8 1.8v2l-1.8 1.9 2 3.5 2.5-.7 1.7 1 .6 2.3h4l.6-2.4 1.7-1 2.5.8 2-3.5-1.8-1.9v-2l1.8-1.8-2-3.5-2.5.7-1.7-1L14 2Z" transform="translate(0 1)" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          {inviteStatus && <p role="status" className="mt-2 text-right text-xs text-black/55">{inviteStatus}</p>}
+          <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">@{profile.username}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
+            <p><span className="font-semibold text-black">1,204</span> Followers</p>
+            <p><span className="font-semibold text-black">{followingCount}</span> Following</p>
+          </div>
+        </header>
+
+        <section aria-label="Available balance" className="mt-5 flex items-center justify-between gap-3 px-0.5 [--number-flow-mask-height:0em]">
+          <div className="min-w-0">
+            <p className="text-[44px] font-semibold leading-none tracking-tight tabular-nums">
+              <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} />
+            </p>
+            <p className="mt-1 text-[18px] font-medium tabular-nums text-black/50">
+              <NumberFlow
+                value={profit === 0 ? 0 : profit}
+                locales="en-US"
+                format={signedDollarFormat}
+                trend={0}
+                style={{ color: profitTextColor(profit) }}
+              /> 24h
+            </p>
+          </div>
+          <button type="button" className="h-[42px] shrink-0 rounded-[15px] bg-black px-5 text-base font-semibold text-white transition-transform active:scale-95" onClick={onDeposit}>
+            Deposit
+          </button>
+        </section>
+
+        <section aria-label="Positions" className="mt-5">
+          <div className="isolate flex items-center gap-1 px-0.5" role="group" aria-label="Position status">
+            {positionTabs.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={positionTab === tab}
+                onClick={() => setPositionTab(tab)}
+                className={`relative rounded-[12px] px-3 py-2 text-base font-semibold transition-colors ${positionTab === tab ? "text-black" : "text-black/45"}`}
+              >
+                {positionTab === tab && (
+                  <motion.span
+                    aria-hidden="true"
+                    layoutId="worm-app-3-profile-position-status"
+                    className="pointer-events-none absolute inset-0 -z-10 rounded-[12px] bg-black/[0.08]"
+                    transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 35 }}
+                  />
+                )}
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3">
+            {positionTab === "Open" && (positions.length > 0 || combos.length > 0) ? (
+              <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
+            ) : positionTab === "Closed" && closedPositions.length > 0 ? (
+              <ul className="space-y-2">
+                {closedPositions.map((position) => (
+                  <li key={position.id}>
+                    <button type="button" onClick={() => onOpenPosition(position.marketId)} className="flex w-full items-center gap-3 rounded-[18px] bg-white/75 p-3 text-left transition-transform motion-safe:active:scale-[0.97]">
+                      {position.image && <Image src={position.image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />}
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 text-sm font-semibold leading-tight">{position.title}</span>
+                        <span className="mt-1.5 block text-xs font-semibold tabular-nums">{dollars.format(position.stake)} → {dollars.format(position.payout)}</span>
+                      </span>
+                      <span className="shrink-0 text-right text-xs leading-tight text-black/55">
+                        Cashed<br />out
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-12 text-center text-[16px] font-medium text-black/50">
+                {positionTab === "Open" ? "No open positions yet" : "No closed positions yet"}
+              </p>
+            )}
+          </div>
+        </section>
+      </ProfilePage>
+
+      <ProfilePage page="settings" {...pageProps}>
         <header className="flex items-center gap-2 px-1 py-1">
           <button
             type="button"
             aria-label="Back to profile"
             className="grid size-9 shrink-0 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
-            onClick={backToProfile}
+            onClick={() => navigate("profile")}
+          >
+            <SheetBackIcon className="size-4" />
+          </button>
+          <h1 className="text-[24px] font-semibold tracking-tight">Settings</h1>
+        </header>
+        <div className="mt-4">
+          <SettingsScreen
+            theme="light"
+            showPulseActivity={false}
+            username={profile.username}
+            avatarSrc={profileAvatar}
+            wallet={null}
+            onUsernameChange={(username) => setProfile((current) => ({ ...current, username }))}
+            onEditProfile={openEditor}
+            onSignOut={onSignOut}
+            onResetOnboarding={onResetOnboarding}
+          />
+        </div>
+      </ProfilePage>
+
+      <ProfilePage page="edit" {...pageProps}>
+        <header className="flex items-center gap-2 px-1 py-1">
+          <button
+            type="button"
+            aria-label="Back to settings"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
+            onClick={() => navigate("settings")}
           >
             <SheetBackIcon className="size-4" />
           </button>
           <h1 className="text-[24px] font-semibold tracking-tight">Edit profile</h1>
         </header>
-      )}
-      {onProfile ? (
-        <>
-          <header className="-mx-4 border-b border-black/[0.08] px-[18px] pb-5 pt-1">
-            <div className="flex items-start justify-between gap-3">
-              <Image
-                src="/worm-app-3/stories/1.webp"
-                alt={profile.name}
-                width={76}
-                height={76}
-                className="size-[76px] rounded-full object-cover"
-              />
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => void invite()} className="h-[42px] rounded-[15px] bg-black/[0.06] px-5 text-[15px] font-semibold transition-transform active:scale-95">
-                  Invite
-                </button>
-                <button type="button" onClick={openEditor} aria-label="Profile settings" className="grid size-[42px] place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
-                    <path d="m10 2-.6 2.5-1.7 1-2.5-.8-2 3.5 1.8 1.8v2l-1.8 1.9 2 3.5 2.5-.7 1.7 1 .6 2.3h4l.6-2.4 1.7-1 2.5.8 2-3.5-1.8-1.9v-2l1.8-1.8-2-3.5-2.5.7-1.7-1L14 2Z" transform="translate(0 1)" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-            {inviteStatus && <p role="status" className="mt-2 text-right text-xs text-black/55">{inviteStatus}</p>}
-            <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">@{profile.username}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
-              <p><span className="font-semibold text-black">1,204</span> Followers</p>
-              <p><span className="font-semibold text-black">8</span> Following</p>
-            </div>
-          </header>
-
-          <section aria-label="Available balance" className="mt-5 flex items-center justify-between gap-3 px-0.5 [--number-flow-mask-height:0em]">
-            <div className="min-w-0">
-              <p className="text-[44px] font-semibold leading-none tracking-tight tabular-nums">
-                <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} />
-              </p>
-              <p className="mt-1 text-[18px] font-medium tabular-nums text-black/50">
-                <NumberFlow
-                  value={profit === 0 ? 0 : profit}
-                  locales="en-US"
-                  format={signedDollarFormat}
-                  trend={0}
-                  className={profit < 0 ? "text-[#c21a40]" : "text-[#009e40]"}
-                /> 24h
-              </p>
-            </div>
-            <button type="button" className="h-[42px] shrink-0 rounded-[15px] bg-black px-5 text-base font-semibold text-white transition-transform active:scale-95" onClick={onDeposit}>
-              Deposit
-            </button>
-          </section>
-
-          <section aria-label="Positions" className="mt-5">
-            <div className="isolate flex items-center gap-1 px-0.5" role="group" aria-label="Position status">
-              {positionTabs.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-pressed={positionTab === tab}
-                  onClick={() => setPositionTab(tab)}
-                  className={`relative rounded-[12px] px-3 py-2 text-base font-semibold transition-colors ${positionTab === tab ? "text-black" : "text-black/45"}`}
-                >
-                  {positionTab === tab && (
-                    <motion.span
-                      aria-hidden="true"
-                      layoutId="worm-app-3-profile-position-status"
-                      className="pointer-events-none absolute inset-0 -z-10 rounded-[12px] bg-black/[0.08]"
-                      transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 35 }}
-                    />
-                  )}
-                  {tab}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-3">
-              {positionTab === "Open" && (positions.length > 0 || combos.length > 0) ? (
-                <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
-              ) : positionTab === "Closed" && closedPositions.length > 0 ? (
-                <ul className="space-y-2">
-                  {closedPositions.map((position) => (
-                    <li key={position.id}>
-                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="flex w-full items-center gap-3 rounded-[18px] bg-white/75 p-3 text-left transition-transform motion-safe:active:scale-[0.97]">
-                        {position.image && <Image src={position.image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />}
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-sm font-semibold leading-tight">{position.title}</span>
-                          <span className="mt-1.5 block text-xs font-semibold tabular-nums">{dollars.format(position.stake)} → {dollars.format(position.payout)}</span>
-                        </span>
-                        <span className="shrink-0 text-xs text-black/55">Cashed out</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="py-12 text-center text-[16px] font-medium text-black/50">
-                  {positionTab === "Open" ? "No open positions yet" : "No closed positions yet"}
-                </p>
-              )}
-            </div>
-          </section>
-        </>
-      ) : (
         <form className="mt-6 space-y-4" onSubmit={(event) => {
           event.preventDefault();
           saveProfile();
@@ -212,36 +307,18 @@ export default function ProfileTab({
           <label className="block text-sm font-semibold">
             Display name
             <input
-              value={draft.name}
-              onChange={(event) => {
-                const name = event.currentTarget.value;
-                setDraft((current) => ({ ...current, name }));
-              }}
+              value={draftName}
+              onChange={(event) => setDraftName(event.currentTarget.value)}
               maxLength={40}
               required
               className="mt-1.5 h-12 w-full rounded-[14px] bg-white px-4 text-base font-medium"
             />
           </label>
-          <label className="block text-sm font-semibold">
-            Username
-            <input
-              value={draft.username}
-              onChange={(event) => {
-                const username = event.currentTarget.value;
-                setDraft((current) => ({ ...current, username }));
-              }}
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={24}
-              required
-              className="mt-1.5 h-12 w-full rounded-[14px] bg-white px-4 text-base font-medium"
-            />
-          </label>
-          <button type="submit" disabled={!draftName || !draftUsername} className={primaryButton}>
+          <button type="submit" disabled={!draftName.trim()} className={primaryButton}>
             Save changes
           </button>
         </form>
-      )}
-    </section>
+      </ProfilePage>
+    </div>
   );
 }

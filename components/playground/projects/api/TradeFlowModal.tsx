@@ -23,6 +23,7 @@ import { GifThumb, TakeComposer } from "./richMessage";
 import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
 import DepositModal from "./DepositModal";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
+import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "./PositionSuccess";
 import {
   OutcomeSticker,
@@ -41,7 +42,7 @@ import {
 } from "@/components/worm-app-3/sheetMotion";
 import { playTradeConfirm, playTradeSuccess } from "@/components/worm-app-3/tradeSounds";
 
-const SUCCESS_GLIMM_NO = accentPair("#FF3B5C", "#6B4EFF");
+const SUCCESS_GLIMM_NO = accentPair(MARKET_COLORS.loss.accent, "#6B4EFF");
 const CLOSE_THRESHOLD_PX = 72;
 const QUICK_AMOUNTS = [5, 25, 100] as const;
 
@@ -149,7 +150,7 @@ function hexRgb(hex: string | null | undefined): [number, number, number] | null
 }
 
 /** Team color pulled toward a mid-tone so very light or dark kits still glow. */
-function glowRgb(hex: string | null | undefined, fallback: [number, number, number]) {
+function glowRgb(hex: string | null | undefined, fallback: readonly [number, number, number]) {
   const rgb = hexRgb(hex) ?? fallback;
   const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
   const scale = lum > 0.6 ? 0.6 / lum : lum < 0.18 ? 1.6 : 1;
@@ -325,7 +326,7 @@ function ToWinHero({
           const color = light
             ? sparkle.color === "#FFFFFF"
               ? "#6B4EFF"
-              : "#1DB954"
+              : MARKET_COLORS.gain.accent
             : sparkle.color;
           return (
             <span
@@ -350,7 +351,8 @@ function ToWinHero({
           );
         })}
         <p
-          className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight text-[#00D54B] animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${appFont}`}
+          className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${appFont}`}
+          style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}
         >
           $
           <NumberFlow
@@ -474,7 +476,9 @@ export default function TradeFlowModal({
 
   const glow = glowRgb(
     (team as { color?: string | null } | null)?.color,
-    selectedSide?.side === "no" ? [255, 55, 95] : [0, 213, 75],
+    light
+      ? (selectedSide?.side === "no" ? MARKET_COLORS.loss.rgb : MARKET_COLORS.gain.rgb)
+      : (selectedSide?.side === "no" ? [255, 55, 95] : [0, 213, 75]),
   );
   const glowCss = glow.join(", ");
   const shareLink = `https://polymarket.app/r/${referralCode}`;
@@ -800,7 +804,7 @@ export default function TradeFlowModal({
         </div>
         <div className="flex items-center justify-between">
           <dt className={muted}>To win</dt>
-          <dd className="font-semibold tabular-nums text-[#00D54B]">
+          <dd className="font-semibold tabular-nums" style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}>
             {formatUsd(toWin)}
           </dd>
         </div>
@@ -1028,7 +1032,8 @@ export default function TradeFlowModal({
                         as="span"
                         numbers
                         duration={240}
-                        className={`font-semibold text-[#00D54B] ${appFont}`}
+                        className={`font-semibold ${appFont}`}
+                        style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}
                       >
                         {formatUsdCents(toWin)}
                       </TextMorph>

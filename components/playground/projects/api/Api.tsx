@@ -9180,11 +9180,13 @@ export default function Api({
             <SettingsScreen
               username={profileUsername}
               wallet={demoProfile?.wallet ?? null}
-              followingCount={followedWallets.size}
-              copyTradeCount={copyTrades.length}
+              social={{
+                followingCount: followedWallets.size,
+                copyTradeCount: copyTrades.length,
+                onOpenCopytrades: viewCopyTradesOnProfile,
+              }}
               onUsernameChange={updateProfileUsername}
               onResetOnboarding={resetOnboarding}
-              onOpenCopytrades={viewCopyTradesOnProfile}
             />
           )}
 

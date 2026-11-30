@@ -1,7 +1,45 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import UserAvatar from "./UserAvatar";
+import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
+
+const appearance = {
+  dark: {
+    card: "bg-white/[0.08]",
+    divider: "border-white/[0.06]",
+    muted: "text-white/40",
+    subtle: "text-white/35",
+    chevron: "text-white/30",
+    action: "text-white/80",
+    placeholder: "placeholder:text-white/30",
+    secondary: "bg-white/[0.1] text-white/80",
+    input: "bg-white/[0.1] text-white",
+    primary: "bg-white text-black",
+    hover: "hover:bg-white/[0.04]",
+    toggleOff: "bg-white/15",
+    gain: "#00D54B",
+    danger: "#FF375F",
+  },
+  light: {
+    card: "bg-white",
+    divider: "border-black/[0.08]",
+    muted: "text-black/55",
+    subtle: "text-black/45",
+    chevron: "text-black/45",
+    action: "text-black",
+    placeholder: "placeholder:text-black/40",
+    secondary: "bg-black/[0.06] text-black",
+    input: "bg-black/[0.05] text-black",
+    primary: "bg-black text-white",
+    hover: "hover:bg-black/[0.04]",
+    toggleOff: "bg-black/15",
+    gain: MARKET_COLORS.gain.text,
+    danger: MARKET_COLORS.loss.text,
+  },
+};
+
+type SettingsColors = (typeof appearance)[keyof typeof appearance];
 
 function shortWallet(wallet: string): string {
   if (wallet.length < 10) return wallet;
@@ -26,10 +64,12 @@ function Toggle({
   checked,
   onChange,
   label,
+  colors,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
+  colors: SettingsColors;
 }) {
   return (
     <button
@@ -39,9 +79,8 @@ function Toggle({
       aria-label={label}
       data-sfx="click"
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-        checked ? "bg-[#00D54B]" : "bg-white/15"
-      }`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? "" : colors.toggleOff}`}
+      style={checked ? { backgroundColor: colors.gain } : undefined}
     >
       <span
         aria-hidden
@@ -58,11 +97,13 @@ function SettingsRow({
   detail,
   action,
   onClick,
+  colors,
 }: {
   label: string;
   detail?: string;
   action?: ReactNode;
   onClick?: () => void;
+  colors: SettingsColors;
 }) {
   const Tag = onClick ? "button" : "div";
   return (
@@ -71,16 +112,16 @@ function SettingsRow({
       data-sfx={onClick ? "click" : undefined}
       onClick={onClick}
       className={`flex w-full items-center gap-3 px-3.5 py-3 text-left ${
-        onClick ? "transition-colors hover:bg-white/[0.04]" : ""
+        onClick ? `transition-colors ${colors.hover}` : ""
       }`}
     >
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-medium">{label}</p>
         {detail ? (
-          <p className="mt-0.5 truncate text-[11px] text-white/40">{detail}</p>
+          <p className={`mt-0.5 truncate text-[11px] ${colors.muted}`}>{detail}</p>
         ) : null}
       </div>
-      {action ?? (onClick ? <ChevronIcon className="h-4 w-4 text-white/30" /> : null)}
+      {action ?? (onClick ? <ChevronIcon className={`h-4 w-4 ${colors.chevron}`} /> : null)}
     </Tag>
   );
 }
@@ -88,20 +129,32 @@ function SettingsRow({
 export default function SettingsScreen({
   username,
   wallet,
-  followingCount,
-  copyTradeCount,
+  social,
   onUsernameChange,
   onResetOnboarding,
-  onOpenCopytrades,
+  onSignOut = onResetOnboarding,
+  onEditProfile,
+  avatarSrc,
+  showPulseActivity = true,
+  theme = "dark",
 }: {
   username: string | null;
   wallet: string | null;
-  followingCount: number;
-  copyTradeCount: number;
+  social?: {
+    followingCount: number;
+    copyTradeCount: number;
+    onOpenCopytrades: () => void;
+  };
   onUsernameChange: (username: string) => void;
   onResetOnboarding: () => void;
-  onOpenCopytrades: () => void;
+  onSignOut?: () => void;
+  onEditProfile?: () => void;
+  avatarSrc?: string;
+  showPulseActivity?: boolean;
+  theme?: keyof typeof appearance;
 }) {
+  const colors = appearance[theme];
+  const usernameInputId = useId();
   const [editingUsername, setEditingUsername] = useState(false);
   const [draftUsername, setDraftUsername] = useState(username ?? "");
   const [pushEnabled, setPushEnabled] = useState(true);
@@ -121,20 +174,21 @@ export default function SettingsScreen({
     <div className="flex flex-col gap-4 pb-2">
       <section
         aria-label="Account"
-        className="overflow-hidden rounded-[20px] bg-white/[0.08]"
+        className={`overflow-hidden rounded-[20px] ${colors.card}`}
       >
-        <div className="flex items-center gap-3 border-b border-white/[0.06] px-3.5 py-3.5">
+        <div className={`flex items-center gap-3 border-b px-3.5 py-3.5 ${colors.divider}`}>
           <UserAvatar
             seed={wallet ?? username ?? "profile"}
             label={username ?? wallet ?? "?"}
             className="h-11 w-11 text-[13px]"
+            src={avatarSrc}
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">
               {username ?? "Trader"}
             </p>
             {wallet ? (
-              <p className="mt-0.5 text-[11px] tabular-nums text-white/40">
+              <p className={`mt-0.5 text-[11px] tabular-nums ${colors.muted}`}>
                 {shortWallet(wallet)}
               </p>
             ) : null}
@@ -142,25 +196,30 @@ export default function SettingsScreen({
         </div>
 
         {editingUsername ? (
-          <div className="space-y-2.5 px-3.5 py-3.5">
-            <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-white/40">
+          <form className="space-y-2.5 px-3.5 py-3.5" onSubmit={(event) => {
+            event.preventDefault();
+            saveUsername();
+          }}>
+            <label htmlFor={usernameInputId} className={`block text-[11px] font-semibold uppercase tracking-[0.06em] ${colors.muted}`}>
               Username
             </label>
-            <div className="flex items-center gap-2 rounded-full bg-white/[0.1] px-3.5 py-2.5">
-              <span className="text-[14px] text-white/35">@</span>
+            <div className={`flex items-center gap-2 rounded-full px-3.5 py-2.5 ${colors.input}`}>
+              <span className={`text-[14px] ${colors.subtle}`}>@</span>
               <input
+                id={usernameInputId}
                 type="text"
                 value={draftUsername}
                 onChange={(e) => setDraftUsername(e.target.value)}
                 maxLength={16}
+                autoCapitalize="none"
                 autoComplete="off"
                 spellCheck={false}
-                className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-white/30"
+                className={`min-w-0 flex-1 bg-transparent text-[14px] outline-none ${colors.placeholder}`}
                 placeholder="username"
               />
             </div>
             {!usernameValid && trimmed.length > 0 ? (
-              <p className="text-[11px] text-[#FF375F]">
+              <p className="text-[11px]" style={{ color: colors.danger }}>
                 3–16 characters, letters, numbers, and underscores only.
               </p>
             ) : null}
@@ -172,23 +231,23 @@ export default function SettingsScreen({
                   setDraftUsername(username ?? "");
                   setEditingUsername(false);
                 }}
-                className="flex-1 rounded-full bg-white/[0.1] py-2.5 text-[13px] font-semibold text-white/80 transition-opacity hover:opacity-90"
+                className={`flex-1 rounded-full py-2.5 text-[13px] font-semibold transition-opacity hover:opacity-90 ${colors.secondary}`}
               >
                 Cancel
               </button>
               <button
-                type="button"
+                type="submit"
                 disabled={!usernameValid}
                 data-sfx="press"
-                onClick={saveUsername}
-                className="flex-1 rounded-full bg-white py-2.5 text-[13px] font-semibold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className={`flex-1 rounded-full py-2.5 text-[13px] font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${colors.primary}`}
               >
                 Save
               </button>
             </div>
-          </div>
+          </form>
         ) : (
           <SettingsRow
+            colors={colors}
             label="Username"
             detail={username ? `@${username}` : "Not set"}
             onClick={() => {
@@ -198,8 +257,14 @@ export default function SettingsScreen({
           />
         )}
 
-        <div className="border-t border-white/[0.06]">
+        {onEditProfile && (
+          <div className={`border-t ${colors.divider}`}>
+            <SettingsRow colors={colors} label="Edit profile" onClick={onEditProfile} />
+          </div>
+        )}
+        <div className={`border-t ${colors.divider}`}>
           <SettingsRow
+            colors={colors}
             label="Connected wallet"
             detail={wallet ? shortWallet(wallet) : "Not connected"}
           />
@@ -210,106 +275,116 @@ export default function SettingsScreen({
         <h3 className="mb-2 text-[17px] font-semibold tracking-[-0.02em]">
           Preferences
         </h3>
-        <div className="overflow-hidden rounded-[20px] bg-white/[0.08]">
+        <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
           <div className="flex items-center gap-3 px-3.5 py-3">
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-medium">Push notifications</p>
-              <p className="mt-0.5 text-[11px] text-white/40">
+              <p className={`mt-0.5 text-[11px] ${colors.muted}`}>
                 Alerts for follows and mentions
               </p>
             </div>
             <Toggle
+              colors={colors}
               checked={pushEnabled}
               onChange={setPushEnabled}
               label="Push notifications"
             />
           </div>
-          <div className="border-t border-white/[0.06]">
+          <div className={`border-t ${colors.divider}`}>
             <div className="flex items-center gap-3 px-3.5 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-medium">Trade alerts</p>
-                <p className="mt-0.5 text-[11px] text-white/40">
+                <p className={`mt-0.5 text-[11px] ${colors.muted}`}>
                   When people you follow place trades
                 </p>
               </div>
               <Toggle
+                colors={colors}
                 checked={tradeAlerts}
                 onChange={setTradeAlerts}
                 label="Trade alerts"
               />
             </div>
           </div>
-          <div className="border-t border-white/[0.06]">
-            <div className="flex items-center gap-3 px-3.5 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-medium">Pulse activity</p>
-                <p className="mt-0.5 text-[11px] text-white/40">
-                  Show your trades in the public feed
-                </p>
+          {showPulseActivity && (
+            <div className={`border-t ${colors.divider}`}>
+              <div className="flex items-center gap-3 px-3.5 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-medium">Pulse activity</p>
+                  <p className={`mt-0.5 text-[11px] ${colors.muted}`}>
+                    Show your trades in the public feed
+                  </p>
+                </div>
+                <Toggle
+                  colors={colors}
+                  checked={feedActivity}
+                  onChange={setFeedActivity}
+                  label="Pulse activity"
+                />
               </div>
-              <Toggle
-                checked={feedActivity}
-                onChange={setFeedActivity}
-                label="Pulse activity"
-              />
             </div>
-          </div>
+          )}
         </div>
       </section>
 
-      <section aria-label="Social">
-        <h3 className="mb-2 text-[17px] font-semibold tracking-[-0.02em]">
-          Social
-        </h3>
-        <div className="overflow-hidden rounded-[20px] bg-white/[0.08]">
-          <SettingsRow
-            label="Following"
-            detail={`${followingCount} trader${followingCount === 1 ? "" : "s"}`}
-          />
-          <div className="border-t border-white/[0.06]">
+      {social && (
+        <section aria-label="Social">
+          <h3 className="mb-2 text-[17px] font-semibold tracking-[-0.02em]">
+            Social
+          </h3>
+          <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
             <SettingsRow
-              label="Copytrades"
-              detail={
-                copyTradeCount === 0
-                  ? "None yet"
-                  : `${copyTradeCount} trader${copyTradeCount === 1 ? "" : "s"}`
-              }
-              onClick={onOpenCopytrades}
+              colors={colors}
+              label="Following"
+              detail={`${social.followingCount} trader${social.followingCount === 1 ? "" : "s"}`}
             />
+            <div className={`border-t ${colors.divider}`}>
+              <SettingsRow
+                colors={colors}
+                label="Copytrades"
+                detail={
+                  social.copyTradeCount === 0
+                    ? "None yet"
+                    : `${social.copyTradeCount} trader${social.copyTradeCount === 1 ? "" : "s"}`
+                }
+                onClick={social.onOpenCopytrades}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section aria-label="Support">
         <h3 className="mb-2 text-[17px] font-semibold tracking-[-0.02em]">
           Support
         </h3>
-        <div className="overflow-hidden rounded-[20px] bg-white/[0.08]">
-          <SettingsRow label="Help center" onClick={() => {}} />
-          <div className="border-t border-white/[0.06]">
-            <SettingsRow label="Terms of service" onClick={() => {}} />
+        <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
+          <SettingsRow colors={colors} label="Help center" onClick={() => {}} />
+          <div className={`border-t ${colors.divider}`}>
+            <SettingsRow colors={colors} label="Terms of service" onClick={() => {}} />
           </div>
-          <div className="border-t border-white/[0.06]">
-            <SettingsRow label="Privacy policy" onClick={() => {}} />
+          <div className={`border-t ${colors.divider}`}>
+            <SettingsRow colors={colors} label="Privacy policy" onClick={() => {}} />
           </div>
         </div>
       </section>
 
       <section aria-label="Account actions">
-        <div className="overflow-hidden rounded-[20px] bg-white/[0.08]">
+        <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
           <button
             type="button"
             onClick={onResetOnboarding}
-            className="flex w-full px-3.5 py-3.5 text-left text-[15px] font-medium text-white/80 transition-colors hover:bg-white/[0.04]"
+            className={`flex w-full px-3.5 py-3.5 text-left text-[15px] font-medium transition-colors ${colors.action} ${colors.hover}`}
           >
             Reset onboarding
           </button>
-          <div className="border-t border-white/[0.06]">
+          <div className={`border-t ${colors.divider}`}>
             <button
               type="button"
               data-sfx="press"
-              onClick={onResetOnboarding}
-              className="flex w-full px-3.5 py-3.5 text-left text-[15px] font-medium text-[#FF375F] transition-colors hover:bg-white/[0.04]"
+              onClick={onSignOut}
+              className={`flex w-full px-3.5 py-3.5 text-left text-[15px] font-medium transition-colors ${colors.hover}`}
+              style={{ color: colors.danger }}
             >
               Sign out
             </button>

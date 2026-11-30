@@ -1,14 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
+import { MARKET_COLORS } from "./marketColors";
 
 export type AtmosphereVariant = "green" | "red";
 
 const PARTICLE_COUNT = 42;
-const COLORS = {
-  green: { r: 93, g: 217, b: 120 },
-  red: { r: 255, g: 77, b: 94 },
-} as const;
 
 type Particle = {
   x: number;
@@ -30,6 +27,8 @@ export function MarketCardAtmosphere({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const color = variant === "green" ? MARKET_COLORS.gain.rgb : MARKET_COLORS.loss.rgb;
+  const rgb = color.join(", ");
   const emberGlow =
     variant === "green"
       ? "live-preview-ember-glow-green"
@@ -53,7 +52,6 @@ export function MarketCardAtmosphere({
     if (prefersReducedMotion) return;
 
     const direction = variant === "green" ? -1 : 1;
-    const color = COLORS[variant];
     const pointDown = direction === 1;
 
     const CORNER_RADIUS = 1;
@@ -155,11 +153,11 @@ export function MarketCardAtmosphere({
           particle.opacity * Math.max(0, Math.min(topFade, bottomFade));
 
         tracePath(particle.x, particle.y, particle.size * 2.6);
-        ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
         ctx.fill();
 
         tracePath(particle.x, particle.y, particle.size * 4.8);
-        ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha * 0.18})`;
+        ctx.fillStyle = `rgba(${rgb}, ${alpha * 0.18})`;
         ctx.fill();
       }
 
@@ -182,12 +180,13 @@ export function MarketCardAtmosphere({
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
     };
-  }, [variant]);
+  }, [variant, rgb]);
 
   return (
     <div
       ref={containerRef}
       className="pointer-events-none absolute inset-0 z-[1] overflow-hidden rounded-[28px]"
+      style={{ "--worm-ember-rgb": rgb } as CSSProperties}
       aria-hidden
     >
       <div className={`absolute -inset-[35%] ${emberGlow}`} />

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
+import { profitTextColor } from "./marketColors";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
 import { SheetPager } from "@/components/playground/projects/api/ui";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
@@ -265,7 +266,8 @@ export default function PositionsSheet({
                           locales="en-US"
                           format={signedDollarFormat}
                           trend={0}
-                          className={`transition-colors motion-reduce:transition-none ${profit < 0 ? "text-[#c21a40]" : "text-[#009e40]"}`}
+                          className="transition-colors motion-reduce:transition-none"
+                          style={{ color: profitTextColor(profit) }}
                         /> 24h
                       </p>
                     </div>

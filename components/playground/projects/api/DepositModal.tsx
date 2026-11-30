@@ -11,6 +11,7 @@ import {
   SHEET_EXIT_TRANSITION,
   SHEET_INSTANT_TRANSITION,
 } from "@/components/worm-app-3/sheetMotion";
+import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 import NumberFlow from "@number-flow/react";
 import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
@@ -213,7 +214,7 @@ function MethodGlyph({ id }: { id: Method }) {
   return <CryptoIcon className={className} />;
 }
 
-function DepositedHero({ value }: { value: number }) {
+function DepositedHero({ value, light }: { value: number; light: boolean }) {
   const [shown, setShown] = useState(0);
 
   useEffect(() => {
@@ -250,7 +251,8 @@ function DepositedHero({ value }: { value: number }) {
           </span>
         ))}
         <p
-          className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight text-[#00D54B] animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${instrumentSans.className}`}
+          className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${instrumentSans.className}`}
+          style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}
         >
           $
           <NumberFlow
@@ -794,7 +796,7 @@ export default function DepositModal({
         {step === "success" && receipt && (
           <div className="flex h-full min-h-0 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-5 pb-5 pt-6 text-center">
             <div className="flex flex-1 flex-col items-center justify-center">
-              <DepositedHero value={receipt.amount} />
+              <DepositedHero value={receipt.amount} light={light} />
               <p className={`mt-1 text-[14px] ${muted}`}>
                 Added to your balance
               </p>
@@ -832,7 +834,7 @@ export default function DepositModal({
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className={muted}>New balance</dt>
-                    <dd className="font-semibold tabular-nums text-[#00D54B]">
+                    <dd className="font-semibold tabular-nums" style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}>
                       {formatUsdMoney(receipt.newBalance)}
                     </dd>
                   </div>

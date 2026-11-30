@@ -41,6 +41,7 @@ import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import ProfileTab, { type ClosedPosition } from "./ProfileTab";
 import BookmarkIcon from "./BookmarkIcon";
+import { MARKET_COLORS } from "./marketColors";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
 import {
@@ -58,10 +59,8 @@ import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import {
   cashOutValue,
   MIN_POSITION_STAKE,
-  NO_COLOR as NO,
   POSITION_ADJUST_STEP,
   PositionFooter,
-  YES_COLOR as YES,
   type PlacedPosition,
 } from "./PositionFooter";
 
@@ -459,13 +458,13 @@ function toMarketScreenData(market: Market): {
           id: `${market.id}-Yes`,
           label: "Yes",
           percent: market.yesPercent,
-          color: YES,
+          color: MARKET_COLORS.gain.accent,
         },
         {
           id: `${market.id}-No`,
           label: "No",
           percent: noPercent,
-          color: NO,
+          color: MARKET_COLORS.loss.accent,
         },
       ],
     },
@@ -793,7 +792,7 @@ function BetReveal({
               </p>
               <p className="mt-1 whitespace-nowrap text-[13px] font-bold text-black">
                 To win{" "}
-                <span className="tabular-nums text-[#1DB954]">
+                <span className="tabular-nums" style={{ color: MARKET_COLORS.gain.text }}>
                   {formatToWin(toWin)}
                 </span>
               </p>
@@ -1414,7 +1413,7 @@ function MarketCard({
                   }`}
                   style={
                     yesInCombo || dragOutcome === "Yes"
-                      ? { backgroundColor: YES }
+                      ? { backgroundColor: MARKET_COLORS.gain.accent }
                       : undefined
                   }
                 >
@@ -1437,7 +1436,7 @@ function MarketCard({
                   }`}
                   style={
                     noInCombo || dragOutcome === "No"
-                      ? { backgroundColor: NO }
+                      ? { backgroundColor: MARKET_COLORS.loss.accent }
                       : undefined
                   }
                 >
@@ -2058,7 +2057,8 @@ function PicksChip({
           decimals={2}
           duration={320}
           ease={{ stiffness: 480, damping: 34, mass: 0.7 }}
-          className="shrink-0 text-[15px] font-semibold tabular-nums text-[#1DB954]"
+          className="shrink-0 text-[15px] font-semibold tabular-nums"
+          style={{ color: MARKET_COLORS.gain.accent }}
         >
           {multiplierLabel}
         </TextMorph>
@@ -2144,7 +2144,7 @@ function BottomNav({
           <path
             fill="currentColor"
             stroke={activeTab === "search" ? "currentColor" : undefined}
-            strokeWidth={0.5}
+            strokeWidth={1}
             strokeLinejoin="round"
             d="M11 2a9 9 0 0 1 7.03 14.616l3.677 3.677.068.076a1 1 0 0 1-1.406 1.406l-.076-.068-3.677-3.677A9 9 0 1 1 11 2m0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14"
           />
@@ -2264,9 +2264,13 @@ function BottomChrome({
 export default function MainFeed({
   isSignedIn,
   onOpenSignIn,
+  onSignOut,
+  onResetOnboarding,
 }: {
   isSignedIn: boolean;
-  onOpenSignIn: () => void;
+  onOpenSignIn: (onSuccess?: () => void) => void;
+  onSignOut: () => void;
+  onResetOnboarding: () => void;
 }) {
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
   const [balance, setBalance] = useState(0);
@@ -2397,9 +2401,7 @@ export default function MainFeed({
     if (feedRef.current) feedRef.current.scrollTop = tabScrollPositions.current[activeTab];
   }, [activeTab]);
 
-  const selectFeedTab = (tab: FeedTab) => {
-    if (tab === "profile" && !isSignedIn) onOpenSignIn();
-    else hapticTap();
+  const switchFeedTab = (tab: FeedTab) => {
     const feed = feedRef.current;
     if (tab === activeTab) {
       feed?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
@@ -2407,6 +2409,15 @@ export default function MainFeed({
     }
     tabScrollPositions.current[activeTab] = feed?.scrollTop ?? 0;
     setActiveTab(tab);
+  };
+
+  const selectFeedTab = (tab: FeedTab) => {
+    if (tab === "profile" && !isSignedIn) {
+      onOpenSignIn(() => switchFeedTab("profile"));
+      return;
+    }
+    hapticTap();
+    switchFeedTab(tab);
   };
 
   useEffect(() => {
@@ -2670,37 +2681,27 @@ export default function MainFeed({
         }}
       >
         <div className="flex w-full min-w-0 flex-col gap-4 px-4">
-          <div hidden={!showingProfile}>
-            {isSignedIn ? (
+          {isSignedIn && (
+            <div hidden={!showingProfile}>
               <ProfileTab
                 balance={balance}
                 realizedProfit={realizedProfit}
                 positions={positionRows}
                 combos={placedCombos}
                 closedPositions={closedPositions}
+                onSignOut={() => {
+                  switchFeedTab("home");
+                  onSignOut();
+                }}
+                onResetOnboarding={onResetOnboarding}
                 onDeposit={() => setProfileDepositOpen(true)}
                 onOpenPosition={(marketId) => {
                   const market = MARKETS.find((item) => item.id === marketId);
                   if (market) openMarketPage(market);
                 }}
               />
-            ) : (
-              <section aria-labelledby="guest-profile-title">
-                <h1 id="guest-profile-title" className="px-1 py-1 text-[24px] font-semibold tracking-tight">Profile</h1>
-                <div className="flex flex-col items-center px-5 py-16 text-center">
-                  <h2 className="text-lg font-semibold">Sign in to see your profile</h2>
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={onOpenSignIn}
-                    className="mt-4 flex h-[52px] w-full max-w-[220px] items-center justify-center rounded-[18px] bg-black font-semibold text-white transition-transform active:scale-95"
-                  >
-                    Sign in
-                  </button>
-                </div>
-              </section>
-            )}
-          </div>
+            </div>
+          )}
           {!showingProfile && (
             <>
               {showingBookmarks ? (

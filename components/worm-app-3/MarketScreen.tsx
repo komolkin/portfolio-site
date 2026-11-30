@@ -25,6 +25,7 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import { MARKET_COLORS } from "./marketColors";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -1228,7 +1229,7 @@ export default function MarketScreen({
               </button>
               <div className="flex flex-col items-center pt-1 text-center">
                 {isLive ? (
-                  <p className="text-[13px] font-semibold text-[#FF3B30]">Live</p>
+                  <p className="text-[13px] font-semibold" style={{ color: MARKET_COLORS.loss.text }}>Live</p>
                 ) : kickoff ? (
                   <>
                     <p className="text-[13px] font-medium text-black/45">

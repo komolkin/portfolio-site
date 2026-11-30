@@ -21,6 +21,7 @@ import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
 import { hapticSuccess, hapticTap } from "@/lib/haptics";
 import { playTradeConfirm, playTradeSuccess } from "./tradeSounds";
+import { MARKET_COLORS } from "./marketColors";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -55,7 +56,6 @@ const STAKE_CAP = 100;
 const QUICK_AMOUNTS = [5, 25, 100] as const;
 const DISMISS_OFFSET_PX = 100;
 const DISMISS_VELOCITY = 650;
-const GREEN = "#1DB954";
 /** Match MarketCard Yes/No — primary full-width CTA */
 const PRIMARY_BTN =
   "flex h-[52px] w-full items-center justify-center rounded-[18px] text-[16px] font-semibold transition-transform duration-150 ease-out active:scale-[0.94]";
@@ -374,7 +374,8 @@ export function ComboSheet({
           >
             <div
               aria-hidden
-              className={`pointer-events-none absolute inset-0 bg-[radial-gradient(140%_66%_at_50%_100%,rgba(0,213,75,0.28)_0%,rgba(0,213,75,0.12)_42%,transparent_80%)] transition-opacity duration-700 ease-out ${success ? "opacity-100" : "opacity-0"}`}
+              style={{ background: `radial-gradient(140% 66% at 50% 100%, rgba(${MARKET_COLORS.gain.rgb.join(", ")}, 0.28) 0%, rgba(${MARKET_COLORS.gain.rgb.join(", ")}, 0.12) 42%, transparent 80%)` }}
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out ${success ? "opacity-100" : "opacity-0"}`}
             />
             <div ref={handleRef} className="flex shrink-0 touch-none justify-center pb-2 pt-2.5" aria-hidden>
               <span className="h-1 w-10 rounded-full bg-black/15" />
@@ -471,7 +472,7 @@ export function ComboSheet({
                           numbers
                           duration={240}
                           className="font-semibold tabular-nums"
-                          style={{ color: GREEN }}
+                          style={{ color: MARKET_COLORS.gain.text }}
                         >
                           {formatUsd(payout)}
                         </TextMorph>
@@ -631,7 +632,7 @@ export function ComboSheet({
                           </p>
                           <p
                             className="text-[36px] font-semibold leading-none tabular-nums"
-                            style={{ color: GREEN }}
+                            style={{ color: MARKET_COLORS.gain.text }}
                           >
                             {multiplier.toFixed(2)}x
                           </p>

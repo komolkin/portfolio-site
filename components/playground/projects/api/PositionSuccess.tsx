@@ -5,6 +5,7 @@ import { accentPair } from "glimm";
 import type { GlimmScopeProps } from "glimm/react";
 import { allo, instrumentSans } from "@/lib/fonts";
 import CloseIcon from "@/components/worm-app-3/CloseIcon";
+import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 
 export const positionSuccessSweep = {
   direction: "btt",
@@ -20,7 +21,7 @@ export const positionSuccessSweep = {
   style: { position: "absolute", inset: 0, width: "100%", height: "100%" },
 } satisfies Omit<GlimmScopeProps, "children">;
 
-export const positionSuccessPalette = accentPair("#1DB954", "#6B4EFF");
+export const positionSuccessPalette = accentPair(MARKET_COLORS.gain.accent, "#6B4EFF");
 
 const SUCCESS_AUTO_CLOSE_MS = 5000;
 const CLOSE_RING_SIZE = 40;

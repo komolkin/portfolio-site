@@ -42,7 +42,7 @@ export default function GetStarted({
         <motion.button
           type="button"
           aria-haspopup="dialog"
-          className="pointer-events-auto flex h-[52px] w-full items-center justify-center rounded-[18px] text-[14px] font-semibold text-black"
+          className="pointer-events-auto flex h-[52px] w-full items-center justify-center rounded-[18px] text-[16px] font-semibold text-black"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: 0.34 }}

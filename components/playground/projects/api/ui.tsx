@@ -566,18 +566,10 @@ export function applyAmountKey(prev: string, key: string, max: number): string {
 
 function DeleteKeyIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
       <path
-        d="M8.6 5.5H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8.6a2 2 0 0 1-1.52-.7L3 12l4.08-5.8a2 2 0 0 1 1.52-.7Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M11 9.5l5 5M16 9.5l-5 5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
+        fillRule="evenodd"
+        d="M8.6 5.5H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8.6a2 2 0 0 1-1.52-.7L3 12l4.08-5.8a2 2 0 0 1 1.52-.7ZM10.3 9.8l1-1 2.2 2.2 2.2-2.2 1 1-2.2 2.2 2.2 2.2-1 1-2.2-2.2-2.2 2.2-1-1 2.2-2.2Z"
       />
     </svg>
   );

@@ -10,6 +10,8 @@ import {
   outcomeStickerTilt,
 } from "@/components/worm-app-3/OutcomeSticker";
 
+import { MARKET_COLORS } from "./marketColors";
+
 export type PositionOutcome = "Yes" | "No";
 
 export type PlacedPosition = {
@@ -20,8 +22,6 @@ export type PlacedPosition = {
   stickerStyle?: OutcomeStickerStyle;
 };
 
-export const YES_COLOR = "#1DB954";
-export const NO_COLOR = "#FF3B5C";
 export const MIN_POSITION_STAKE = 1;
 export const POSITION_ADJUST_STEP = 1;
 
@@ -243,7 +243,7 @@ export function PositionProgress({
   const entryMark = entryPercent === undefined ? undefined : Math.max(1, Math.min(99, entryPercent));
   const pnl = quotedPayout ? 0 : value - stake;
   const fillColor =
-    pnl > 0.005 ? YES_COLOR : pnl < -0.005 ? NO_COLOR : video ? "#fff" : "#000";
+    pnl > 0.005 ? MARKET_COLORS.gain.accent : pnl < -0.005 ? MARKET_COLORS.loss.accent : video ? "#fff" : "#000";
 
   return (
     <span
