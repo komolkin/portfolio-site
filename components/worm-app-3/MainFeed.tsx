@@ -974,8 +974,12 @@ const PREDICTION_STORIES = STORY_USERS.flatMap((user) =>
 );
 const STORY_DURATION_SECONDS = 8;
 
-const VIEWED_STORIES_KEY = "worm-app-3:viewed-prediction-stories";
+const VIEWED_STORIES_KEY = "worm-app-3:completed-prediction-stories";
 const FOLLOWED_PROFILES_KEY = "worm-app-3:followed-story-profiles";
+
+function storyId(avatar: string, marketId: string) {
+  return `${avatar}:${marketId}`;
+}
 
 function PredictionStories({
   followedProfiles,
@@ -1038,13 +1042,15 @@ function PredictionStories({
   };
 
   function openStory(index: number, automatic = false) {
-    const { marketId } = PREDICTION_STORIES[index].prediction;
     if (!automatic) hapticTap();
     setDirection(activeIndex !== null && index < activeIndex ? -1 : 1);
     setActiveIndex(index);
-    if (viewed.includes(marketId)) return;
+  }
 
-    const next = [...viewed, marketId];
+  function markStoryViewed(id: string) {
+    if (viewed.includes(id)) return;
+
+    const next = [...viewed, id];
     setViewed(next);
     try {
       localStorage.setItem(VIEWED_STORIES_KEY, JSON.stringify(next));
@@ -1061,7 +1067,7 @@ function PredictionStories({
         className="-mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {STORY_USERS.map((user) => {
-          const unread = user.predictions.find((prediction) => !viewed.includes(prediction.marketId));
+          const unread = user.predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
           const first = unread ?? user.predictions[0];
           const index = PREDICTION_STORIES.findIndex(({ prediction }) => prediction === first);
           const seen = !unread;
@@ -1084,7 +1090,7 @@ function PredictionStories({
               }}
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-xl text-center active:scale-95"
             >
-              <span className={`rounded-full border-2 p-0.5 ${seen ? "border-black/25" : "border-black"}`}>
+              <span className={`rounded-full border-2 p-0.5 transition-colors motion-reduce:transition-none ${seen ? "border-black/25" : "border-black"}`}>
                 <Image
                   src={`/worm-app-3/stories/${user.avatar}.webp`}
                   alt=""
@@ -1162,6 +1168,7 @@ function PredictionStories({
                       }}
                       onAnimationEnd={() => {
                         if (playbackPaused || !dialogRef.current?.open) return;
+                        markStoryViewed(storyId(active.user.avatar, active.prediction.marketId));
                         if (activeIndex + 1 < PREDICTION_STORIES.length) {
                           openStory(activeIndex + 1, true);
                         } else {

@@ -35,6 +35,7 @@ export const MARKETS: readonly Market[] = [
       scoreUrl: "/api/worm-app-3/coventry-ipswich-score",
     },
     yesPercent: 44,
+    social: "Nass and 10 others predicted",
   },
   {
     id: "man-city-leeds",
