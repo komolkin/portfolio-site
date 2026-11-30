@@ -710,8 +710,10 @@ export default function MarketScreen({
   market,
   pick,
   position,
+  livePositionPercent: simulatedPercent,
   balance,
   stickerReady = true,
+  covered = false,
   onBack,
   onToggle,
   onTrade,
@@ -721,8 +723,10 @@ export default function MarketScreen({
   market: MarketScreenMarket;
   pick: MarketScreenPick;
   position?: PlacedPosition | null;
+  livePositionPercent?: number;
   balance?: number;
   stickerReady?: boolean;
+  covered?: boolean;
   onBack: () => void;
   onToggle: (option: MarketScreenOption) => void;
   onTrade?: (option: MarketScreenOption) => void;
@@ -910,9 +914,7 @@ export default function MarketScreen({
     return match?.percent ?? position.entryPercent;
   }, [pick.options, position]);
 
-  const [livePositionPercent, setLivePositionPercent] = useState(
-    positionPercent,
-  );
+  const livePositionPercent = simulatedPercent ?? positionPercent;
   const atmosphereVariant =
     position &&
     cashOutValue(position, livePositionPercent) >= position.stake
@@ -920,21 +922,7 @@ export default function MarketScreen({
       : "red";
 
   useEffect(() => {
-    setLivePositionPercent(positionPercent);
-  }, [positionPercent, position?.marketId, position?.outcome]);
-
-  useEffect(() => {
-    if (!position) {
-      setCashingOut(false);
-      return;
-    }
-    const id = window.setInterval(() => {
-      setLivePositionPercent((prev) => {
-        const delta = (Math.random() > 0.5 ? 1 : -1) * (1 + Math.random());
-        return Math.max(1, Math.min(99, prev + delta));
-      });
-    }, 3000);
-    return () => window.clearInterval(id);
+    if (!position) setCashingOut(false);
   }, [position]);
 
   useEffect(() => {
@@ -974,7 +962,7 @@ export default function MarketScreen({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (covered || event.key !== "Escape") return;
       if (sheetPage === "context") {
         setSheetPage("main");
         return;
@@ -983,7 +971,7 @@ export default function MarketScreen({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dismissSheet, sheetPage]);
+  }, [covered, dismissSheet, sheetPage]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });

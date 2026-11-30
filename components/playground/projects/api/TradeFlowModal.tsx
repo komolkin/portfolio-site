@@ -8,7 +8,7 @@ import {
   type CSSProperties,
 } from "react";
 import NumberFlow from "@number-flow/react";
-import { motion } from "framer-motion";
+import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { accentPair } from "glimm";
 import { GlimmScope, type GlimmScopeHandle } from "glimm/react";
 import { TextMorph } from "torph/react";
@@ -21,6 +21,9 @@ import type { PolymarketWalletPosition } from "@/lib/polymarketscan";
 import type { SharePositionPayload } from "./SharePositionModal";
 import { GifThumb, TakeComposer } from "./richMessage";
 import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
+import DepositModal from "./DepositModal";
+import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
+import CloseIcon from "@/components/worm-app-3/CloseIcon";
 import {
   OutcomeSticker,
   OUTCOME_STICKER_STYLES,
@@ -152,19 +155,6 @@ function glowRgb(hex: string | null | undefined, fallback: [number, number, numb
     number,
     number,
   ];
-}
-
-function CloseIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden>
-      <path
-        d="M3.5 3.5l9 9M12.5 3.5l-9 9"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
 }
 
 const SUCCESS_AUTO_CLOSE_MS = 5000;
@@ -458,6 +448,8 @@ export default function TradeFlowModal({
   nested = false,
   theme = "dark",
   sheetHeight,
+  onDepositComplete,
+  depositBalance = 0,
   onClose,
   onComplete,
   onShare,
@@ -474,6 +466,8 @@ export default function TradeFlowModal({
   nested?: boolean;
   theme?: "dark" | "light";
   sheetHeight?: CSSProperties["height"];
+  onDepositComplete?: (amount: number) => void;
+  depositBalance?: number;
   onClose: () => void;
   onComplete: (
     trade: UserPlacedTrade,
@@ -486,13 +480,13 @@ export default function TradeFlowModal({
   const useMarketSheetMotion = light && sheetHeight !== undefined;
   const appFont = light ? allo.className : instrumentSans.className;
   const oddsSides = useMemo(() => getMarketOddsSides(market), [market]);
-  const [step, setStep] = useState<"amount" | "confirm" | "success">("amount");
+  const [step, setStep] = useState<"amount" | "confirm" | "success" | "deposit">("amount");
   const [stickerStyle, setStickerStyle] = useState(initialStickerStyle ?? "Bubbly");
   const nextStickerStyle = OUTCOME_STICKER_STYLES[
     (OUTCOME_STICKER_STYLES.indexOf(stickerStyle) + 1) % OUTCOME_STICKER_STYLES.length
   ];
   const [stepDir, setStepDir] = useState<1 | -1>(1);
-  const [confirmOrigin, setConfirmOrigin] = useState<CSSProperties | null>(null);
+  const [confirmOrigin, setConfirmOrigin] = useState<ReturnType<typeof getSheetButtonLoaderOrigin>>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const confirmTimerRef = useRef<number | null>(null);
@@ -509,6 +503,8 @@ export default function TradeFlowModal({
     );
     return capped > 0 ? String(capped) : fallback > 0 ? String(fallback) : "";
   });
+  const amountFeedback = useAnimationControls();
+  const reducedMotion = useReducedMotion();
   const [takeOpen, setTakeOpen] = useState(false);
   const [takeMessage, setTakeMessage] = useState("");
   const [takeGif, setTakeGif] = useState<string | null>(null);
@@ -553,15 +549,16 @@ export default function TradeFlowModal({
   const glowCss = glow.join(", ");
   const shareLink = `https://polymarket.app/r/${referralCode}`;
 
-  const amountCap = Math.max(1, Math.floor(maxAmount));
-  const amount = amountDigits === "" ? 0 : Number(amountDigits);
+  const amountCap = Math.max(0, Math.floor(maxAmount));
+  const needsDeposit = amountCap === 0 && Boolean(onDepositComplete);
+  const amount = Math.min(amountCap, Number(amountDigits));
   const amountValid = amount >= 1;
   const shares = entryPrice > 0 ? amount / entryPrice : 0;
   const toWin = shares;
 
   const success = step === "success";
 
-  const goTo = (next: "amount" | "confirm" | "success", dir: 1 | -1 = 1) => {
+  const goTo = (next: typeof step, dir: 1 | -1 = 1) => {
     setStepDir(dir);
     setStep(next);
   };
@@ -577,8 +574,22 @@ export default function TradeFlowModal({
     closeTimerRef.current = window.setTimeout(() => onCloseRef.current(), SHEET_SLIDE_MS);
   };
 
+  const shakeAmount = () => {
+    if (!onDepositComplete || reducedMotion) return;
+    void amountFeedback.start({
+      x: [0, -7, 7, -5, 5, -2, 0],
+      transition: { duration: 0.32, ease: "easeInOut" },
+    });
+  };
+
   const pressKey = (key: string) => {
-    setAmountDigits((prev) => applyAmountKey(prev, key, amountCap));
+    if (amountCap === 0) return;
+    const digits = amount ? String(amount) : "";
+    if (key !== "back" && Number(digits + key) > amountCap) {
+      shakeAmount();
+      return;
+    }
+    setAmountDigits(applyAmountKey(digits, key, amountCap));
   };
 
   const closeSheetRef = useRef(closeSheet);
@@ -589,7 +600,7 @@ export default function TradeFlowModal({
   amountValidRef.current = amountValid;
 
   const submitTrade = () => {
-    if (confirmingRef.current || !amountValid) return;
+    if (step === "deposit" || confirmingRef.current || !amountValid) return;
     if (useMarketSheetMotion) playTradeConfirm();
     const finalAmount = amount;
     const finalShares = entryPrice > 0 ? finalAmount / entryPrice : 0;
@@ -651,19 +662,14 @@ export default function TradeFlowModal({
       return;
     }
 
-    const sheet = sheetRef.current?.getBoundingClientRect();
-    const button = confirmButtonRef.current?.getBoundingClientRect();
-    if (!sheet || !button) {
+    const origin = getSheetButtonLoaderOrigin(sheetRef.current, confirmButtonRef.current);
+    if (!origin) {
       transitionToSuccess();
       return;
     }
 
     confirmingRef.current = true;
-    setConfirmOrigin({
-      "--confirm-x": `${button.left - sheet.left + button.width / 2}px`,
-      "--confirm-y": `${button.top - sheet.top + button.height / 2}px`,
-      "--confirm-width": `${button.width}px`,
-    } as CSSProperties);
+    setConfirmOrigin(origin);
     confirmTimerRef.current = window.setTimeout(() => {
       confirmTimerRef.current = null;
       transitionToSuccess();
@@ -687,6 +693,7 @@ export default function TradeFlowModal({
   }, []);
 
   useEffect(() => {
+    if (step === "deposit") return;
     const onKey = (e: KeyboardEvent) => {
       if (confirmingRef.current) return;
       const target = e.target as HTMLElement | null;
@@ -753,7 +760,7 @@ export default function TradeFlowModal({
   const pendingSheetDragRef = useRef(false);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (confirmingRef.current) return;
+    if (step === "deposit" || confirmingRef.current) return;
     const target = e.target as HTMLElement;
     if (target.closest("button, input, textarea, a, [data-no-sheet-drag]")) {
       pendingSheetDragRef.current = false;
@@ -903,7 +910,7 @@ export default function TradeFlowModal({
             ? `opacity ${SHEET_BACKDROP_ENTER_SECONDS}s ease-out`
             : `opacity ${SHEET_SLIDE_MS}ms ${SHEET_SLIDE_EASE}`,
         }}
-        onClick={closeSheet}
+        onClick={step === "deposit" ? undefined : closeSheet}
         aria-hidden
       />
       <motion.div
@@ -925,7 +932,7 @@ export default function TradeFlowModal({
             ? "Trade amount"
             : step === "confirm"
               ? "Confirm trade"
-              : "Trade placed"
+              : step === "deposit" ? "Deposit" : "Trade placed"
         }
         className={`absolute inset-x-0 bottom-0 flex flex-col overflow-hidden ${appFont} ${
           light
@@ -995,6 +1002,16 @@ export default function TradeFlowModal({
             direction={stepDir}
             fill={light || step !== "amount"}
           >
+            {step === "deposit" && onDepositComplete && (
+              <DepositModal
+                embedded
+                theme={theme}
+                balance={depositBalance}
+                wallet=""
+                onClose={() => goTo("amount", -1)}
+                onComplete={onDepositComplete}
+              />
+            )}
             {step === "amount" && (
               <div
                 className={`flex flex-col px-5 pb-[max(20px,env(safe-area-inset-bottom,0px))] ${
@@ -1052,9 +1069,9 @@ export default function TradeFlowModal({
                 </div>
 
                 <div className="min-h-0 flex-1" aria-hidden />
-                <div className="flex shrink-0 flex-col items-center py-1">
+                <motion.div animate={amountFeedback} className="flex shrink-0 flex-col items-center py-1">
                   <p
-                    className={`inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight ${ink} ${appFont}`}
+                    className={`inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight ${needsDeposit ? muted : ink} ${appFont}`}
                     aria-live="polite"
                   >
                     $
@@ -1085,18 +1102,35 @@ export default function TradeFlowModal({
                       {formatUsdCents(toWin)}
                     </TextMorph>
                   </p>
-                </div>
+                </motion.div>
                 <div className="min-h-0 flex-1" aria-hidden />
 
                 <div className="flex shrink-0 flex-col gap-2">
-                  <div className="grid shrink-0 grid-cols-4 gap-2">
-                    {QUICK_AMOUNTS.map((value) => (
+                  <fieldset disabled={amountCap === 0} className="flex min-w-0 flex-col gap-2 disabled:opacity-40">
+                    <div className="grid shrink-0 grid-cols-4 gap-2">
+                      {QUICK_AMOUNTS.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => {
+                            hapticTap();
+                            setAmountDigits(String(Math.min(value, amountCap)));
+                            if (value > amountCap) shakeAmount();
+                          }}
+                          className={`h-10 rounded-full text-[13px] font-semibold transition-colors ${
+                            light
+                              ? "bg-black/[0.05] text-black hover:bg-black/[0.08]"
+                              : "bg-white/[0.08] text-white hover:bg-white/[0.12]"
+                          }`}
+                        >
+                          ${value}
+                        </button>
+                      ))}
                       <button
-                        key={value}
                         type="button"
                         onClick={() => {
                           hapticTap();
-                          setAmountDigits(String(Math.min(value, amountCap)));
+                          setAmountDigits(String(amountCap));
                         }}
                         className={`h-10 rounded-full text-[13px] font-semibold transition-colors ${
                           light
@@ -1104,36 +1138,24 @@ export default function TradeFlowModal({
                             : "bg-white/[0.08] text-white hover:bg-white/[0.12]"
                         }`}
                       >
-                        ${value}
+                        MAX
                       </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        hapticTap();
-                        setAmountDigits(String(amountCap));
-                      }}
-                      className={`h-10 rounded-full text-[13px] font-semibold transition-colors ${
-                        light
-                          ? "bg-black/[0.05] text-black hover:bg-black/[0.08]"
-                          : "bg-white/[0.08] text-white hover:bg-white/[0.12]"
-                      }`}
-                    >
-                      MAX
-                    </button>
-                  </div>
+                    </div>
 
-                  <AmountKeypad
-                    onKey={pressKey}
-                    tone={light ? "light" : "dark"}
-                  />
+                    <AmountKeypad
+                      onKey={pressKey}
+                      tone={light ? "light" : "dark"}
+                    />
+                  </fieldset>
 
                   <button
                     ref={confirmButtonRef}
+                    data-custom-click-sound={useMarketSheetMotion && amountValid ? "" : undefined}
                     type="button"
-                    disabled={!amountValid}
+                    disabled={!amountValid && !needsDeposit}
                     onClick={() => {
-                      if (light) submitTrade();
+                      if (needsDeposit) goTo("deposit");
+                      else if (light) submitTrade();
                       else goTo("confirm");
                     }}
                     className={`flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,colors] duration-150 ease-out active:scale-[0.94] disabled:active:scale-100 ${
@@ -1142,7 +1164,7 @@ export default function TradeFlowModal({
                         : "bg-white text-black hover:bg-white/90 disabled:bg-white/[0.08] disabled:text-white/40"
                     }`}
                   >
-                    {amountValid
+                    {needsDeposit ? "Deposit" : amountValid
                       ? light
                         ? "Confirm"
                         : "Continue"
@@ -1379,33 +1401,9 @@ export default function TradeFlowModal({
             )}
           </SheetPager>
         </div>
-        {confirmOrigin && (
-          <div
-            role="status"
-            aria-label="Confirming prediction"
-            className="trade-confirm-loader absolute z-10 flex h-[52px] -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-black text-white"
-            style={confirmOrigin}
-          >
-            <span aria-hidden className="trade-confirm-spinner size-5 rounded-full border-2 border-white/30 border-t-white" />
-          </div>
-        )}
+        {confirmOrigin && <SheetButtonLoader origin={confirmOrigin} label="Confirming prediction" />}
       </motion.div>
       <style>{`
-        .trade-confirm-loader {
-          left: 50%;
-          top: 50%;
-          width: 52px;
-          border-radius: 26px;
-          animation: trade-confirm-morph 480ms cubic-bezier(0.32, 0.72, 0, 1) both;
-        }
-        @keyframes trade-confirm-morph {
-          from { left: var(--confirm-x); top: var(--confirm-y); width: var(--confirm-width); border-radius: 18px; }
-          to { left: 50%; top: 50%; width: 52px; border-radius: 26px; }
-        }
-        .trade-confirm-spinner {
-          animation: trade-confirm-spin 700ms linear infinite;
-        }
-        @keyframes trade-confirm-spin { to { transform: rotate(360deg); } }
         @keyframes trade-win-pop {
           0% { opacity: 0; transform: scale(0.82); }
           70% { opacity: 1; transform: scale(1.04); }
@@ -1434,7 +1432,6 @@ export default function TradeFlowModal({
           animation-fill-mode: forwards;
         }
         @media (prefers-reduced-motion: reduce) {
-          .trade-confirm-loader, .trade-confirm-spinner { animation: none; }
           .trade-close-ring {
             animation: none !important;
             stroke-dashoffset: 0 !important;

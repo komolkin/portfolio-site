@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { unlockHaptics } from "@/lib/haptics";
+import { playPress } from "@/lib/sfx";
 import { syncWormAppHeight } from "@/lib/wormAppHeight";
 import GetStarted from "./GetStarted";
 import HapticsProvider from "./HapticsProvider";
@@ -47,6 +48,12 @@ export default function WormApp3Shell() {
         className="relative h-full min-h-[var(--worm-app-height,100%)] w-full overflow-x-clip overflow-y-hidden overscroll-none text-black"
         style={{ backgroundColor: BG }}
         onPointerDown={unlockHaptics}
+        onClickCapture={(event) => {
+          if (!(event.target instanceof Element)) return;
+          const control = event.target.closest("button, a[href], [role='button']");
+          if (!control || control.matches(":disabled, [aria-disabled='true'], [data-custom-click-sound]")) return;
+          playPress();
+        }}
       >
         {started ? (
           <MainFeed />

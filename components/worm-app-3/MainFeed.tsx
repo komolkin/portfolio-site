@@ -36,7 +36,10 @@ import {
   unlockHaptics,
 } from "@/lib/haptics";
 import type { PolymarketMarketData } from "@/lib/polymarketscan";
+import { playPress } from "@/lib/sfx";
 import { OutcomeSticker } from "./OutcomeSticker";
+import CloseIcon from "./CloseIcon";
+import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
 import {
   ComboSheet,
@@ -674,6 +677,24 @@ function clampLivePercent(value: number, anchor: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+function positionOdds(position: PlacedPosition, market?: Market) {
+  if (!market) return position.entryPercent;
+  return position.outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent;
+}
+
+type SimulatedPositionOdds = { outcome: Outcome; percent: number };
+
+function currentPositionOdds(
+  position: PlacedPosition,
+  market: Market | undefined,
+  simulated?: SimulatedPositionOdds,
+) {
+  const anchor = positionOdds(position, market);
+  return simulated?.outcome === position.outcome
+    ? simulated.percent
+    : clampLivePercent(anchor, anchor);
+}
+
 function BetReveal({
   side,
   amountMV,
@@ -1018,6 +1039,7 @@ function MarketCard({
   market,
   comboOutcomes,
   position,
+  livePositionPercent,
   balance,
   stickerReady,
   onOpenMarket,
@@ -1029,6 +1051,7 @@ function MarketCard({
   market: Market;
   comboOutcomes: Set<Outcome>;
   position: PlacedPosition | null;
+  livePositionPercent: number;
   balance: number;
   stickerReady: boolean;
   onOpenMarket: (market: Market) => void;
@@ -1046,11 +1069,6 @@ function MarketCard({
   const noInCombo = comboOutcomes.has("No");
   const hasPosition = Boolean(position);
   const immersive = Boolean(market.video || market.backdrop);
-  const positionPercent =
-    position?.outcome === "No" ? noPercent : market.yesPercent;
-  const [livePositionPercent, setLivePositionPercent] = useState(() =>
-    clampLivePercent(positionPercent, positionPercent),
-  );
   // Controller-style wash once a position is open (media + white cards).
   const atmosphereVariant: "green" | "red" =
     position &&
@@ -1067,35 +1085,6 @@ function MarketCard({
   const lastComboArmedRef = useRef(false);
   const [cardPressed, setCardPressed] = useState(false);
   const cardTapRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
-
-  useEffect(() => {
-    setLivePositionPercent(clampLivePercent(positionPercent, positionPercent));
-  }, [positionPercent, position?.marketId, position?.outcome]);
-
-  useEffect(() => {
-    if (!hasPosition) return;
-    const id = window.setInterval(() => {
-      setLivePositionPercent((prev) => {
-        const magnitude =
-          LIVE_PERCENT_STEP_MIN +
-          Math.random() * (LIVE_PERCENT_STEP_MAX - LIVE_PERCENT_STEP_MIN);
-        const direction = Math.random() < 0.5 ? -1 : 1;
-        let next = clampLivePercent(
-          prev + direction * magnitude,
-          positionPercent,
-        );
-        // Bounce off band edges so we don't stall on the same rounded %.
-        if (Math.round(next) === Math.round(prev)) {
-          next = clampLivePercent(
-            prev - direction * magnitude,
-            positionPercent,
-          );
-        }
-        return next;
-      });
-    }, LIVE_PERCENT_TICK_MS);
-    return () => window.clearInterval(id);
-  }, [hasPosition, position?.marketId, positionPercent]);
 
   const onOutcomeClick = useCallback(
     (outcome: Outcome) => {
@@ -1202,6 +1191,7 @@ function MarketCard({
           if (event.target !== event.currentTarget || event.repeat) return;
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
+          playPress();
           hapticTap();
           onOpenMarket(market);
         }}
@@ -1228,6 +1218,7 @@ function MarketCard({
           cardTapRef.current = null;
           setCardPressed(false);
           if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 10) return;
+          playPress();
           hapticTap();
           onOpenMarket(market);
         }}
@@ -1475,19 +1466,6 @@ function MarketCard({
       </motion.article>
     </div>
   );
-}
-
-function formatCompactBalance(value: number) {
-  const safe = Math.max(0, Number.isFinite(value) ? value : 0);
-  if (safe >= 1000) {
-    const compact = safe / 1000;
-    const label =
-      compact >= 10
-        ? compact.toFixed(0)
-        : compact.toFixed(1).replace(/\.0$/, "");
-    return `$${label}K`;
-  }
-  return `$${Math.round(safe)}`;
 }
 
 const STORY_USERS = [
@@ -1757,9 +1735,7 @@ function PredictionStories({
               onClick={() => dialogRef.current?.close()}
               className="absolute right-5 top-[calc(max(10px,env(safe-area-inset-top))+12px)] z-10 grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none"
             >
-              <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M4 4l8 8m0-8-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-              </svg>
+              <CloseIcon />
             </button>
             <button type="button" aria-label="Previous story" disabled={activeIndex === 0} onClick={() => openStory(activeIndex - 1)} className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
             <button type="button" aria-label="Next story" disabled={activeIndex === PREDICTION_STORIES.length - 1} onClick={() => openStory(activeIndex + 1)} className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
@@ -2093,15 +2069,16 @@ function PicksChip({
 }
 
 function BottomNav({
-  balance,
+  positionCount,
   onHomeClick,
+  onOpenPositions,
 }: {
-  balance: number;
+  positionCount: number;
   onHomeClick?: () => void;
+  onOpenPositions: () => void;
 }) {
   const item =
     "relative flex h-full min-w-0 flex-1 items-center justify-center";
-  const balanceLabel = formatCompactBalance(balance);
 
   return (
     <nav
@@ -2137,11 +2114,13 @@ function BottomNav({
       </button>
       <button
         type="button"
-        aria-label={`Balance ${balanceLabel}`}
+        aria-label={`Positions, ${positionCount} open`}
+        aria-haspopup="dialog"
+        onClick={onOpenPositions}
         className={item}
       >
-        <span className="text-[20px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-black">
-          {balanceLabel}
+        <span className="flex h-9 min-w-9 items-center justify-center rounded-[8px] bg-black/[0.06] px-2.5 text-[16px] font-semibold tabular-nums text-black">
+          {positionCount}
         </span>
       </button>
       <button type="button" aria-label="Bookmarks" className={`${item} text-black/45`}>
@@ -2169,15 +2148,17 @@ function BottomNav({
 function BottomChrome({
   feedRef,
   picks,
-  balance,
+  positionCount,
   onOpenCombo,
+  onOpenPositions,
   shakeKey = 0,
   elevated = false,
 }: {
   feedRef: RefObject<HTMLDivElement | null>;
   picks: ComboSheetPick[];
-  balance: number;
+  positionCount: number;
   onOpenCombo: () => void;
+  onOpenPositions: () => void;
   shakeKey?: number;
   /** Sit above MarketScreen; keep combo chip, hide feed tab bar. */
   elevated?: boolean;
@@ -2219,7 +2200,8 @@ function BottomChrome({
         </div>
         {elevated ? null : (
           <BottomNav
-            balance={balance}
+            positionCount={positionCount}
+            onOpenPositions={onOpenPositions}
             onHomeClick={() => {
               feedRef.current?.scrollTo({ top: 0, behavior: "smooth" });
             }}
@@ -2232,10 +2214,45 @@ function BottomChrome({
 
 export default function MainFeed() {
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
-  const [balance, setBalance] = useState(3400);
+  const [balance, setBalance] = useState(0);
+  const [positionsOpen, setPositionsOpen] = useState(false);
+  const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
+  const [realizedPnL, setRealizedPnL] = useState<{ amount: number; at: number }[]>([]);
+  const nextComboId = useRef(0);
   const [positions, setPositions] = useState<Record<string, PlacedPosition>>(
     {},
   );
+  const [simulatedOdds, setSimulatedOdds] = useState<Record<string, SimulatedPositionOdds>>({});
+  const hasOpenPositions = Object.keys(positions).length > 0;
+  const liveOddsRef = useRef(simulatedOdds);
+  liveOddsRef.current = simulatedOdds;
+
+  useEffect(() => {
+    if (!hasOpenPositions) {
+      setSimulatedOdds((current) => Object.keys(current).length ? {} : current);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const next: Record<string, SimulatedPositionOdds> = {};
+      for (const position of Object.values(positionsRef.current)) {
+        const market = MARKETS.find((item) => item.id === position.marketId);
+        const anchor = positionOdds(position, market);
+        const current = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
+        const magnitude = LIVE_PERCENT_STEP_MIN + Math.random() * (LIVE_PERCENT_STEP_MAX - LIVE_PERCENT_STEP_MIN);
+        const delta = (Math.random() < 0.5 ? -1 : 1) * magnitude;
+        const percent = clampLivePercent(current + delta, anchor);
+        next[position.marketId] = {
+          outcome: position.outcome,
+          percent: Math.round(percent) === Math.round(current)
+            ? clampLivePercent(current - delta, anchor)
+            : percent,
+        };
+      }
+      setSimulatedOdds(next);
+    }, LIVE_PERCENT_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [hasOpenPositions]);
+
   const [activeCategory, setActiveCategory] =
     useState<FeedCategory["id"]>("trending");
   const [searchQuery, setSearchQuery] = useState("");
@@ -2301,6 +2318,7 @@ export default function MainFeed() {
   }, []);
 
   const closeMarketPage = useCallback(() => setOpenMarket(null), []);
+  const closePositions = useCallback(() => setPositionsOpen(false), []);
 
   const closeTrade = useCallback(() => {
     const closingId = tradeFlowRef.current?.market.id;
@@ -2320,12 +2338,13 @@ export default function MainFeed() {
     delete remaining[position.marketId];
     positionsRef.current = remaining;
     const market = MARKETS.find((item) => item.id === position.marketId);
-    const currentPercent = market
-      ? position.outcome === "Yes"
-        ? market.yesPercent
-        : 100 - market.yesPercent
-      : position.entryPercent;
+    const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
     const payout = cashOutValue(position, currentPercent);
+    const at = Date.now();
+    setRealizedPnL((previous) => [
+      ...previous.filter((entry) => at - entry.at < 86_400_000),
+      { amount: payout - position.stake, at },
+    ]);
     hapticSuccess();
     setBalance((prev) => prev + payout);
     setPositions((prev) => {
@@ -2339,6 +2358,14 @@ export default function MainFeed() {
   positionsRef.current = positions;
   const balanceRef = useRef(balance);
   balanceRef.current = balance;
+  const placeCombo = useCallback((picks: ComboSheetPick[], stake: number, payout: number) => {
+    if (stake <= 0 || stake > balanceRef.current) return false;
+    balanceRef.current -= stake;
+    const combo = { id: nextComboId.current++, picks: [...picks], stake, payout };
+    setBalance((current) => current - stake);
+    setPlacedCombos((current) => [combo, ...current]);
+    return true;
+  }, []);
 
   const adjustPosition = useCallback((marketId: string, delta: number) => {
     const existing = positionsRef.current[marketId];
@@ -2439,7 +2466,9 @@ export default function MainFeed() {
         wallet="local"
         handle="you"
         referralCode="worm"
-        maxAmount={Math.max(MAX_BET, balance)}
+        maxAmount={balance}
+        depositBalance={balance}
+        onDepositComplete={(amount) => setBalance((current) => current + amount)}
         theme="light"
         sheetHeight={MARKET_SHEET_HEIGHT}
         onClose={closeTrade}
@@ -2488,8 +2517,9 @@ export default function MainFeed() {
       className={`relative h-full w-full overflow-x-clip overflow-y-hidden text-black ${allo.className}`}
       style={{ backgroundColor: BG }}
     >
-      <div
+      <motion.div
         ref={feedRef}
+        layoutScroll
         className="h-full overflow-x-clip overflow-y-auto overscroll-y-contain [overscroll-behavior-x:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{
           paddingTop: "max(16px, env(safe-area-inset-top, 0px))",
@@ -2510,6 +2540,7 @@ export default function MainFeed() {
                 key={`${feedMotionKey}-${market.id}`}
                 data-market-wrap
                 layout="position"
+                layoutDependency={positions}
                 className="relative min-w-0 overflow-visible"
                 initial={{ opacity: 0, y: 22 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -2523,6 +2554,7 @@ export default function MainFeed() {
                   market={market}
                   comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
                   position={positions[market.id] ?? null}
+                  livePositionPercent={positions[market.id] ? currentPositionOdds(positions[market.id], market, simulatedOdds[market.id]) : market.yesPercent}
                   balance={balance}
                   stickerReady={!heldStickers.has(market.id)}
                   onOpenMarket={openMarketPage}
@@ -2541,13 +2573,17 @@ export default function MainFeed() {
             </p>
           )}
         </div>
-      </div>
+      </motion.div>
 
       <BottomChrome
         feedRef={feedRef}
         picks={comboPicks}
-        balance={balance}
+        positionCount={Object.keys(positions).length + placedCombos.length}
         onOpenCombo={() => setComboOpen(true)}
+        onOpenPositions={() => {
+          hapticTap();
+          setPositionsOpen(true);
+        }}
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
       />
@@ -2555,6 +2591,8 @@ export default function MainFeed() {
       <ComboSheet
         open={comboOpen}
         picks={comboPicks}
+        balance={balance}
+        onPlace={placeCombo}
         onOpenChange={setComboOpen}
         onRemove={(id) => {
           const updated = comboPicksRef.current.filter(
@@ -2571,13 +2609,38 @@ export default function MainFeed() {
         }}
       />
 
+      <PositionsSheet
+        open={positionsOpen}
+        balance={balance}
+        profit={realizedPnL.reduce((total, entry) => (
+          Date.now() - entry.at < 86_400_000 ? total + entry.amount : total
+        ), 0)}
+        positions={MARKETS.flatMap((market) => {
+          const position = positions[market.id];
+          if (!position) return [];
+          const percent = currentPositionOdds(position, market, simulatedOdds[market.id]);
+          return [{ position, title: market.question, image: market.thumb, currentPercent: percent }];
+        })}
+        combos={placedCombos}
+        onClose={closePositions}
+        onOpenPosition={(marketId) => {
+          const market = MARKETS.find((item) => item.id === marketId);
+          if (market) {
+            closePositions();
+            openMarketPage(market);
+          }
+        }}
+      />
+
       <AnimatePresence>
         {openMarket && openMarketScreen ? (
           <MarketScreen
             key={openMarket.id}
+            covered={Boolean(tradeFlow)}
             market={openMarketScreen.market}
             pick={openMarketScreen.pick}
             position={positions[openMarket.id] ?? null}
+            livePositionPercent={positions[openMarket.id] ? currentPositionOdds(positions[openMarket.id], openMarket, simulatedOdds[openMarket.id]) : undefined}
             balance={balance}
             stickerReady={!heldStickers.has(openMarket.id)}
             onBack={closeMarketPage}

@@ -199,6 +199,76 @@ function FlowPercent({
   );
 }
 
+export function PositionValueSummary({
+  position,
+  currentPercent,
+  video = false,
+  compact = false,
+}: {
+  position: PlacedPosition;
+  currentPercent: number;
+  video?: boolean;
+  compact?: boolean;
+}) {
+  const displayPercent = Math.round(currentPercent);
+  const stakeLabel = formatCashUsd(position.stake);
+  // Mark-to-market: equals stake near entry, reaches full to-win only at 100%.
+  const valueNow = cashOutValue(position, currentPercent);
+  const valueLabel = formatCashUsdPrecise(valueNow);
+  const fill = Math.max(4, Math.min(100, currentPercent));
+  const entryMark = Math.max(1, Math.min(99, position.entryPercent));
+  const entryOverFill = entryMark <= fill;
+  const pnl = valueNow - position.stake;
+  const fillColor =
+    pnl > 0.005 ? YES_COLOR : pnl < -0.005 ? NO_COLOR : video ? "#fff" : "#000";
+
+  return (
+    <span
+      className={`flex flex-col ${compact ? "mt-2 gap-1.5" : "gap-2"}`}
+      role="group"
+      aria-label={`${stakeLabel} → ${valueLabel}, ${displayPercent}% chance`}
+    >
+      <span
+        aria-hidden
+        className={`flex items-center justify-between gap-3 ${video ? "text-white" : "text-black"}`}
+      >
+        <span className={`min-w-0 truncate font-semibold leading-none tabular-nums ${compact ? "text-xs" : "text-[16px]"}`}>
+          <span className="inline-flex items-baseline gap-x-1.5 tracking-normal">
+            <FlowUsd value={position.stake} />
+            <span className={video ? "text-white/55" : "text-black/45"}>→</span>
+            <FlowUsd
+              value={valueNow}
+              showCents
+              centsClassName={video ? "text-white/45" : "text-black/35"}
+            />
+          </span>
+        </span>
+        <FlowPercent
+          value={displayPercent}
+          className={`shrink-0 font-semibold tabular-nums ${compact ? "text-xs" : "text-[16px]"}`}
+        />
+      </span>
+      <span
+        className={`relative overflow-hidden rounded-full ${compact ? "h-1.5" : "h-4"} ${
+          video ? "bg-white/[0.1]" : "bg-black/[0.06]"
+        }`}
+        aria-hidden
+      >
+        <span
+          className="absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-500 ease-out"
+          style={{ width: `${fill}%`, backgroundColor: fillColor }}
+        />
+        <span
+          className={`absolute ${compact ? "inset-y-px" : "inset-y-1"} z-[1] w-px border-l border-dashed ${
+            entryOverFill ? "border-white/40" : video ? "border-white/45" : "border-black/25"
+          }`}
+          style={{ left: `${entryMark}%` }}
+        />
+      </span>
+    </span>
+  );
+}
+
 export function PositionFooter({
   position,
   currentPercent,
@@ -228,17 +298,7 @@ export function PositionFooter({
   onAdjust: (delta: number) => number;
   className?: string;
 }) {
-  const displayPercent = Math.round(currentPercent);
-  const stakeLabel = formatCashUsd(position.stake);
-  // Mark-to-market: equals stake near entry, reaches full to-win only at 100%.
-  const valueNow = cashOutValue(position, currentPercent);
-  const valueLabel = formatCashUsdPrecise(valueNow);
-  const fill = Math.max(4, Math.min(100, currentPercent));
-  const entryMark = Math.max(1, Math.min(99, position.entryPercent));
-  const entryOverFill = entryMark <= fill;
-  const pnl = valueNow - position.stake;
-  const fillColor =
-    pnl > 0.005 ? YES_COLOR : pnl < -0.005 ? NO_COLOR : video ? "#fff" : "#000";
+  const valueLabel = formatCashUsdPrecise(cashOutValue(position, currentPercent));
   const canDecrease = position.stake > MIN_POSITION_STAKE;
   const stickerTilt = outcomeStickerTilt(
     `${position.marketId}:${position.outcome}`,
@@ -402,49 +462,7 @@ export function PositionFooter({
         ) : null}
       </motion.div>
 
-      <div
-        className="flex flex-col gap-2"
-        role="group"
-        aria-label={`${stakeLabel} → ${valueLabel}, ${displayPercent}% chance`}
-      >
-        <div
-          aria-hidden
-          className={`flex items-center justify-between gap-3 ${video ? "text-white" : "text-black"}`}
-        >
-          <p className="min-w-0 truncate text-[16px] font-semibold leading-none tabular-nums">
-            <span className="inline-flex items-baseline gap-x-1.5 tracking-normal">
-              <FlowUsd value={position.stake} />
-              <span className={video ? "text-white/55" : "text-black/45"}>→</span>
-              <FlowUsd
-                value={valueNow}
-                showCents
-                centsClassName={video ? "text-white/45" : "text-black/35"}
-              />
-            </span>
-          </p>
-          <FlowPercent
-            value={displayPercent}
-            className="shrink-0 text-[16px] font-semibold tabular-nums"
-          />
-        </div>
-        <div
-          className={`relative h-4 overflow-hidden rounded-full ${
-            video ? "bg-white/[0.1]" : "bg-black/[0.06]"
-          }`}
-          aria-hidden
-        >
-          <div
-            className="absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-500 ease-out"
-            style={{ width: `${fill}%`, backgroundColor: fillColor }}
-          />
-          <div
-            className={`absolute inset-y-1 z-[1] w-px border-l border-dashed ${
-              entryOverFill ? "border-white/40" : video ? "border-white/45" : "border-black/25"
-            }`}
-            style={{ left: `${entryMark}%` }}
-          />
-        </div>
-      </div>
+      <PositionValueSummary position={position} currentPercent={currentPercent} video={video} />
 
       <div className="grid grid-cols-4 gap-2.5">
         <button

@@ -106,12 +106,16 @@ type Step = "build" | "amount" | "success";
 export function ComboSheet({
   open,
   picks,
+  balance,
+  onPlace,
   onOpenChange,
   onRemove,
   onClear,
 }: {
   open: boolean;
   picks: ComboSheetPick[];
+  balance: number;
+  onPlace: (picks: ComboSheetPick[], stake: number, payout: number) => boolean;
   onOpenChange: (open: boolean) => void;
   onRemove: (id: string) => void;
   onClear: (opts?: { silent?: boolean }) => void;
@@ -125,22 +129,31 @@ export function ComboSheet({
     () => comboMultiplier(picks.map((pick) => pick.percent ?? 50)),
     [picks],
   );
-  const stake = amountDigits === "" ? 0 : Number(amountDigits);
-  const stakeValid = stake >= 1;
+  const stakeCap = Math.max(0, Math.min(STAKE_CAP, Math.floor(balance)));
+  const stake = step === "success" ? Number(amountDigits) : Math.min(Number(amountDigits), stakeCap);
+  const stakeValid = stake >= 1 && picks.length >= MIN_PICKS;
   const payout = stake * multiplier;
   const canStake = picks.length >= MIN_PICKS;
   const heading =
     picks.length >= 2 ? `${picks.length} picks Combo` : "Build Combo";
 
   const pressKey = (key: string) => {
-    setAmountDigits((prev) => applyAmountKey(prev, key, STAKE_CAP));
+    if (stakeCap > 0) setAmountDigits((prev) => applyAmountKey(prev, key, stakeCap));
   };
   const pressKeyRef = useRef(pressKey);
   pressKeyRef.current = pressKey;
-  const stakeValidRef = useRef(stakeValid);
-  stakeValidRef.current = stakeValid;
   const stepRef = useRef(step);
   stepRef.current = step;
+  const placeCombo = () => {
+    if (stepRef.current !== "amount" || !stakeValid || !onPlace(picks, stake, payout)) return;
+    stepRef.current = "success";
+    hapticSuccess();
+    playComboPlace();
+    setAmountDigits(String(stake));
+    setStep("success");
+  };
+  const placeComboRef = useRef(placeCombo);
+  placeComboRef.current = placeCombo;
 
   useEffect(() => {
     if (!open) {
@@ -164,11 +177,9 @@ export function ComboSheet({
       } else if (event.key === "Backspace") {
         event.preventDefault();
         pressKeyRef.current("back");
-      } else if (event.key === "Enter" && stakeValidRef.current) {
+      } else if (event.key === "Enter" && !(event.target instanceof Element && event.target.closest("button"))) {
         event.preventDefault();
-        hapticSuccess();
-        playComboPlace();
-        setStep("success");
+        placeComboRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -401,7 +412,7 @@ export function ComboSheet({
                           onClick={() => {
                             hapticTap();
                             setAmountDigits(
-                              String(Math.min(value, STAKE_CAP)),
+                              String(Math.min(value, stakeCap)),
                             );
                           }}
                           className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08]"
@@ -413,7 +424,7 @@ export function ComboSheet({
                         type="button"
                         onClick={() => {
                           hapticTap();
-                          setAmountDigits(String(STAKE_CAP));
+                          setAmountDigits(String(stakeCap));
                         }}
                         className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08]"
                       >
@@ -430,19 +441,15 @@ export function ComboSheet({
                     <button
                       type="button"
                       disabled={!stakeValid}
-                      onClick={() => {
-                        if (!stakeValid) return;
-                        hapticSuccess();
-                        playComboPlace();
-                        setStep("success");
-                      }}
+                      onClick={placeCombo}
+                      data-custom-click-sound
                       className={`${PRIMARY_BTN} disabled:active:scale-100 ${
                         stakeValid
                           ? "bg-black text-white"
                           : "bg-black/[0.06] text-black/30"
                       }`}
                     >
-                      {stakeValid ? "Place combo" : "Enter amount"}
+                      {stakeCap === 0 ? "Insufficient balance" : stakeValid ? "Place combo" : "Enter amount"}
                     </button>
                   </div>
                 </div>
@@ -515,6 +522,7 @@ export function ComboSheet({
                           <button
                             type="button"
                             aria-label={`Remove ${pick.label}`}
+                            data-custom-click-sound
                             onClick={() => {
                               hapticTap();
                               onRemove(pick.id);
@@ -576,6 +584,7 @@ export function ComboSheet({
                   {picks.length > 0 ? (
                     <button
                       type="button"
+                      data-custom-click-sound
                       onClick={() => {
                         hapticTap();
                         onClear();
