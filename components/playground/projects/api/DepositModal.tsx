@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useIsPresent } from "framer-motion";
 import { SHEET_BACKDROP_ENTER_SECONDS, SHEET_ENTER_SPRING } from "@/components/worm-app-3/sheetMotion";
 import NumberFlow from "@number-flow/react";
+import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
 import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
 import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
@@ -280,6 +281,7 @@ export default function DepositModal({
   theme = "dark",
   sheetHeight,
   embedded = false,
+  backLabel = "Back to trade amount",
   onClose,
   onComplete,
 }: {
@@ -288,6 +290,7 @@ export default function DepositModal({
   theme?: "light" | "dark";
   sheetHeight?: string;
   embedded?: boolean;
+  backLabel?: string;
   onClose: () => void;
   onComplete: (amountUsd: number) => void;
 }) {
@@ -500,7 +503,7 @@ export default function DepositModal({
               {embedded && (
                 <button
                   type="button"
-                  aria-label="Back to trade amount"
+                  aria-label={backLabel}
                   autoFocus
                   className={`absolute left-0 grid size-9 place-items-center rounded-full ${backButton}`}
                   onClick={closeSheet}
@@ -517,12 +520,14 @@ export default function DepositModal({
                 className={`inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight ${instrumentSans.className}`}
                 aria-live="polite"
               >
-                $
-                <NumberFlow
-                  value={amount}
-                  format={{ useGrouping: true, maximumFractionDigits: 0 }}
-                  style={nfMaskStyle}
-                />
+                <TextMorph
+                  as="span"
+                  numbers
+                  duration={220}
+                  ease={{ stiffness: 480, damping: 36 }}
+                >
+                  {formatUsdShort(amount)}
+                </TextMorph>
               </p>
             </div>
             <button

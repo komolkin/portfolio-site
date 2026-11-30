@@ -2592,6 +2592,8 @@ export default function MainFeed() {
         open={comboOpen}
         picks={comboPicks}
         balance={balance}
+        sheetHeight={MARKET_SHEET_HEIGHT}
+        onDepositComplete={(amount) => setBalance((current) => current + amount)}
         onPlace={placeCombo}
         onOpenChange={setComboOpen}
         onRemove={(id) => {

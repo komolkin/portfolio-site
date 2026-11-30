@@ -4,11 +4,13 @@ import {
   AnimatePresence,
   motion,
   useDragControls,
+  useReducedMotion,
   type PanInfo,
 } from "framer-motion";
 import Image from "next/image";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,8 +20,10 @@ import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
 import { playComboPlace } from "@/lib/combo-sound";
 import { hapticSuccess, hapticTap } from "@/lib/haptics";
+import DepositModal from "@/components/playground/projects/api/DepositModal";
 import {
   AmountKeypad,
+  SheetPager,
   applyAmountKey,
 } from "@/components/playground/projects/api/ui";
 
@@ -101,12 +105,14 @@ function Emblem({
   );
 }
 
-type Step = "build" | "amount" | "success";
+type Step = "build" | "amount" | "deposit" | "success";
 
 export function ComboSheet({
   open,
   picks,
   balance,
+  sheetHeight,
+  onDepositComplete,
   onPlace,
   onOpenChange,
   onRemove,
@@ -115,6 +121,8 @@ export function ComboSheet({
   open: boolean;
   picks: ComboSheetPick[];
   balance: number;
+  sheetHeight: string;
+  onDepositComplete: (amount: number) => void;
   onPlace: (picks: ComboSheetPick[], stake: number, payout: number) => boolean;
   onOpenChange: (open: boolean) => void;
   onRemove: (id: string) => void;
@@ -123,13 +131,33 @@ export function ComboSheet({
   const [step, setStep] = useState<Step>("build");
   const [amountDigits, setAmountDigits] = useState("");
   const [copied, setCopied] = useState(false);
+  const [buildHeight, setBuildHeight] = useState<number>();
+  const handleRef = useRef<HTMLDivElement>(null);
+  const buildContentRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
+  const reducedMotion = useReducedMotion();
+  const building = step === "build";
+
+  useLayoutEffect(() => {
+    const content = buildContentRef.current;
+    const handle = handleRef.current;
+    if (!open || !building || !content || !handle) return;
+
+    const measure = () => setBuildHeight(content.offsetHeight + handle.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    observer.observe(handle);
+    return () => observer.disconnect();
+  }, [open, building]);
 
   const multiplier = useMemo(
     () => comboMultiplier(picks.map((pick) => pick.percent ?? 50)),
     [picks],
   );
   const stakeCap = Math.max(0, Math.min(STAKE_CAP, Math.floor(balance)));
+  const needsDeposit = stakeCap === 0;
+  const depositing = step === "deposit";
   const stake = step === "success" ? Number(amountDigits) : Math.min(Number(amountDigits), stakeCap);
   const stakeValid = stake >= 1 && picks.length >= MIN_PICKS;
   const payout = stake * multiplier;
@@ -164,7 +192,7 @@ export function ComboSheet({
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || depositing) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onOpenChange(false);
@@ -184,7 +212,7 @@ export function ComboSheet({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onOpenChange]);
+  }, [open, depositing, onOpenChange]);
 
   const share = async () => {
     const text = [
@@ -248,11 +276,14 @@ export function ComboSheet({
           <motion.div
             role="dialog"
             aria-modal
-            aria-label="Combo"
+            aria-label={depositing ? "Deposit" : "Combo"}
             initial={{ y: "100%" }}
-            animate={{ y: 0 }}
+            animate={{ y: 0, height: building ? buildHeight ?? "auto" : sheetHeight }}
             exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.85 }}
+            transition={{
+              type: "spring", stiffness: 420, damping: 38, mass: 0.85,
+              height: reducedMotion ? { duration: 0 } : { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
+            }}
             drag="y"
             dragControls={dragControls}
             dragListener={false}
@@ -260,18 +291,31 @@ export function ComboSheet({
             dragElastic={{ top: 0, bottom: 0.55 }}
             onDragEnd={onDragEnd}
             onPointerDown={startSheetDrag}
-            className="relative z-[1] flex max-h-[88%] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-white pb-[max(8px,env(safe-area-inset-bottom))] text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
+            style={{ maxHeight: sheetHeight }}
+            className="relative z-[1] flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-white text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
           >
-            <div className="flex touch-none justify-center pb-2 pt-2.5" aria-hidden>
+            <div ref={handleRef} className="flex shrink-0 touch-none justify-center pb-2 pt-2.5" aria-hidden>
               <span className="h-1 w-10 rounded-full bg-black/15" />
             </div>
 
+            <SheetPager step={depositing ? "deposit" : "combo"} direction={depositing ? 1 : -1} fill>
+            {depositing ? (
+              <DepositModal
+                embedded
+                theme="light"
+                wallet=""
+                balance={balance}
+                backLabel="Back to combo amount"
+                onClose={() => setStep("amount")}
+                onComplete={onDepositComplete}
+              />
+            ) : (
             <div
               ref={scrollRef}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 pt-2"
+              className={`h-full overflow-y-auto overscroll-contain ${building ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2"}`}
             >
               {step === "success" ? (
-                <div className="flex min-h-[22.5rem] flex-col gap-3">
+                <div className="flex min-h-full flex-col gap-3">
                   <header className="relative flex h-8 shrink-0 touch-none items-center justify-center">
                     <p className="text-base font-semibold leading-none tracking-tight text-black">
                       {picks.length}-picks combo placed
@@ -330,7 +374,7 @@ export function ComboSheet({
               ) : null}
 
               {step === "amount" ? (
-                <div className="-mt-3 flex min-h-[28rem] flex-col gap-3">
+                <div className="flex min-h-full flex-col gap-3">
                   <header className="relative flex h-8 shrink-0 touch-none items-center justify-between gap-3">
                     <button
                       type="button"
@@ -367,22 +411,19 @@ export function ComboSheet({
                       ))}
                     </span>
                   </div>
-                  <div className="flex flex-col items-center py-2">
+                  <div className="flex flex-1 flex-col items-center justify-center py-2">
                     <p className="text-sm font-semibold text-black/40">Stake</p>
                     <p
                       className="mt-1 inline-flex items-baseline justify-center text-[44px] font-semibold leading-none tracking-tight tabular-nums text-black"
                       aria-live="polite"
                     >
-                      $
                       <TextMorph
                         as="span"
                         numbers
                         duration={220}
                         ease={{ stiffness: 480, damping: 36 }}
                       >
-                        {stake.toLocaleString("en-US", {
-                          maximumFractionDigits: 0,
-                        })}
+                        {formatUsd(stake)}
                       </TextMorph>
                     </p>
                     <p
@@ -415,7 +456,8 @@ export function ComboSheet({
                               String(Math.min(value, stakeCap)),
                             );
                           }}
-                          className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08]"
+                          disabled={needsDeposit}
+                          className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:enabled:bg-black/[0.08] disabled:text-black/30"
                         >
                           ${value}
                         </button>
@@ -426,12 +468,14 @@ export function ComboSheet({
                           hapticTap();
                           setAmountDigits(String(stakeCap));
                         }}
-                        className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08]"
+                        disabled={needsDeposit}
+                        className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:enabled:bg-black/[0.08] disabled:text-black/30"
                       >
                         Max
                       </button>
                     </div>
                     <AmountKeypad
+                      disabled={needsDeposit}
                       onKey={(key) => {
                         hapticTap();
                         pressKey(key);
@@ -440,23 +484,23 @@ export function ComboSheet({
                     />
                     <button
                       type="button"
-                      disabled={!stakeValid}
-                      onClick={placeCombo}
-                      data-custom-click-sound
+                      disabled={!needsDeposit && !stakeValid}
+                      onClick={needsDeposit ? () => setStep("deposit") : placeCombo}
+                      data-custom-click-sound={needsDeposit ? undefined : true}
                       className={`${PRIMARY_BTN} disabled:active:scale-100 ${
-                        stakeValid
+                        needsDeposit || stakeValid
                           ? "bg-black text-white"
                           : "bg-black/[0.06] text-black/30"
                       }`}
                     >
-                      {stakeCap === 0 ? "Insufficient balance" : stakeValid ? "Place combo" : "Enter amount"}
+                      {needsDeposit ? "Deposit" : stakeValid ? "Place combo" : "Enter amount"}
                     </button>
                   </div>
                 </div>
               ) : null}
 
-              {step === "build" ? (
-                <>
+              {building ? (
+                <div ref={buildContentRef} className="px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2">
                   <header className="relative mb-4 flex h-8 shrink-0 touch-none items-center justify-between gap-3">
                     <h2 className="truncate text-2xl font-semibold tracking-tight text-black">
                       {heading}
@@ -595,9 +639,11 @@ export function ComboSheet({
                       Reset
                     </button>
                   ) : null}
-                </>
+                </div>
               ) : null}
             </div>
+            )}
+            </SheetPager>
           </motion.div>
         </motion.div>
       ) : null}

@@ -587,10 +587,12 @@ export function AmountKeypad({
   onKey,
   className = "",
   tone = "dark",
+  disabled = false,
 }: {
   onKey: (key: string) => void;
   className?: string;
   tone?: "dark" | "light";
+  disabled?: boolean;
 }) {
   const keyClass =
     tone === "light"
@@ -611,9 +613,10 @@ export function AmountKeypad({
           <button
             key={key}
             type="button"
+            disabled={disabled}
             aria-label={key === "back" ? "Delete" : key}
             onClick={() => onKey(key)}
-            className={`flex h-[52px] items-center justify-center rounded-2xl text-[26px] font-semibold transition-colors ${keyClass} ${keyFont}`}
+            className={`flex h-[52px] items-center justify-center rounded-2xl text-[26px] font-semibold transition-colors disabled:opacity-30 ${keyClass} ${keyFont}`}
           >
             {key === "back" ? <DeleteKeyIcon className="h-6 w-6" /> : key}
           </button>
