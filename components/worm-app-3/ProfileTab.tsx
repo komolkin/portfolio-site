@@ -9,18 +9,8 @@ import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
 import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
-import { getPositionTotals, OpenPositionList, type PlacedCombo, type PositionRow } from "./PositionsSheet";
+import { getPositionTotals, type PlacedCombo, type PositionRow } from "./PositionsSheet";
 import type { FollowListKind } from "./ProfileFollowSheet";
-
-export type ClosedPosition = {
-  id: number;
-  marketId: string;
-  title: string;
-  image?: string;
-  stake: number;
-  payout: number;
-  at: number;
-};
 
 type Page = "profile" | "settings" | "edit";
 
@@ -29,9 +19,7 @@ const profileAvatar = "/worm-app-3/stories/1.webp";
 const countFormat = new Intl.NumberFormat("en-US");
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const signedDollarFormat = { ...dollarFormat, signDisplay: "always" } as const;
-const dollars = new Intl.NumberFormat("en-US", dollarFormat);
 const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94] disabled:bg-black/[0.06] disabled:text-black/30 disabled:active:scale-100";
-const positionTabs = ["Open", "Closed"] as const;
 
 const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
 
@@ -86,12 +74,10 @@ export default function ProfileTab({
   realizedProfit,
   positions,
   combos,
-  closedPositions,
   followerCount,
   followingCount,
   onOpenFollowList,
   onDeposit,
-  onOpenPosition,
   onSignOut,
   onResetOnboarding,
 }: {
@@ -101,12 +87,10 @@ export default function ProfileTab({
   realizedProfit: number;
   positions: PositionRow[];
   combos: PlacedCombo[];
-  closedPositions: ClosedPosition[];
   followerCount: number;
   followingCount: number;
   onOpenFollowList: (kind: FollowListKind) => void;
   onDeposit: () => void;
-  onOpenPosition: (marketId: string) => void;
   onSignOut: () => void;
   onResetOnboarding: () => void;
 }) {
@@ -116,7 +100,6 @@ export default function ProfileTab({
   });
   const [profileName, setProfileName] = useState(initialName);
   const [draftName, setDraftName] = useState(initialName);
-  const [positionTab, setPositionTab] = useState<(typeof positionTabs)[number]>("Open");
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
   const { profit } = getPositionTotals(positions, combos, realizedProfit);
@@ -232,65 +215,6 @@ export default function ProfileTab({
               </span>
               Send
             </button>
-          </div>
-        </section>
-
-        <section aria-label="Positions" className="mt-5">
-          <div className="isolate flex items-center gap-1 px-0.5" role="group" aria-label="Position status">
-            {positionTabs.map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                aria-pressed={positionTab === tab}
-                onClick={() => setPositionTab(tab)}
-                className={`relative rounded-[12px] px-3 py-2 text-base font-semibold transition-colors ${positionTab === tab ? "text-black" : "text-black/45"}`}
-              >
-                {positionTab === tab && (
-                  <motion.span
-                    aria-hidden="true"
-                    layoutId="worm-app-3-profile-position-status"
-                    className="pointer-events-none absolute inset-0 -z-10 rounded-[12px] bg-black/[0.08]"
-                    transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 35 }}
-                  />
-                )}
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-3">
-            {positionTab === "Open" && (positions.length > 0 || combos.length > 0) ? (
-              <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} surface="white" />
-            ) : positionTab === "Closed" && closedPositions.length > 0 ? (
-              <ul className="space-y-2">
-                {closedPositions.map((position) => {
-                  const stake = dollars.format(position.stake);
-                  const payout = dollars.format(position.payout);
-                  const payoutColor = payout === stake ? undefined : profitTextColor(position.payout - position.stake);
-
-                  return (
-                    <li key={position.id}>
-                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="flex w-full items-center gap-3 rounded-[18px] bg-white/75 p-3 text-left transition-transform motion-safe:active:scale-[0.97]">
-                        {position.image && <Image src={position.image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />}
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-sm font-semibold leading-tight">{position.title}</span>
-                          <span className="mt-1.5 block text-xs font-semibold tabular-nums">
-                            {stake} → <span style={{ color: payoutColor }}>{payout}</span>
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-center text-xs leading-tight text-black/55">
-                          Cashed<br />out
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="py-12 text-center text-[16px] font-medium text-black/50">
-                {positionTab === "Open" ? "No open positions yet" : "No closed positions yet"}
-              </p>
-            )}
           </div>
         </section>
       </ProfilePage>

@@ -39,7 +39,7 @@ import { playPress } from "@/lib/sfx";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
-import ProfileTab, { type ClosedPosition } from "./ProfileTab";
+import ProfileTab from "./ProfileTab";
 import ProfileFollowSheet, { type FollowListKind } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
 import MarketActivitySheet, { marketActivity } from "./MarketActivitySheet";
@@ -84,6 +84,7 @@ import {
   MIN_POSITION_STAKE,
   POSITION_ADJUST_STEP,
   PositionFooter,
+  type ActivePosition,
   type PlacedPosition,
 } from "./PositionFooter";
 
@@ -532,10 +533,8 @@ function BetReveal({
 function MarketCard({
   market,
   comboOutcomes,
-  position,
-  livePositionPercent,
+  activePositions,
   balance,
-  stickerReady,
   onOpenMarket,
   socialActions,
   onCommitTrade,
@@ -545,10 +544,8 @@ function MarketCard({
 }: {
   market: Market;
   comboOutcomes: Set<Outcome>;
-  position: PlacedPosition | null;
-  livePositionPercent: number;
+  activePositions: ActivePosition[];
   balance: number;
-  stickerReady: boolean;
   onOpenMarket: (market: Market) => void;
   socialActions?: { onOpenProfile: () => void; onOpenPositions: () => void };
   onCommitTrade: (market: Market, outcome: Outcome, amount: number) => void;
@@ -564,12 +561,13 @@ function MarketCard({
   const [dragging, setDragging] = useState(false);
   const yesInCombo = comboOutcomes.has("Yes");
   const noInCombo = comboOutcomes.has("No");
-  const hasPosition = Boolean(position);
+  const primaryPosition = activePositions[0];
+  const hasPosition = activePositions.length > 0;
   const immersive = Boolean(market.video || market.backdrop);
   // Controller-style wash once a position is open (media + white cards).
   const atmosphereVariant: "green" | "red" =
-    position &&
-    cashOutValue(position, livePositionPercent) >= position.stake
+    primaryPosition &&
+    cashOutValue(primaryPosition.position, primaryPosition.currentPercent) >= primaryPosition.position.stake
       ? "green"
       : "red";
   const chrome = immersive;
@@ -590,12 +588,6 @@ function MarketCard({
     },
     [market, onCommitTrade],
   );
-
-  const gaugePercent = position
-    ? position.outcome === "No"
-      ? 100 - livePositionPercent
-      : livePositionPercent
-    : market.yesPercent;
 
   const yesOpacity = useTransform(x, [0, 20, 48], [0, 0.7, 1]);
   const noOpacity = useTransform(x, [0, -20, -48], [0, 0.7, 1]);
@@ -835,7 +827,7 @@ function MarketCard({
           </div>
         )}
 
-        {chrome && !position ? (
+        {chrome && !hasPosition ? (
           <div
             className="pointer-events-none relative z-[2] min-h-[180px] flex-1"
             aria-hidden
@@ -843,7 +835,7 @@ function MarketCard({
         ) : null}
 
         <AnimatePresence mode="popLayout" initial={false}>
-          {position ? (
+          {hasPosition ? activePositions.map(({ position, currentPercent, stickerReady }) => (
             <motion.div
               key={`position-${position.marketId}`}
               initial={{ opacity: 0, y: 12 }}
@@ -854,17 +846,17 @@ function MarketCard({
             >
               <PositionFooter
                 position={position}
-                currentPercent={livePositionPercent}
+                currentPercent={currentPercent}
                 video={chrome}
                 canIncrease={balance >= POSITION_ADJUST_STEP}
                 cashingOut={false}
                 stickerReady={stickerReady}
                 onCashOut={() => onCashOut(position)}
-                onAdjust={(delta) => onAdjustPosition(market.id, delta)}
+                onAdjust={(delta) => onAdjustPosition(position.marketId, delta)}
                 className="mt-0"
               />
             </motion.div>
-          ) : (
+          )) : (
             <motion.div
               key="trade-actions"
               initial={{ opacity: 0, y: 8 }}
@@ -874,7 +866,7 @@ function MarketCard({
             >
               {!chrome && !market.match ? (
                 <div className="relative z-[2] mb-2 mt-6">
-                  <ChanceGauge percent={gaugePercent} />
+                  <ChanceGauge percent={market.yesPercent} />
                 </div>
               ) : null}
               <div
@@ -1961,7 +1953,7 @@ export default function MainFeed({
   const { message: bookmarkToast, showToast: showBookmarkToast } = useTopToast();
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
-  const [closedPositions, setClosedPositions] = useState<ClosedPosition[]>([]);
+  const [closedPositions, setClosedPositions] = useState<{ stake: number; payout: number; at: number }[]>([]);
   const nextComboId = useRef(0);
 
   useLayoutEffect(() => {
@@ -2213,10 +2205,6 @@ export default function MainFeed({
     const at = Date.now();
     setClosedPositions((previous) => [
       {
-        id: (previous[0]?.id ?? 0) + 1,
-        marketId: position.marketId,
-        title: market?.question ?? position.marketId,
-        image: market?.thumb,
         stake: position.stake,
         payout,
         at,
@@ -2329,6 +2317,22 @@ export default function MainFeed({
     return !alreadyInGroup;
   }, []);
 
+  function getActivePositions(market: Market): ActivePosition[] {
+    const results = MATCH_RESULT_MARKETS[market.id];
+    const contracts = results ? [market, results.draw, results.away] : [market];
+    return contracts.flatMap((contract) => {
+      const position = positions[contract.id];
+      if (!position) return [];
+      return [{
+        position: position.outcome === "Yes" && contract.affirmativeLabel
+          ? { ...position, outcomeLabel: contract.affirmativeLabel }
+          : position,
+        currentPercent: currentPositionOdds(position, contract, simulatedOdds[contract.id]),
+        stickerReady: !heldStickers.has(contract.id),
+      }];
+    });
+  }
+
   const openMarketScreen = openMarket
     ? toMarketScreenData(openMarket)
     : null;
@@ -2343,10 +2347,8 @@ export default function MainFeed({
       pick={openMarketScreen.pick}
       commentAuthor={isSignedIn ? username : null}
       onSignIn={() => onOpenSignIn()}
-      position={positions[openMarket.id] ?? null}
-      livePositionPercent={positions[openMarket.id] ? currentPositionOdds(positions[openMarket.id], openMarket, simulatedOdds[openMarket.id]) : undefined}
+      activePositions={getActivePositions(openMarket)}
       balance={balance}
-      stickerReady={!heldStickers.has(openMarket.id)}
       onBack={closeMarketPage}
       onTrade={(option: MarketScreenOption) => {
         const selection = resolveMarketOption(openMarket, option);
@@ -2361,12 +2363,14 @@ export default function MainFeed({
     />
   ) : null;
 
+  const tradeOutcomeLabel = tradeFlow?.outcome === "Yes" ? tradeFlow.market.affirmativeLabel : undefined;
   const tradeSheet = tradeFlow && tradeMarket ? (
     <div className="absolute inset-0 z-50">
       <TradeFlowModal
         key={`${tradeFlow.market.id}-${tradeFlow.outcome}-${tradeFlow.amount}`}
         market={tradeMarket}
         initialOutcome={tradeFlow.outcome}
+        outcomeLabel={tradeOutcomeLabel}
         initialAmount={tradeFlow.amount}
         initialStickerStyle={positions[tradeFlow.market.id]?.stickerStyle ?? "Bubbly"}
         wallet="local"
@@ -2399,6 +2403,7 @@ export default function MainFeed({
               [tradeFlow.market.id]: {
                 marketId: tradeFlow.market.id,
                 outcome,
+                outcomeLabel: tradeOutcomeLabel,
                 stickerStyle,
                 stake: sameSide
                   ? existing.stake + trade.amountUsd
@@ -2446,7 +2451,6 @@ export default function MainFeed({
                 realizedProfit={realizedProfit}
                 positions={positionRows}
                 combos={placedCombos}
-                closedPositions={closedPositions}
                 followerCount={PROFILE_FOLLOWERS.length}
                 followingCount={profileFollowing.length}
                 onOpenFollowList={setProfileFollowList}
@@ -2457,10 +2461,6 @@ export default function MainFeed({
                 }}
                 onResetOnboarding={onResetOnboarding}
                 onDeposit={() => setProfileDepositOpen(true)}
-                onOpenPosition={(marketId) => {
-                  const market = POSITION_MARKETS.find((item) => item.id === marketId);
-                  if (market) openMarketPage(market);
-                }}
               />
             </div>
           )}
@@ -2504,10 +2504,8 @@ export default function MainFeed({
                     <MarketCard
                       market={market}
                       comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
-                      position={positions[market.id] ?? null}
-                      livePositionPercent={positions[market.id] ? currentPositionOdds(positions[market.id], market, simulatedOdds[market.id]) : market.yesPercent}
+                      activePositions={getActivePositions(market)}
                       balance={balance}
-                      stickerReady={!heldStickers.has(market.id)}
                       onOpenMarket={openMarketPage}
                       socialActions={{
                         onOpenProfile: () => setPublicProfileOpen(true),

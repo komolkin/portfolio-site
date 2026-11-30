@@ -370,6 +370,7 @@ function ToWinHero({
 export default function TradeFlowModal({
   market,
   initialOutcome,
+  outcomeLabel,
   initialAmount,
   initialStickerStyle,
   wallet,
@@ -388,6 +389,7 @@ export default function TradeFlowModal({
 }: {
   market: PolymarketMarketData;
   initialOutcome: string | null;
+  outcomeLabel?: string;
   /** Prefills the amount keypad (whole dollars). */
   initialAmount?: number | null;
   initialStickerStyle?: OutcomeStickerStyle;
@@ -471,9 +473,10 @@ export default function TradeFlowModal({
   const outcomeImage = team?.logo ?? market.image;
   const outcomeIsNo =
     outcome.toLowerCase() === "no" || selectedSide?.side === "no";
+  const displayedOutcome = outcomeLabel ?? outcome;
   const outcomeStickerTone = outcomeIsNo
     ? "no"
-    : outcomeStickerToneFromLabel(outcome);
+    : outcomeStickerToneFromLabel(displayedOutcome);
   const outcomeStickerTilt = outcomeIsNo ? -5 : 5;
 
   const glow = glowRgb(
@@ -661,7 +664,7 @@ export default function TradeFlowModal({
     if (!completed) return;
     onShare({
       title: market.title,
-      subtitle: completed.trade.outcome,
+      subtitle: outcomeLabel ?? completed.trade.outcome,
       image: market.image,
       handle,
       wallet,
@@ -681,7 +684,7 @@ export default function TradeFlowModal({
     });
   };
 
-  const shareText = `I predicted ${outcome} in ${market.title}. To win ${formatUsdCents(
+  const shareText = `I predicted ${displayedOutcome} in ${market.title}. To win ${formatUsdCents(
     toWin,
   )}.`;
 
@@ -787,7 +790,7 @@ export default function TradeFlowModal({
             {shortenTitle(market.title)}
           </p>
           <p className={`mt-0.5 text-[12px] ${mutedSoft}`}>
-            {outcome}: {formatOdds(entryPrice)}
+            {displayedOutcome}: {formatOdds(entryPrice)}
           </p>
         </div>
       </div>
@@ -978,7 +981,7 @@ export default function TradeFlowModal({
                     {initialStickerStyle ? (
                       <button
                         type="button"
-                        aria-label={`${outcome} sticker: ${stickerStyle}. Switch to ${nextStickerStyle}.`}
+                        aria-label={`${displayedOutcome} sticker: ${stickerStyle}. Switch to ${nextStickerStyle}.`}
                         title="Change sticker font"
                         onClick={() => {
                           hapticTap();
@@ -986,10 +989,10 @@ export default function TradeFlowModal({
                         }}
                         className="grid min-h-11 min-w-24 touch-manipulation place-items-center rounded-xl px-3 transition-transform duration-150 ease-out active:scale-95"
                       >
-                        <OutcomeSticker label={outcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} stickerStyle={stickerStyle} />
+                        <OutcomeSticker label={displayedOutcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} stickerStyle={stickerStyle} />
                       </button>
                     ) : (
-                      <OutcomeSticker label={outcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} />
+                      <OutcomeSticker label={displayedOutcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} />
                     )}
                   </div>
                 </div>
@@ -1207,7 +1210,7 @@ export default function TradeFlowModal({
                   </p>
                   <div className="mt-3 flex justify-center overflow-visible pb-1">
                     <OutcomeSticker
-                      label={outcome}
+                      label={displayedOutcome}
                       tone={outcomeStickerTone}
                       tilt={outcomeStickerTilt}
                       stickerStyle={stickerStyle}

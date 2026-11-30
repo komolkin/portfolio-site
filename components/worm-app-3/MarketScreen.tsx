@@ -40,6 +40,7 @@ import {
   PositionFooter,
   POSITION_ADJUST_STEP,
   cashOutValue,
+  type ActivePosition,
   type PlacedPosition,
 } from "./PositionFooter";
 
@@ -677,10 +678,8 @@ function MatchOddsChart({
 export default function MarketScreen({
   market,
   pick,
-  position,
-  livePositionPercent: simulatedPercent,
+  activePositions,
   balance,
-  stickerReady = true,
   covered = false,
   bookmarked = false,
   onToggleBookmark,
@@ -694,10 +693,8 @@ export default function MarketScreen({
 }: {
   market: MarketScreenMarket;
   pick: MarketScreenPick;
-  position?: PlacedPosition | null;
-  livePositionPercent?: number;
+  activePositions: ActivePosition[];
   balance?: number;
-  stickerReady?: boolean;
   covered?: boolean;
   bookmarked?: boolean;
   onToggleBookmark?: () => void;
@@ -711,7 +708,7 @@ export default function MarketScreen({
 }) {
   const [tab, setTab] = useState<"context" | "comments" | "rules">("context");
   const [sheetPage, setSheetPage] = useState<"main" | "context">("main");
-  const [cashingOut, setCashingOut] = useState(false);
+  const [cashingOutMarketId, setCashingOutMarketId] = useState<string | null>(null);
   const cashOutTimerRef = useRef<number | null>(null);
   const dragControls = useDragControls();
   const sheetControls = useAnimationControls();
@@ -884,25 +881,14 @@ export default function MarketScreen({
     return () => controller.abort();
   }, [market.title, pick.id, pick.title]);
 
-  const positionPercent = useMemo(() => {
-    if (!position) return pick.options[0]?.percent ?? 50;
-    const match = pick.options.find(
-      (option) =>
-        option.label.toLowerCase() === position.outcome.toLowerCase(),
-    );
-    return match?.percent ?? position.entryPercent;
-  }, [pick.options, position]);
-
-  const livePositionPercent = simulatedPercent ?? positionPercent;
+  const primaryPosition = activePositions[0];
+  const hasPosition = activePositions.length > 0;
+  const hasBinaryNoPosition = activePositions.some(({ position }) => position.marketId === pick.id && position.outcome === "No");
   const atmosphereVariant =
-    position &&
-    cashOutValue(position, livePositionPercent) >= position.stake
+    primaryPosition &&
+    cashOutValue(primaryPosition.position, primaryPosition.currentPercent) >= primaryPosition.position.stake
       ? "green"
       : "red";
-
-  useEffect(() => {
-    if (!position) setCashingOut(false);
-  }, [position]);
 
   useEffect(() => {
     return () => {
@@ -912,16 +898,13 @@ export default function MarketScreen({
     };
   }, []);
 
-  const startCashOut = () => {
-    if (!position || cashingOut || !onCashOut) return;
-    setCashingOut(true);
-    if (cashOutTimerRef.current !== null) {
-      window.clearTimeout(cashOutTimerRef.current);
-    }
+  const startCashOut = (position: PlacedPosition) => {
+    if (cashOutTimerRef.current !== null || !onCashOut) return;
+    setCashingOutMarketId(position.marketId);
     cashOutTimerRef.current = window.setTimeout(() => {
       cashOutTimerRef.current = null;
       onCashOut(position);
-      setCashingOut(false);
+      setCashingOutMarketId(null);
     }, 420);
   };
 
@@ -1045,7 +1028,7 @@ export default function MarketScreen({
         className={`relative z-[1] flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-white pb-[max(12px,env(safe-area-inset-bottom,0px))] text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)] ${allo.className}`}
         style={{ height: MARKET_SHEET_HEIGHT, maxHeight: MARKET_SHEET_HEIGHT }}
       >
-        {position ? (
+        {hasPosition ? (
           <MarketCardAtmosphere
             variant={atmosphereVariant}
             tone="light"
@@ -1277,22 +1260,23 @@ export default function MarketScreen({
         ) : null}
 
         {/* Active position, or outcome rows */}
-        {position && (
+        {activePositions.map(({ position, currentPercent, stickerReady }) => (
           <PositionFooter
+            key={position.marketId}
             position={position}
-            currentPercent={livePositionPercent}
+            currentPercent={currentPercent}
             video={false}
             canIncrease={(balance ?? 0) >= POSITION_ADJUST_STEP}
-            cashingOut={cashingOut}
+            cashingOut={cashingOutMarketId === position.marketId}
             stickerReady={stickerReady}
             className="mt-5"
-            onCashOut={startCashOut}
+            onCashOut={() => startCashOut(position)}
             onAdjust={(delta) =>
               onAdjustPosition?.(position.marketId, delta) ?? 0
             }
           />
-        )}
-        {position && !pick.match ? null : isLive ? (
+        ))}
+        {hasPosition && !pick.match ? null : isLive ? (
           <div className="mt-6 flex flex-col gap-2">
             {pick.options.map((option) => (
               <div key={option.id} className="flex items-center gap-3">
@@ -1348,7 +1332,7 @@ export default function MarketScreen({
                 key={option.id}
                 type="button"
                 aria-label={pick.match ? undefined : `Trade ${option.label} · ${option.percent}%`}
-                disabled={Boolean(pick.match && position?.outcome === "No" && option.label === "Yes")}
+                disabled={Boolean(pick.match && hasBinaryNoPosition && option.label === "Yes")}
                 onClick={() => onTrade?.(option)}
                 className="flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] bg-black/[0.06] px-4 py-2 text-left transition-transform duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40"
               >

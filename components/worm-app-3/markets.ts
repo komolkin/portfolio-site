@@ -15,6 +15,7 @@ export type Market = {
   imagePosition?: string;
   match?: FootballMatch;
   yesPercent: number;
+  affirmativeLabel?: "Draw" | "Away";
   /** Optional social proof under Yes/No — omit on quieter cards. */
   social?: string;
 };
@@ -370,6 +371,7 @@ export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: 
         question: `Will ${match.home.name} and ${match.away.name} draw?`,
         thumb: market.thumb,
         yesPercent: match.drawPercent,
+        affirmativeLabel: "Draw",
       },
       away: {
         ...shared,
@@ -377,6 +379,7 @@ export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: 
         question: `Will ${match.away.name} beat ${match.home.name}?`,
         thumb: match.away.logo,
         yesPercent: 100 - market.yesPercent - match.drawPercent,
+        affirmativeLabel: "Away",
       },
     }]];
   }),

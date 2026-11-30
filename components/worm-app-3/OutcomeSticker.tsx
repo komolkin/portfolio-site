@@ -18,7 +18,7 @@ const STICKER_FONTS = {
   Weird: glitch.style.fontFamily,
 } satisfies Record<OutcomeStickerStyle, string | undefined>;
 
-export type OutcomeStickerTone = "yes" | "no";
+export type OutcomeStickerTone = "yes" | "no" | "draw";
 
 /** Allo-style cut sticker: soft fill + mid stroke + dark outer stroke. */
 const STICKER_TONES = {
@@ -31,6 +31,11 @@ const STICKER_TONES = {
     fill: "#FFB0BC",
     mid: "#E01845",
     outer: "#6E0A22",
+  },
+  draw: {
+    fill: "#F2F2F2",
+    mid: "#8A8A8A",
+    outer: "#333333",
   },
 } as const;
 
@@ -56,7 +61,8 @@ const SIZE = {
 } as const;
 
 export function outcomeStickerToneFromLabel(label: string): OutcomeStickerTone {
-  return label.trim().toLowerCase() === "no" ? "no" : "yes";
+  const outcome = label.trim().toLowerCase();
+  return outcome === "no" || outcome === "draw" ? outcome : "yes";
 }
 
 /** Stable slight sticker tilt from an id key (−7°…7°). */

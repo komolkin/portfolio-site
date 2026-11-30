@@ -17,9 +17,16 @@ export type PositionOutcome = "Yes" | "No";
 export type PlacedPosition = {
   marketId: string;
   outcome: PositionOutcome;
+  outcomeLabel?: string;
   stake: number;
   entryPercent: number;
   stickerStyle?: OutcomeStickerStyle;
+};
+
+export type ActivePosition = {
+  position: PlacedPosition;
+  currentPercent: number;
+  stickerReady: boolean;
 };
 
 export const MIN_POSITION_STAKE = 1;
@@ -463,7 +470,7 @@ export function PositionFooter({
             >
               <OutcomeSticker
                 key={`${position.marketId}-${position.outcome}`}
-                label={position.outcome}
+                label={position.outcomeLabel ?? position.outcome}
                 stickerStyle={position.stickerStyle}
                 tilt={stickerTilt}
                 size="xl"

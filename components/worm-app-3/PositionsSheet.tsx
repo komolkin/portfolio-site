@@ -124,7 +124,7 @@ export function OpenPositionList({
             <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
             <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
             <span className="self-start pl-1 pr-1 pt-0.5">
-              <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
+              <OutcomeSticker label={position.outcomeLabel ?? position.outcome} stickerStyle={position.stickerStyle} size="md" />
             </span>
             <span className="col-span-2 col-start-2 min-w-0">
               <PositionValueSummary position={position} currentPercent={currentPercent} compact />
