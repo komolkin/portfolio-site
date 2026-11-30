@@ -26,6 +26,7 @@ import {
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
+import MarketComments from "./MarketComments";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
 import {
@@ -137,61 +138,35 @@ function NewsThumb({
   );
 }
 
+const READ_MORE_LABEL = "Read more";
+
 /** CSS word stream — nested sheet Framer trees skip motion `initial` animations. */
 function ContextStream({
   text,
   sheetOpenedAt,
-  animate,
   onAnimated,
-  onComplete,
 }: {
   text: string;
   sheetOpenedAt: number;
-  /** False when returning from Context — show text immediately. */
-  animate: boolean;
   onAnimated?: () => void;
-  /** Fires after the last word finishes animating in. */
-  onComplete?: () => void;
 }) {
-  // Lock for this mount so parent flipping `animate` mid-stream can't remount us.
-  const shouldAnimate = useRef(animate).current;
-  const words = useMemo(() => splitWords(text), [text]);
-  const [play, setPlay] = useState(!shouldAnimate);
+  const words = useMemo(() => [...splitWords(text), READ_MORE_LABEL], [text]);
+  const [play, setPlay] = useState(false);
   const onAnimatedRef = useRef(onAnimated);
   onAnimatedRef.current = onAnimated;
-  const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    if (!shouldAnimate) {
-      setPlay(true);
-      onCompleteRef.current?.();
-      return;
-    }
-    setPlay(false);
     // Wait out the sheet spring if needed; always at least one frame after skeleton.
     const now =
       typeof performance !== "undefined" ? performance.now() : Date.now();
     const wait = Math.max(40, Math.max(0, 450 - (now - sheetOpenedAt)));
-    const streamMs =
-      (Math.max(0, words.length - 1) * WORD_STAGGER + WORD_DURATION) * 1000;
     const startId = window.setTimeout(() => {
       setPlay(true);
       // Remember for the next mount (e.g. back from Context) — don't remount this one.
       onAnimatedRef.current?.();
     }, wait);
-    const completeId = window.setTimeout(() => {
-      onCompleteRef.current?.();
-    }, wait + streamMs);
-    return () => {
-      window.clearTimeout(startId);
-      window.clearTimeout(completeId);
-    };
-  }, [shouldAnimate, sheetOpenedAt, text, words.length]);
-
-  if (!shouldAnimate) {
-    return <>{text}</>;
-  }
+    return () => window.clearTimeout(startId);
+  }, [sheetOpenedAt]);
 
   return (
     <>
@@ -210,7 +185,7 @@ function ContextStream({
       {words.map((word, index) => (
         <span key={`${text.slice(0, 24)}-${index}-${word}`}>
           <span
-            className="inline-block"
+            className={`inline-block${index === words.length - 1 ? " whitespace-nowrap font-semibold" : ""}`}
             style={
               play
                 ? {
@@ -243,7 +218,7 @@ function AiOverview({
   loading?: boolean;
   animate?: boolean;
   onAnimated?: () => void;
-  onOpen?: () => void;
+  onOpen: () => void;
 }) {
   // Sheet-open clock — stream waits out the spring only when the fetch is fast.
   const sheetOpenedAtRef = useRef(
@@ -253,24 +228,14 @@ function AiOverview({
   const [revealId, setRevealId] = useState(0);
   // Keep the streaming instance mounted even after parent marks overviewStreamed.
   const holdingStreamRef = useRef(false);
-  const [ctaReady, setCtaReady] = useState(!animate);
 
   useEffect(() => {
     if (loading) {
       holdingStreamRef.current = false;
-      setCtaReady(false);
       return;
     }
-    if (!text) {
-      setCtaReady(false);
-      return;
-    }
-    if (!animate) {
-      setCtaReady(true);
-      return;
-    }
+    if (!text || !animate) return;
     holdingStreamRef.current = true;
-    setCtaReady(false);
     setRevealId((id) => id + 1);
   }, [animate, loading, text]);
 
@@ -283,7 +248,6 @@ function AiOverview({
           <div className="h-3.5 w-[88%] animate-pulse rounded-full bg-black/[0.06]" />
           <div className="h-3.5 w-[64%] animate-pulse rounded-full bg-black/[0.05]" />
         </div>
-        <div className="mt-3 h-[15px] w-[96px] animate-pulse rounded-full bg-black/[0.06]" />
       </div>
     );
   }
@@ -299,45 +263,26 @@ function AiOverview({
   const playStream = holdingStreamRef.current || animate;
 
   return (
-    <div className="mt-4">
-      <p className="text-[15px] leading-snug text-black">
-        {playStream ? (
-          revealId > 0 ? (
-            <ContextStream
-              key={`${text}-${revealId}`}
-              text={text}
-              sheetOpenedAt={sheetOpenedAtRef.current}
-              animate
-              onAnimated={onAnimated}
-              onComplete={() => setCtaReady(true)}
-            />
-          ) : null
-        ) : (
-          text
-        )}
-      </p>
-      {onOpen ? (
-        <AnimatePresence>
-          {ctaReady ? (
-            <motion.div
-              key="dive-deeper"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 4 }}
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <button
-                type="button"
-                onClick={onOpen}
-                className="mt-4 flex h-[52px] w-full items-center justify-center rounded-[18px] bg-black/[0.06] text-[16px] font-semibold text-black transition-transform duration-150 ease-out active:scale-[0.94]"
-              >
-                Dive deeper
-              </button>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      ) : null}
-    </div>
+    <button
+      type="button"
+      onClick={onOpen}
+      className="mt-4 block w-full rounded-sm text-left text-[15px] leading-snug text-black transition-opacity active:opacity-70"
+    >
+      {playStream ? (
+        revealId > 0 ? (
+          <ContextStream
+            key={`${text}-${revealId}`}
+            text={text}
+            sheetOpenedAt={sheetOpenedAtRef.current}
+            onAnimated={onAnimated}
+          />
+        ) : null
+      ) : (
+        <>
+          {text}{" "}<span className="whitespace-nowrap font-semibold">{READ_MORE_LABEL}</span>
+        </>
+      )}
+    </button>
   );
 }
 
@@ -518,6 +463,7 @@ export type MarketScreenOption = {
   label: string;
   percent: number;
   color: string;
+  description?: string;
   logo?: string;
   mark?: string;
 };
@@ -738,6 +684,8 @@ export default function MarketScreen({
   covered = false,
   bookmarked = false,
   onToggleBookmark,
+  commentAuthor,
+  onSignIn,
   onBack,
   onToggle,
   onTrade,
@@ -753,6 +701,8 @@ export default function MarketScreen({
   covered?: boolean;
   bookmarked?: boolean;
   onToggleBookmark?: () => void;
+  commentAuthor: string | null;
+  onSignIn: () => void;
   onBack: () => void;
   onToggle: (option: MarketScreenOption) => void;
   onTrade?: (option: MarketScreenOption) => void;
@@ -1327,7 +1277,7 @@ export default function MarketScreen({
         ) : null}
 
         {/* Active position, or outcome rows */}
-        {position ? (
+        {position && (
           <PositionFooter
             position={position}
             currentPercent={livePositionPercent}
@@ -1341,7 +1291,8 @@ export default function MarketScreen({
               onAdjustPosition?.(position.marketId, delta) ?? 0
             }
           />
-        ) : isLive ? (
+        )}
+        {position && !pick.match ? null : isLive ? (
           <div className="mt-6 flex flex-col gap-2">
             {pick.options.map((option) => (
               <div key={option.id} className="flex items-center gap-3">
@@ -1374,7 +1325,7 @@ export default function MarketScreen({
               </div>
             ))}
           </div>
-        ) : pick.options.length === 2 ? (
+        ) : pick.options.length === 2 && !pick.match ? (
           <div className="mt-6 grid grid-cols-2 gap-2.5">
             {pick.options.map((option) => (
               <button
@@ -1396,9 +1347,10 @@ export default function MarketScreen({
               <button
                 key={option.id}
                 type="button"
-                aria-label={`Trade ${option.label} · ${option.percent}%`}
+                aria-label={pick.match ? undefined : `Trade ${option.label} · ${option.percent}%`}
+                disabled={Boolean(pick.match && position?.outcome === "No" && option.label === "Yes")}
                 onClick={() => onTrade?.(option)}
-                className="flex h-[52px] w-full origin-center items-center justify-between rounded-[18px] bg-black/[0.06] px-4 text-left transition-transform duration-150 ease-out active:scale-[0.94]"
+                className="flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] bg-black/[0.06] px-4 py-2 text-left transition-transform duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40"
               >
                 <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
                   {option.logo || option.mark ? (
@@ -1409,8 +1361,13 @@ export default function MarketScreen({
                       size={24}
                     />
                   ) : null}
-                  <span className="truncate text-[16px] font-semibold text-black">
-                    {option.label}
+                  <span className="min-w-0">
+                    <span className="block truncate text-[16px] font-semibold text-black">{option.label}</span>
+                    {option.description && (
+                      <span className="block text-[13px] leading-snug text-black/55">
+                        {option.description}
+                      </span>
+                    )}
                   </span>
                 </div>
                 <span className="shrink-0 text-[16px] font-semibold tabular-nums text-black">
@@ -1474,18 +1431,11 @@ export default function MarketScreen({
             }}
           />
         ) : tab === "comments" ? (
-          <div className="mt-4 flex flex-col gap-4">
-            <div className="flex h-11 items-center rounded-full bg-black/[0.05] px-4 text-[14px] text-black/35">
-              Sign in to comment
-            </div>
-            <p className="text-center text-[14px] text-black/35">
-              No comments yet
-            </p>
-          </div>
+          <MarketComments marketId={market.id} author={commentAuthor} onSignIn={onSignIn} />
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
             {pick.match
-              ? `This market resolves to Yes if ${pick.match.home.name} defeats ${pick.match.away.name} in regulation time, including stoppage time. An away win or draw resolves to No.`
+              ? `The match result is based on regulation time, including stoppage time. Yes is a ${pick.match.home.name} win, Draw is a level score, and No on this sheet is a ${pick.match.away.name} win. No on the feed covers either a draw or an away win.`
               : market.kind === "sports"
               ? `This market resolves to the side that wins. ${pick.title}. Overtime and series maps count.`
               : market.kind === "topic"

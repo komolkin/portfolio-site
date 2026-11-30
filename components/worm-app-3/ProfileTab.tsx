@@ -22,14 +22,9 @@ export type ClosedPosition = {
   at: number;
 };
 
-type Profile = {
-  name: string;
-  username: string;
-};
-
 type Page = "profile" | "settings" | "edit";
 
-const initialProfile: Profile = { name: "Nass", username: "nass" };
+const initialName = "Nass";
 const profileAvatar = "/worm-app-3/stories/1.webp";
 const countFormat = new Intl.NumberFormat("en-US");
 const dollarFormat = { style: "currency", currency: "USD" } as const;
@@ -85,6 +80,8 @@ function ProfilePage({
 }
 
 export default function ProfileTab({
+  username,
+  onUsernameChange,
   balance,
   realizedProfit,
   positions,
@@ -98,6 +95,8 @@ export default function ProfileTab({
   onSignOut,
   onResetOnboarding,
 }: {
+  username: string;
+  onUsernameChange: (username: string) => void;
   balance: number;
   realizedProfit: number;
   positions: PositionRow[];
@@ -115,8 +114,8 @@ export default function ProfileTab({
     current: "profile",
     previous: null,
   });
-  const [profile, setProfile] = useState(initialProfile);
-  const [draftName, setDraftName] = useState(initialProfile.name);
+  const [profileName, setProfileName] = useState(initialName);
+  const [draftName, setDraftName] = useState(initialName);
   const [positionTab, setPositionTab] = useState<(typeof positionTabs)[number]>("Open");
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
@@ -137,14 +136,14 @@ export default function ProfileTab({
   const pageProps = { current: page, previous, reducedMotion: Boolean(reducedMotion), onSettled: finishNavigation };
 
   function openEditor() {
-    setDraftName(profile.name);
+    setDraftName(profileName);
     navigate("edit");
   }
 
   function saveProfile() {
     const name = draftName.trim();
     if (!name) return;
-    setProfile((current) => ({ ...current, name }));
+    setProfileName(name);
     navigate("settings");
   }
 
@@ -172,7 +171,7 @@ export default function ProfileTab({
           <div className="flex items-start justify-between gap-3">
             <Image
               src={profileAvatar}
-              alt={profile.name}
+              alt={profileName}
               width={76}
               height={76}
               className="size-[76px] rounded-full object-cover"
@@ -190,7 +189,7 @@ export default function ProfileTab({
             </div>
           </div>
           {inviteStatus && <p role="status" className="mt-2 text-right text-xs text-black/55">{inviteStatus}</p>}
-          <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">{profile.username}</h1>
+          <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">{username}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
             <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">
               <span className="font-semibold text-black">{countFormat.format(followerCount)}</span> Followers
@@ -312,12 +311,12 @@ export default function ProfileTab({
           <SettingsScreen
             theme="light"
             showPulseActivity={false}
-            username={profile.username}
+            username={username}
             showUsernamePrefix={false}
             avatarSrc={profileAvatar}
             wallet={DEMO_WALLET_ADDRESS}
             showWalletInHeader={false}
-            onUsernameChange={(username) => setProfile((current) => ({ ...current, username }))}
+            onUsernameChange={onUsernameChange}
             onEditProfile={openEditor}
             onSignOut={onSignOut}
             onResetOnboarding={onResetOnboarding}

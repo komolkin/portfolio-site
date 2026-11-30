@@ -33,6 +33,7 @@ export const MARKETS: readonly Market[] = [
       kickoff: "2026-12-01T20:00:00Z",
       kickoffLabel: "1 Dec · 20:00 GMT",
       scoreUrl: "/api/worm-app-3/coventry-ipswich-score",
+      drawPercent: 29,
     },
     yesPercent: 44,
     social: "Nass and 10 others predicted",
@@ -50,6 +51,7 @@ export const MARKETS: readonly Market[] = [
       kickoff: "2026-12-02T19:30:00Z",
       kickoffLabel: "2 Dec · 19:30 GMT",
       scoreUrl: "/api/worm-app-3/man-city-leeds-score",
+      drawPercent: 15,
       previewScore: { home: 2, away: 1 },
     },
     yesPercent: 76,
@@ -353,4 +355,34 @@ export const MARKETS: readonly Market[] = [
     yesPercent: 71,
     social: "Jordan and 204 others predicted",
   },
+];
+
+export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: Market }>> = Object.fromEntries(
+  MARKETS.flatMap((market) => {
+    const { match } = market;
+    if (!match) return [];
+
+    const shared = { category: market.category, topic: market.topic };
+    return [[market.id, {
+      draw: {
+        ...shared,
+        id: `${market.id}-draw`,
+        question: `Will ${match.home.name} and ${match.away.name} draw?`,
+        thumb: market.thumb,
+        yesPercent: match.drawPercent,
+      },
+      away: {
+        ...shared,
+        id: `${market.id}-away-win`,
+        question: `Will ${match.away.name} beat ${match.home.name}?`,
+        thumb: match.away.logo,
+        yesPercent: 100 - market.yesPercent - match.drawPercent,
+      },
+    }]];
+  }),
+);
+
+export const POSITION_MARKETS = [
+  ...MARKETS,
+  ...Object.values(MATCH_RESULT_MARKETS).flatMap((result) => result ? [result.draw, result.away] : []),
 ];

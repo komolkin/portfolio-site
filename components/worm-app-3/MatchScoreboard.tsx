@@ -14,6 +14,7 @@ export type FootballMatch = {
   kickoff: string;
   kickoffLabel: string;
   scoreUrl: string;
+  drawPercent: number;
   previewScore?: { home: number; away: number };
 };
 

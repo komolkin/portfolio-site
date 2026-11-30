@@ -77,7 +77,7 @@ import {
   outcomeFromOffset,
 } from "./MarketCardPresentation";
 import MatchScoreboard from "./MatchScoreboard";
-import { MARKETS, type Market, type Topic } from "./markets";
+import { MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, type Market, type Topic } from "./markets";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   cashOutValue,
@@ -160,7 +160,20 @@ function toMarketScreenData(market: Market): {
   market: MarketScreenMarket;
   pick: MarketScreenPick;
 } {
-  const noPercent = 100 - market.yesPercent;
+  const results = MATCH_RESULT_MARKETS[market.id];
+  const yesOption = {
+    id: `${market.id}-Yes`,
+    label: "Yes",
+    percent: market.yesPercent,
+    color: MARKET_COLORS.gain.accent,
+    description: market.match ? `${market.match.home.name} wins` : undefined,
+  };
+  const noOption = {
+    id: `${market.id}-No`,
+    label: "No",
+    percent: 100 - market.yesPercent,
+    color: MARKET_COLORS.loss.accent,
+  };
   return {
     market: {
       id: market.id,
@@ -173,22 +186,20 @@ function toMarketScreenData(market: Market): {
       background: market.match ? undefined : market.backdrop ?? market.thumb,
       video: market.video,
       match: market.match,
-      options: [
-        {
-          id: `${market.id}-Yes`,
-          label: "Yes",
-          percent: market.yesPercent,
-          color: MARKET_COLORS.gain.accent,
-        },
-        {
-          id: `${market.id}-No`,
-          label: "No",
-          percent: noPercent,
-          color: MARKET_COLORS.loss.accent,
-        },
-      ],
+      options: results && market.match ? [
+        yesOption,
+        { id: `${results.draw.id}-Yes`, label: "Draw", percent: results.draw.yesPercent, color: "#737373", description: "Level at full time" },
+        { ...noOption, id: `${results.away.id}-Yes`, percent: results.away.yesPercent, description: `${market.match.away.name} wins` },
+      ] : [yesOption, noOption],
     },
   };
+}
+
+function resolveMarketOption(market: Market, option: MarketScreenOption): { market: Market; outcome: Outcome } {
+  const results = MATCH_RESULT_MARKETS[market.id];
+  if (results && option.id === `${results.draw.id}-Yes`) return { market: results.draw, outcome: "Yes" };
+  if (results && option.id === `${results.away.id}-Yes`) return { market: results.away, outcome: "Yes" };
+  return { market, outcome: option.label === "No" ? "No" : "Yes" };
 }
 
 function toTradeMarket(market: Market): PolymarketMarketData {
@@ -892,7 +903,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  Yes {market.yesPercent}%
+                  {market.match ? "Yes" : `Yes ${market.yesPercent}%`}
                 </button>
                 <button
                   type="button"
@@ -915,7 +926,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  No {noPercent}%
+                  {market.match ? "No" : `No ${noPercent}%`}
                 </button>
               </div>
 
@@ -1934,6 +1945,7 @@ export default function MainFeed({
   onResetOnboarding: () => void;
 }) {
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
+  const [username, setUsername] = useState("nass");
   const [balance, setBalance] = useState(0);
   const addDeposit = (amount: number) => setBalance((current) => current + amount);
   const [positionsOpen, setPositionsOpen] = useState(false);
@@ -2014,7 +2026,7 @@ export default function MainFeed({
   const hasOpenPositions = Object.keys(positions).length > 0;
   const liveOddsRef = useRef(simulatedOdds);
   liveOddsRef.current = simulatedOdds;
-  const positionRows = useMemo(() => MARKETS.flatMap((market) => {
+  const positionRows = useMemo(() => POSITION_MARKETS.flatMap((market) => {
     const position = positions[market.id];
     if (!position) return [];
     const currentPercent = currentPositionOdds(position, market, simulatedOdds[market.id]);
@@ -2033,7 +2045,7 @@ export default function MainFeed({
     const timer = window.setInterval(() => {
       const next: Record<string, SimulatedPositionOdds> = {};
       for (const position of Object.values(positionsRef.current)) {
-        const market = MARKETS.find((item) => item.id === position.marketId);
+        const market = POSITION_MARKETS.find((item) => item.id === position.marketId);
         const anchor = positionOdds(position, market);
         const current = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
         const magnitude = LIVE_PERCENT_STEP_MIN + Math.random() * (LIVE_PERCENT_STEP_MAX - LIVE_PERCENT_STEP_MIN);
@@ -2195,7 +2207,7 @@ export default function MainFeed({
     const remaining = { ...positionsRef.current };
     delete remaining[position.marketId];
     positionsRef.current = remaining;
-    const market = MARKETS.find((item) => item.id === position.marketId);
+    const market = POSITION_MARKETS.find((item) => item.id === position.marketId);
     const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
     const payout = cashOutValue(position, currentPercent);
     const at = Date.now();
@@ -2240,7 +2252,7 @@ export default function MainFeed({
     if (delta > 0) {
       if (balanceRef.current < POSITION_ADJUST_STEP) return 0;
       const applied = POSITION_ADJUST_STEP;
-      const market = MARKETS.find((item) => item.id === marketId);
+      const market = POSITION_MARKETS.find((item) => item.id === marketId);
       const currentPercent = market
         ? existing.outcome === "Yes"
           ? market.yesPercent
@@ -2329,20 +2341,20 @@ export default function MainFeed({
       onToggleBookmark={() => toggleBookmark(openMarket.id)}
       market={openMarketScreen.market}
       pick={openMarketScreen.pick}
+      commentAuthor={isSignedIn ? username : null}
+      onSignIn={() => onOpenSignIn()}
       position={positions[openMarket.id] ?? null}
       livePositionPercent={positions[openMarket.id] ? currentPositionOdds(positions[openMarket.id], openMarket, simulatedOdds[openMarket.id]) : undefined}
       balance={balance}
       stickerReady={!heldStickers.has(openMarket.id)}
       onBack={closeMarketPage}
       onTrade={(option: MarketScreenOption) => {
-        const outcome: Outcome =
-          option.label.toLowerCase() === "no" ? "No" : "Yes";
-        openTrade(openMarket, outcome, 0, marketStoryDialog ?? undefined);
+        const selection = resolveMarketOption(openMarket, option);
+        openTrade(selection.market, selection.outcome, 0, marketStoryDialog ?? undefined);
       }}
       onToggle={(option: MarketScreenOption) => {
-        const outcome: Outcome =
-          option.label.toLowerCase() === "no" ? "No" : "Yes";
-        toggleCombo(openMarket, outcome);
+        const selection = resolveMarketOption(openMarket, option);
+        toggleCombo(selection.market, selection.outcome);
       }}
       onCashOut={cashOutPosition}
       onAdjustPosition={adjustPosition}
@@ -2428,6 +2440,8 @@ export default function MainFeed({
           {isSignedIn && (
             <div hidden={!showingProfile}>
               <ProfileTab
+                username={username}
+                onUsernameChange={setUsername}
                 balance={balance}
                 realizedProfit={realizedProfit}
                 positions={positionRows}
@@ -2439,11 +2453,12 @@ export default function MainFeed({
                 onSignOut={() => {
                   switchFeedTab("home");
                   onSignOut();
+                  setUsername("nass");
                 }}
                 onResetOnboarding={onResetOnboarding}
                 onDeposit={() => setProfileDepositOpen(true)}
                 onOpenPosition={(marketId) => {
-                  const market = MARKETS.find((item) => item.id === marketId);
+                  const market = POSITION_MARKETS.find((item) => item.id === marketId);
                   if (market) openMarketPage(market);
                 }}
               />
@@ -2659,7 +2674,7 @@ export default function MainFeed({
         combos={placedCombos}
         onClose={closePositions}
         onOpenPosition={(marketId) => {
-          const market = MARKETS.find((item) => item.id === marketId);
+          const market = POSITION_MARKETS.find((item) => item.id === marketId);
           if (market) {
             closePositions();
             openMarketPage(market);
