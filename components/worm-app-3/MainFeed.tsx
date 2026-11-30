@@ -105,6 +105,7 @@ const LIVE_PERCENT_STEP_MIN = 1;
 const LIVE_PERCENT_STEP_MAX = 2.2;
 const MAX_COMBO_PICKS = 8;
 const MAX_CHIP_LOGOS = 3;
+const PUBLIC_PROFILE_PUSH = { duration: 0.36, ease: SHEET_EXIT_EASE };
 
 type Outcome = "Yes" | "No";
 type FeedTab = "home" | "search" | "bookmarks" | "profile";
@@ -1854,6 +1855,7 @@ function BottomChrome({
   onSelectTab,
   shakeKey = 0,
   elevated = false,
+  pushedBack = false,
 }: {
   activeTab: FeedTab;
   picks: ComboSheetPick[];
@@ -1864,9 +1866,13 @@ function BottomChrome({
   shakeKey?: number;
   /** Sit above MarketScreen; keep combo chip, hide feed tab bar. */
   elevated?: boolean;
+  pushedBack?: boolean;
 }) {
   return (
-    <div
+    <motion.div
+      initial={false}
+      animate={{ x: pushedBack ? "-24%" : "0%" }}
+      transition={PUBLIC_PROFILE_PUSH}
       className={`pointer-events-none absolute inset-x-0 bottom-0 ${
         elevated ? "z-[45]" : "z-20"
       }`}
@@ -1909,7 +1915,7 @@ function BottomChrome({
           />
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -2408,6 +2414,9 @@ export default function MainFeed({
       <motion.div
         ref={feedRef}
         layoutScroll
+        initial={false}
+        animate={{ x: publicProfileOpen && !reducedMotion ? "-24%" : "0%" }}
+        transition={PUBLIC_PROFILE_PUSH}
         className="h-full overflow-x-clip overflow-y-auto overscroll-y-contain [overscroll-behavior-x:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{
           paddingTop: "max(16px, env(safe-area-inset-top, 0px))",
@@ -2543,6 +2552,7 @@ export default function MainFeed({
         }}
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
+        pushedBack={publicProfileOpen && !reducedMotion}
       />
 
       {isSignedIn && profileDepositOpen && (
@@ -2573,13 +2583,25 @@ export default function MainFeed({
         <AnimatePresence onExitComplete={() => {
           if (!publicProfileOpen) publicProfileDialog.current?.close();
         }}>
+          {publicProfileOpen && !reducedMotion && (
+            <motion.div
+              key="feed-shade"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-black"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.16 }}
+              exit={{ opacity: 0 }}
+              transition={PUBLIC_PROFILE_PUSH}
+            />
+          )}
           {publicProfileOpen && (
             <motion.div
-              className="absolute inset-0 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))]"
+              key="public-profile"
+              className="absolute inset-0 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))] shadow-[-12px_0_30px_rgba(0,0,0,0.12)]"
               initial={reducedMotion ? false : { x: "100%" }}
               animate={{ x: "0%" }}
-              exit={{ x: "100%" }}
-              transition={{ duration: reducedMotion ? 0 : 0.36, ease: SHEET_EXIT_EASE }}
+              exit={reducedMotion ? undefined : { x: "100%" }}
+              transition={reducedMotion ? { duration: 0 } : PUBLIC_PROFILE_PUSH}
             >
               <PredictionProfile
                 user={STORY_USERS[0]}
