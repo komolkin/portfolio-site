@@ -25,7 +25,7 @@ export type PlacedCombo = {
   payout: number;
 };
 
-type PositionRow = {
+export type PositionRow = {
   position: PlacedPosition;
   title: string;
   image: string;
@@ -35,7 +35,7 @@ type PositionRow = {
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const dollars = new Intl.NumberFormat("en-US", dollarFormat);
 const signedDollarFormat = {
-  ...dollarFormat, signDisplay: "exceptZero", minimumFractionDigits: 0, maximumFractionDigits: 2,
+  ...dollarFormat, signDisplay: "always",
 } as const;
 
 function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
@@ -104,6 +104,54 @@ function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
   );
 }
 
+export function OpenPositionList({
+  positions,
+  combos,
+  onOpenPosition,
+}: {
+  positions: PositionRow[];
+  combos: PlacedCombo[];
+  onOpenPosition: (marketId: string) => void;
+}) {
+  return (
+    <ul className="shrink-0 space-y-2">
+      {positions.map(({ position, title, image, currentPercent }) => (
+        <li key={position.marketId}>
+          <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]">
+            <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
+            <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
+            <span className="self-start pl-1 pr-1 pt-0.5">
+              <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
+            </span>
+            <span className="col-span-2 col-start-2 min-w-0">
+              <PositionValueSummary position={position} currentPercent={currentPercent} compact />
+            </span>
+          </button>
+        </li>
+      ))}
+      {combos.map((combo) => (
+        <li key={combo.id}>
+          <ComboPositionCard combo={combo} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function getPositionTotals(positions: PositionRow[], combos: PlacedCombo[], realizedProfit: number) {
+  let openPositionsValue = 0;
+  let unrealizedProfit = 0;
+  for (const { position, currentPercent } of positions) {
+    const currentValue = cashOutValue(position, currentPercent);
+    openPositionsValue += currentValue;
+    unrealizedProfit += currentValue - position.stake;
+  }
+  // Combos have a potential payout but no live cash-out quote.
+  openPositionsValue += combos.reduce((total, combo) => total + combo.stake, 0);
+  const profit = Math.round((realizedProfit + unrealizedProfit) * 100) / 100;
+  return { openPositionsValue, profit };
+}
+
 export default function PositionsSheet({
   open, isSignedIn, balance, realizedProfit, positions, combos,
   onClose, onOpenPosition, onSignIn, onDepositComplete,
@@ -140,16 +188,7 @@ export default function PositionsSheet({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [open, onClose, listScrollTop, showDeposit]);
 
-  let openPositionsValue = 0;
-  let unrealizedProfit = 0;
-  for (const { position, currentPercent } of positions) {
-    const currentValue = cashOutValue(position, currentPercent);
-    openPositionsValue += currentValue;
-    unrealizedProfit += currentValue - position.stake;
-  }
-  // Combos have a potential payout but no live cash-out quote.
-  openPositionsValue += combos.reduce((total, combo) => total + combo.stake, 0);
-  const profit = Math.round((realizedProfit + unrealizedProfit) * 100) / 100;
+  const { openPositionsValue, profit } = getPositionTotals(positions, combos, realizedProfit);
   const hasPositions = positions.length > 0 || combos.length > 0;
   const emptyState = !isSignedIn
     ? { title: "Sign in to see your positions", action: "Sign in", onAction: onSignIn }
@@ -222,36 +261,16 @@ export default function PositionsSheet({
                       </p>
                       <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
                         <NumberFlow
-                          value={profit}
+                          value={profit === 0 ? 0 : profit}
                           locales="en-US"
                           format={signedDollarFormat}
                           trend={0}
-                          className={`transition-colors motion-reduce:transition-none ${profit > 0 ? "text-[#087a37]" : profit < 0 ? "text-[#c21a40]" : "text-black/55"}`}
+                          className={`transition-colors motion-reduce:transition-none ${profit < 0 ? "text-[#c21a40]" : "text-[#009e40]"}`}
                         /> 24h
                       </p>
                     </div>
                     {hasPositions ? (
-                      <ul className="shrink-0 space-y-2">
-                        {positions.map(({ position, title, image, currentPercent }) => (
-                          <li key={position.marketId}>
-                            <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]">
-                              <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
-                              <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
-                              <span className="self-start pl-1 pr-1 pt-0.5">
-                                <OutcomeSticker label={position.outcome} stickerStyle={position.stickerStyle} size="md" />
-                              </span>
-                              <span className="col-span-2 col-start-2 min-w-0">
-                                <PositionValueSummary position={position} currentPercent={currentPercent} compact />
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                        {combos.map((combo) => (
-                          <li key={combo.id}>
-                            <ComboPositionCard combo={combo} />
-                          </li>
-                        ))}
-                      </ul>
+                      <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
                     ) : (
                       <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
                         <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>

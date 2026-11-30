@@ -39,7 +39,7 @@ import { playPress } from "@/lib/sfx";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
-import ProfileTab from "./ProfileTab";
+import ProfileTab, { type ClosedPosition } from "./ProfileTab";
 import BookmarkIcon from "./BookmarkIcon";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
@@ -105,7 +105,7 @@ type Market = {
 };
 
 type Outcome = "Yes" | "No";
-type FeedTab = "home" | "bookmarks" | "profile";
+type FeedTab = "home" | "search" | "bookmarks" | "profile";
 
 type TradeFlowState = {
   market: Market;
@@ -152,7 +152,6 @@ const FEED_CATEGORIES: FeedCategory[] = [
     icon: "/worm-app-3/categories/flag-r.png?v=3",
   },
 ];
-const PROFILE_INTERESTS = FEED_CATEGORIES.filter(({ id }) => id !== "trending");
 
 const MARKETS: Market[] = [
   {
@@ -1789,50 +1788,39 @@ function SearchBar({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const [focused, setFocused] = useState(false);
-  const showHint = !value;
-
   return (
-    <label className="relative mx-auto flex h-[52px] w-full max-w-[360px] items-center justify-center rounded-full bg-white shadow-[0_2px_14px_rgba(0,0,0,0.08)] ring-1 ring-black/[0.04]">
-      <span
-        className={`pointer-events-none absolute inset-y-0 left-0 flex w-full items-center justify-center gap-2.5 px-5 transition-opacity duration-150 ${
-          showHint ? (focused ? "opacity-40" : "opacity-100") : "opacity-0"
-        }`}
+    <label className="flex h-[52px] w-full items-center gap-2.5 rounded-[18px] bg-white px-4 focus-within:ring-1 focus-within:ring-black/30">
+      <svg
+        viewBox="0 0 24 24"
+        width={18}
+        height={18}
+        fill="none"
+        aria-hidden
+        className="shrink-0 text-black/50"
       >
-        <svg
-          viewBox="0 0 24 24"
-          width={18}
-          height={18}
-          fill="none"
-          aria-hidden
-          className="shrink-0 text-black"
-        >
-          <circle
-            cx="11"
-            cy="11"
-            r="6.5"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-          <path
-            d="M16.2 16.2 20 20"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
-        <span className="text-[15px] font-semibold tracking-[-0.01em] text-black">
-          Search markets and users
-        </span>
-      </span>
+        <circle
+          cx="11"
+          cy="11"
+          r="6.5"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
+        <path
+          d="M16.2 16.2 20 20"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
       <input
         type="search"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+        }}
         aria-label="Search markets and users"
-        className="relative z-[1] h-full w-full rounded-full bg-transparent px-5 text-center text-[15px] font-semibold tracking-[-0.01em] text-black outline-none placeholder:text-transparent"
+        className="h-full min-w-0 flex-1 bg-transparent text-base font-medium text-black outline-none placeholder:text-black/50"
         placeholder="Search markets and users"
         autoComplete="off"
         enterKeyHint="search"
@@ -2143,11 +2131,21 @@ function BottomNav({
           )}
         </svg>
       </button>
-      <button type="button" aria-label="Search" className={`${item} text-black/45`}>
+      <button
+        type="button"
+        aria-label="Search"
+        aria-current={activeTab === "search" ? "page" : undefined}
+        onClick={() => onSelectTab("search")}
+        className={tabItem("search")}
+      >
+        {activeTab === "search" && activeBackground}
         <svg viewBox="0 0 24 24" width={24} height={24} fill="none" aria-hidden>
           {/* Amicons magnifying-glass — https://amicons.design/icons/magnifying-glass */}
           <path
             fill="currentColor"
+            stroke={activeTab === "search" ? "currentColor" : undefined}
+            strokeWidth={0.5}
+            strokeLinejoin="round"
             d="M11 2a9 9 0 0 1 7.03 14.616l3.677 3.677.068.076a1 1 0 0 1-1.406 1.406l-.076-.068-3.677-3.677A9 9 0 1 1 11 2m0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14"
           />
         </svg>
@@ -2171,7 +2169,7 @@ function BottomNav({
         className={tabItem("bookmarks")}
       >
         {activeTab === "bookmarks" && activeBackground}
-        <BookmarkIcon filled={activeTab === "bookmarks"} />
+        <BookmarkIcon filled={activeTab === "bookmarks"} className="scale-x-[0.9167]" />
       </button>
       <button
         type="button"
@@ -2281,7 +2279,7 @@ export default function MainFeed({
   const bookmarkToastTimer = useRef<number | null>(null);
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
-  const [realizedPnL, setRealizedPnL] = useState<{ amount: number; at: number }[]>([]);
+  const [closedPositions, setClosedPositions] = useState<ClosedPosition[]>([]);
   const nextComboId = useRef(0);
 
   useEffect(() => {
@@ -2317,6 +2315,16 @@ export default function MainFeed({
   const hasOpenPositions = Object.keys(positions).length > 0;
   const liveOddsRef = useRef(simulatedOdds);
   liveOddsRef.current = simulatedOdds;
+  const positionRows = useMemo(() => MARKETS.flatMap((market) => {
+    const position = positions[market.id];
+    if (!position) return [];
+    const currentPercent = currentPositionOdds(position, market, simulatedOdds[market.id]);
+    return [{ position, title: market.question, image: market.thumb, currentPercent }];
+  }), [positions, simulatedOdds]);
+  const recentCutoff = Date.now() - 86_400_000;
+  const realizedProfit = closedPositions.reduce((total, position) => (
+    position.at > recentCutoff ? total + position.payout - position.stake : total
+  ), 0);
 
   useEffect(() => {
     if (!hasOpenPositions) {
@@ -2360,7 +2368,7 @@ export default function MainFeed({
   const tradeFlowRef = useRef(tradeFlow);
   tradeFlowRef.current = tradeFlow;
   const feedRef = useRef<HTMLDivElement>(null);
-  const tabScrollPositions = useRef<Record<FeedTab, number>>({ home: 0, bookmarks: 0, profile: 0 });
+  const tabScrollPositions = useRef<Record<FeedTab, number>>({ home: 0, search: 0, bookmarks: 0, profile: 0 });
   const [feedMotionKey, setFeedMotionKey] = useState(0);
   const prevCategoryRef = useRef<FeedCategory["id"] | null>(null);
 
@@ -2369,22 +2377,21 @@ export default function MainFeed({
     [tradeFlow],
   );
 
-  const visibleMarkets = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return MARKETS.filter((market) => {
-      if (activeCategory !== "trending" && market.topic !== activeCategory) {
-        return false;
-      }
-      if (!query) return true;
-      return (
-        market.question.toLowerCase().includes(query) ||
-        market.category.toLowerCase().includes(query)
-      );
-    });
-  }, [activeCategory, searchQuery]);
+  const visibleMarkets = useMemo(
+    () => MARKETS.filter((market) => activeCategory === "trending" || market.topic === activeCategory),
+    [activeCategory],
+  );
+  const query = searchQuery.trim().toLowerCase();
+  const searchResults = useMemo(
+    () => query ? MARKETS.filter((market) =>
+      market.question.toLowerCase().includes(query) || market.category.toLowerCase().includes(query),
+    ) : [],
+    [query],
+  );
+  const showingSearch = activeTab === "search";
   const showingBookmarks = activeTab === "bookmarks";
   const showingProfile = activeTab === "profile";
-  const feedMarkets = showingBookmarks ? bookmarkedMarkets : visibleMarkets;
+  const feedMarkets = showingSearch ? searchResults : showingBookmarks ? bookmarkedMarkets : visibleMarkets;
 
   useLayoutEffect(() => {
     if (feedRef.current) feedRef.current.scrollTop = tabScrollPositions.current[activeTab];
@@ -2469,9 +2476,17 @@ export default function MainFeed({
     const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
     const payout = cashOutValue(position, currentPercent);
     const at = Date.now();
-    setRealizedPnL((previous) => [
-      ...previous.filter((entry) => at - entry.at < 86_400_000),
-      { amount: payout - position.stake, at },
+    setClosedPositions((previous) => [
+      {
+        id: (previous[0]?.id ?? 0) + 1,
+        marketId: position.marketId,
+        title: market?.question ?? position.marketId,
+        image: market?.thumb,
+        stake: position.stake,
+        payout,
+        at,
+      },
+      ...previous,
     ]);
     hapticSuccess();
     setBalance((prev) => prev + payout);
@@ -2659,8 +2674,15 @@ export default function MainFeed({
             {isSignedIn ? (
               <ProfileTab
                 balance={balance}
-                interestOptions={PROFILE_INTERESTS}
+                realizedProfit={realizedProfit}
+                positions={positionRows}
+                combos={placedCombos}
+                closedPositions={closedPositions}
                 onDeposit={() => setProfileDepositOpen(true)}
+                onOpenPosition={(marketId) => {
+                  const market = MARKETS.find((item) => item.id === marketId);
+                  if (market) openMarketPage(market);
+                }}
               />
             ) : (
               <section aria-labelledby="guest-profile-title">
@@ -2683,6 +2705,11 @@ export default function MainFeed({
             <>
               {showingBookmarks ? (
                 <h1 className="px-1 py-1 text-[24px] font-semibold tracking-tight">Bookmarks</h1>
+              ) : showingSearch ? (
+                <div className="space-y-3">
+                  <h1 className="px-1 py-1 text-[24px] font-semibold tracking-tight">Search</h1>
+                  <SearchBar value={searchQuery} onChange={setSearchQuery} />
+                </div>
               ) : (
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
@@ -2700,7 +2727,7 @@ export default function MainFeed({
                     layout="position"
                     layoutDependency={positions}
                     className="relative min-w-0 overflow-visible"
-                    initial={reducedMotion || tabScrollPositions.current[activeTab] > 0 ? false : { opacity: 0, y: 22 }}
+                    initial={showingSearch || reducedMotion || tabScrollPositions.current[activeTab] > 0 ? false : { opacity: 0, y: 22 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{
                       duration: 0.4,
@@ -2723,11 +2750,13 @@ export default function MainFeed({
                     />
                   </motion.div>
                 ))
-              ) : !showingBookmarks ? (
+              ) : showingSearch && query ? (
+                <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
+                  No markets match your search.
+                </p>
+              ) : activeTab === "home" ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/40">
-                  {searchQuery.trim()
-                    ? "No markets match your search"
-                    : `No markets in ${FEED_CATEGORIES.find((c) => c.id === activeCategory)?.label} yet`}
+                  {`No markets in ${FEED_CATEGORIES.find((c) => c.id === activeCategory)?.label} yet`}
                 </p>
               ) : null}
             </>
@@ -2804,15 +2833,8 @@ export default function MainFeed({
           onOpenSignIn();
         }}
         onDepositComplete={addDeposit}
-        realizedProfit={realizedPnL.reduce((total, entry) => (
-          Date.now() - entry.at < 86_400_000 ? total + entry.amount : total
-        ), 0)}
-        positions={MARKETS.flatMap((market) => {
-          const position = positions[market.id];
-          if (!position) return [];
-          const percent = currentPositionOdds(position, market, simulatedOdds[market.id]);
-          return [{ position, title: market.question, image: market.thumb, currentPercent: percent }];
-        })}
+        realizedProfit={realizedProfit}
+        positions={positionRows}
         combos={placedCombos}
         onClose={closePositions}
         onOpenPosition={(marketId) => {

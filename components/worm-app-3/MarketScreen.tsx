@@ -25,7 +25,6 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
-import BookmarkIcon from "./BookmarkIcon";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -489,6 +488,17 @@ const DISMISS_VELOCITY = 360;
 const BACK_OFFSET_PX = 72;
 const BACK_VELOCITY = 480;
 export const MARKET_SHEET_HEIGHT = "92%";
+const MARKET_HEADER_BUTTON = "grid size-10 place-items-center rounded-full bg-black/[0.06] text-black backdrop-blur-md transition-transform active:scale-95";
+const MARKET_HEADER_ICON = {
+  viewBox: "0 0 20 20",
+  className: "size-5",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
 
 /** Endpoint coords for Figma chart paths (viewBox 259×132). */
 const CHART_END_A = { x: 257.9, y: 1.35 };
@@ -1107,23 +1117,10 @@ export default function MarketScreen({
                 sheetPage === "context" ? setSheetPage("main") : dismissSheet()
               }
               aria-label={sheetPage === "context" ? "Back to market" : "Back"}
-              className="flex size-10 items-center justify-center rounded-full bg-black/[0.06] text-black backdrop-blur-md"
+              className={MARKET_HEADER_BUTTON}
             >
-              <svg
-                viewBox="0 0 20 20"
-                width={20}
-                height={20}
-                className="size-5"
-                fill="none"
-                aria-hidden
-              >
-                <path
-                  d="M12.5 4.5 7 10l5.5 5.5"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+              <svg {...MARKET_HEADER_ICON}>
+                <path d="M12.5 4.5 7 10l5.5 5.5" />
               </svg>
             </button>
             <div className={`flex items-center gap-2 ${sheetPage === "context" ? "invisible" : ""}`}>
@@ -1134,37 +1131,21 @@ export default function MarketScreen({
                   aria-pressed={bookmarked}
                   title={bookmarked ? "Remove bookmark" : "Add bookmark"}
                   onClick={onToggleBookmark}
-                  className="grid size-10 place-items-center rounded-full bg-black/[0.06] text-black backdrop-blur-md transition-transform active:scale-95"
+                  className={MARKET_HEADER_BUTTON}
                 >
-                  <BookmarkIcon filled={bookmarked} className="size-5" />
+                  <svg {...MARKET_HEADER_ICON} fill={bookmarked ? "currentColor" : "none"}>
+                    <path d="M6 2.5h8a2 2 0 0 1 2 2v12a1 1 0 0 1-1.65.76L10 13.6l-4.35 3.66A1 1 0 0 1 4 16.5v-12a2 2 0 0 1 2-2Z" />
+                  </svg>
                 </button>
               )}
               <button
                 type="button"
                 aria-label="Share"
-                className="flex size-10 items-center justify-center rounded-full bg-black/[0.06] text-black backdrop-blur-md"
+                className={MARKET_HEADER_BUTTON}
               >
-                <svg
-                  viewBox="0 0 20 20"
-                  width={18}
-                  height={18}
-                  className="size-[18px]"
-                  fill="none"
-                  aria-hidden
-                >
-                  <path
-                    d="M11 4h5v5M16 4 9 11"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M15 11.5V15a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 15V7A1.5 1.5 0 0 1 5.5 5.5H9"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
+                <svg {...MARKET_HEADER_ICON}>
+                  <path d="M10 12V2.5m-3 3 3-3 3 3" />
+                  <path d="M6.5 8H5a1.5 1.5 0 0 0-1.5 1.5V16A1.5 1.5 0 0 0 5 17.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 15 8h-1.5" />
                 </svg>
               </button>
             </div>
