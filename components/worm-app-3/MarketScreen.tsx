@@ -25,6 +25,7 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
 import {
   SHEET_BACKDROP_CLASS,
@@ -1144,10 +1145,7 @@ export default function MarketScreen({
                 aria-label="Share"
                 className={MARKET_HEADER_BUTTON}
               >
-                <svg {...MARKET_HEADER_ICON}>
-                  <path d="M10 12.5v-10M6.5 6l3.5-3.5L13.5 6" />
-                  <path d="M2.5 10.5v3.75a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3V10.5" />
-                </svg>
+                <ShareIcon />
               </button>
             </div>
           </header>

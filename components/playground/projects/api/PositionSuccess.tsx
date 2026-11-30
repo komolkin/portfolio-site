@@ -5,6 +5,7 @@ import { accentPair } from "glimm";
 import type { GlimmScopeProps } from "glimm/react";
 import { allo, instrumentSans } from "@/lib/fonts";
 import CloseIcon from "@/components/worm-app-3/CloseIcon";
+import ShareIcon from "@/components/worm-app-3/ShareIcon";
 import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 
 export const positionSuccessSweep = {
@@ -172,8 +173,9 @@ export default function PositionSuccess({
             <button
               type="button"
               onClick={onShare}
-              className={`mx-auto flex h-[52px] w-[min(100%,220px)] items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,colors] duration-150 ease-out active:scale-[0.94] ${light ? "bg-black text-white hover:bg-black/90" : "bg-white text-black hover:bg-white/90"}`}
+              className={`mx-auto flex h-[52px] w-[min(100%,220px)] items-center justify-center gap-2 rounded-[18px] text-[16px] font-semibold transition-[transform,colors] duration-150 ease-out active:scale-[0.94] ${light ? "bg-black text-white hover:bg-black/90" : "bg-white text-black hover:bg-white/90"}`}
             >
+              <ShareIcon className="size-5 shrink-0" />
               {shareLabel}
             </button>
             {shareNote && (

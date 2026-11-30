@@ -40,6 +40,8 @@ import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import ProfileTab, { type ClosedPosition } from "./ProfileTab";
+import StoryPublicProfile from "./StoryPublicProfile";
+import { SHEET_EXIT_EASE } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
 import { MARKET_COLORS } from "./marketColors";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
@@ -1511,15 +1513,18 @@ function PredictionStories({
   const [viewed, setViewed] = useState<string[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [manuallyPaused, setManuallyPaused] = useState(false);
+  const [profilePage, setProfilePage] = useState<"story" | "profile" | "returning">("story");
   const [openingMask, setOpeningMask] = useState<[string, string] | null>(null);
   const [direction, setDirection] = useState(1);
   const reducedMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const storyContentRef = useRef<HTMLDivElement>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement | null>(null);
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
   const market = active && MARKETS.find((item) => item.id === active.prediction.marketId);
   const position = market ? positions[market.id] : undefined;
-  const playbackPaused = paused || manuallyPaused;
+  const profileCoveringStory = profilePage !== "story";
+  const playbackPaused = paused || manuallyPaused || profileCoveringStory;
   const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
 
   useEffect(() => {
@@ -1538,9 +1543,17 @@ function PredictionStories({
     if (activeIndex !== null && dialog && !dialog.open) dialog.showModal();
   }, [activeIndex]);
 
-  useEffect(() => {
-    if (storyContentRef.current) storyContentRef.current.inert = paused;
-  }, [paused]);
+  useLayoutEffect(() => {
+    if (storyContentRef.current) storyContentRef.current.inert = paused || profileCoveringStory;
+    if (!paused && !profileCoveringStory && profileTriggerRef.current) {
+      profileTriggerRef.current.focus({ preventScroll: true });
+      profileTriggerRef.current = null;
+    }
+  }, [activeIndex, paused, profileCoveringStory]);
+
+  const closePublicProfile = () => {
+    setProfilePage((current) => current === "profile" ? "returning" : current);
+  };
 
   function openStory(index: number, automatic = false) {
     const { marketId } = PREDICTION_STORIES[index].prediction;
@@ -1606,17 +1619,20 @@ function PredictionStories({
 
       <dialog
         ref={dialogRef}
-        aria-label="Prediction Stories"
+        aria-label={profileCoveringStory && active ? `${active.user.name}’s profile` : "Prediction Stories"}
         onClose={() => {
           setActiveIndex(null);
           setManuallyPaused(false);
           setOpeningMask(null);
+          setProfilePage("story");
+          profileTriggerRef.current = null;
         }}
         onCancel={(event) => {
-          if (paused) event.preventDefault();
+          if (paused || profileCoveringStory) event.preventDefault();
+          if (profileCoveringStory) closePublicProfile();
         }}
         onKeyDown={(event) => {
-          if (paused || activeIndex === null) return;
+          if (paused || profileCoveringStory || activeIndex === null) return;
           if (event.key === "ArrowLeft" && activeIndex > 0) openStory(activeIndex - 1);
           if (event.key === "ArrowRight" && activeIndex < PREDICTION_STORIES.length - 1) {
             openStory(activeIndex + 1);
@@ -1629,7 +1645,11 @@ function PredictionStories({
             ref={storyContentRef}
             className="relative h-full bg-black"
             initial={!reducedMotion && openingMask ? { clipPath: openingMask[0], opacity: 0.6 } : false}
-            animate={{ clipPath: openingMask?.[1] ?? "none", opacity: 1 }}
+            animate={{
+              clipPath: openingMask?.[1] ?? "none",
+              x: profilePage === "profile" && !reducedMotion ? "-24%" : "0%",
+              opacity: profilePage === "profile" ? 0.72 : 1,
+            }}
             transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
           >
             <div
@@ -1686,17 +1706,26 @@ function PredictionStories({
                         className="object-cover opacity-60"
                       />
                       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95" />
-                      <div className="relative flex h-11 items-center gap-3 pr-[104px]">
+                      <button
+                        type="button"
+                        aria-label={`View ${active.user.name}’s profile`}
+                        onClick={(event) => {
+                          hapticTap();
+                          profileTriggerRef.current = event.currentTarget;
+                          setProfilePage("profile");
+                        }}
+                        className="relative flex h-11 w-fit max-w-[calc(100%-104px)] shrink-0 items-center gap-3 rounded-full text-left transition-transform active:scale-95"
+                      >
                         <Image
                           src={`/worm-app-3/stories/${active.user.avatar}.webp`}
                           alt=""
                           width={36}
                           height={36}
                           unoptimized
-                          className="size-9 rounded-full object-cover"
+                          className="size-9 shrink-0 rounded-full object-cover"
                         />
-                        <p className="min-w-0 flex-1 truncate text-[16px] font-semibold">{active.user.name} predicted</p>
-                      </div>
+                        <span className="min-w-0 truncate text-[16px] font-semibold">{active.user.name} predicted</span>
+                      </button>
                       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
                         <h2 className="text-balance text-[30px] font-semibold leading-tight">{market.question}</h2>
                         <OutcomeSticker label={active.prediction.outcome} size="xl" />
@@ -1760,6 +1789,36 @@ function PredictionStories({
             <button type="button" aria-label="Next story" disabled={activeIndex === PREDICTION_STORIES.length - 1} onClick={() => openStory(activeIndex + 1)} className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden" />
           </motion.div>
         )}
+        <AnimatePresence onExitComplete={() => {
+          setProfilePage((current) => current === "returning" ? "story" : current);
+        }}>
+          {profilePage === "profile" && active && (
+            <motion.section
+              key={active.user.name}
+              aria-label={`${active.user.name}’s public profile`}
+              className="absolute inset-0 z-30 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))]"
+              initial={reducedMotion ? false : { x: "100%" }}
+              animate={{ x: "0%" }}
+              exit={{ x: "100%" }}
+              transition={{ duration: reducedMotion ? 0 : 0.36, ease: SHEET_EXIT_EASE }}
+            >
+              <StoryPublicProfile
+                name={active.user.name}
+                avatar={`/worm-app-3/stories/${active.user.avatar}.webp`}
+                predictions={active.user.predictions.flatMap((prediction) => {
+                  const item = MARKETS.find(({ id }) => id === prediction.marketId);
+                  return item ? [{
+                    id: item.id,
+                    question: item.question,
+                    image: item.thumb,
+                    outcome: prediction.outcome,
+                  }] : [];
+                })}
+                onBack={closePublicProfile}
+              />
+            </motion.section>
+          )}
+        </AnimatePresence>
       </dialog>
       <style>{`
         @media (prefers-reduced-motion: no-preference) {
