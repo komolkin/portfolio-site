@@ -1360,7 +1360,7 @@ function MarketCard({
                 chrome ? "text-white/65" : "text-black/40"
               }`}
             >
-              {market.match?.title ?? market.category}
+              {market.category}
             </p>
             <h2
               className={`mt-0.5 text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] ${
@@ -2532,7 +2532,9 @@ export default function MainFeed({
   const showingSearch = activeTab === "search";
   const showingBookmarks = activeTab === "bookmarks";
   const showingProfile = activeTab === "profile";
-  const feedMarkets = showingSearch ? searchResults : showingBookmarks ? bookmarkedMarkets : visibleMarkets;
+  const feedMarkets = showingSearch
+    ? searchResults
+    : showingBookmarks ? (isSignedIn ? bookmarkedMarkets : []) : visibleMarkets;
 
   useLayoutEffect(() => {
     if (feedRef.current) feedRef.current.scrollTop = tabScrollPositions.current[activeTab];
@@ -2586,14 +2588,25 @@ export default function MainFeed({
   const closeMarketPage = useCallback(() => setOpenMarket(null), []);
   const closePositions = useCallback(() => setPositionsOpen(false), []);
 
-  const toggleBookmark = (marketId: string) => {
-    hapticTap();
-    const removing = bookmarkedIds?.includes(marketId);
+  const saveBookmark = (marketId: string) => {
     setBookmarkedIds((current) => {
       const ids = current ?? [];
-      return ids.includes(marketId) ? ids.filter((id) => id !== marketId) : [marketId, ...ids];
+      return ids.includes(marketId) ? ids : [marketId, ...ids];
     });
-    if (!removing) showBookmarkToast("Market added to Bookmarks");
+    if (!bookmarkedIds?.includes(marketId)) showBookmarkToast("Market added to Bookmarks");
+  };
+
+  const toggleBookmark = (marketId: string) => {
+    if (!isSignedIn) {
+      onOpenSignIn(() => saveBookmark(marketId));
+      return;
+    }
+    hapticTap();
+    if (bookmarkedIds?.includes(marketId)) {
+      setBookmarkedIds((current) => current?.filter((id) => id !== marketId) ?? []);
+    } else {
+      saveBookmark(marketId);
+    }
   };
 
   const closeTrade = useCallback(() => {
@@ -2904,8 +2917,21 @@ export default function MainFeed({
       {showingBookmarks && feedMarkets.length === 0 && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center px-5 text-center">
           <div className="flex flex-col items-center">
-            <h2 className="text-lg font-semibold">No bookmarks yet</h2>
-            <p className="mt-1.5 text-sm text-black/55">Bookmark a market to find it here later.</p>
+            <h2 className="text-lg font-semibold">
+              {isSignedIn ? "No bookmarks yet" : "Sign in to see your bookmarks"}
+            </h2>
+            {isSignedIn ? (
+              <p className="mt-1.5 text-sm text-black/55">Bookmark a market to find it here later.</p>
+            ) : (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => onOpenSignIn()}
+                className="pointer-events-auto mt-4 flex h-[52px] w-full max-w-[220px] items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94]"
+              >
+                Sign in
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -2994,7 +3020,7 @@ export default function MainFeed({
           <MarketScreen
             key={openMarket.id}
             covered={Boolean(tradeFlow || comboOpen)}
-            bookmarked={bookmarkedIds?.includes(openMarket.id)}
+            bookmarked={isSignedIn && bookmarkedIds?.includes(openMarket.id)}
             onToggleBookmark={() => toggleBookmark(openMarket.id)}
             market={openMarketScreen.market}
             pick={openMarketScreen.pick}
@@ -3020,7 +3046,7 @@ export default function MainFeed({
       </AnimatePresence>
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
-      <TopToast message={bookmarkToast} />
+      <TopToast message={isSignedIn ? bookmarkToast : null} />
     </div>
   );
 }

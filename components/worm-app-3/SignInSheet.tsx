@@ -64,7 +64,7 @@ export default function SignInSheet({
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: exitTransition }}
             transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
-            className="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto rounded-t-[38px] bg-white px-5 pb-[max(2.75rem,env(safe-area-inset-bottom))] pt-2.5"
+            className="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto rounded-t-[38px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5"
           >
             <button
               type="button"
@@ -131,6 +131,13 @@ export default function SignInSheet({
               )}
             </form>
             {signInStatus && <p role="status" className="mt-3 text-center text-sm text-black/65">{signInStatus}</p>}
+            <p className="mt-4 text-center text-[11px] leading-[1.45] text-black/40">
+              By continuing, you agree to our
+              <br />
+              <span className="font-semibold text-black">Terms of Service</span>{" "}
+              and{" "}
+              <span className="font-semibold text-black">Privacy Policy</span>
+            </p>
           </motion.section>
         )}
       </AnimatePresence>

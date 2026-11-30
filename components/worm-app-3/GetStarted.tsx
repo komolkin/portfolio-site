@@ -50,22 +50,6 @@ export default function GetStarted({
         >
           I already have an account
         </motion.button>
-        <motion.p
-          className="pointer-events-auto pb-1 text-center text-[11px] leading-[1.45] text-black/40"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4, delay: 0.4 }}
-        >
-          By continuing, you agree to our
-          <br />
-          <button type="button" className="font-semibold text-black">
-            Terms of Service
-          </button>{" "}
-          and{" "}
-          <button type="button" className="font-semibold text-black">
-            Privacy Policy
-          </button>
-        </motion.p>
       </div>
     </div>
   );
