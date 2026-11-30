@@ -25,6 +25,7 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
 import {
@@ -528,6 +529,7 @@ export type MarketScreenPick = {
   video?: string;
   /** Live games use ¢ trade pills; upcoming uses circle + combo buttons. */
   live?: boolean;
+  match?: FootballMatch;
   context?: MarketContextItem[];
   options: MarketScreenOption[];
   crypto?: {
@@ -1298,6 +1300,11 @@ export default function MarketScreen({
             <p className="mt-0.5 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-black">
               {pick.title}
             </p>
+            {pick.match && (
+              <div className="mt-7">
+                <MatchScoreboard match={pick.match} />
+              </div>
+            )}
             {pick.crypto ? (
               <p className="mt-2 text-[14px] text-black/45">
                 {pick.crypto.price} · {pick.crypto.delta} {pick.crypto.deltaHint}
@@ -1471,7 +1478,9 @@ export default function MarketScreen({
           </div>
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
-            {market.kind === "sports"
+            {pick.match
+              ? "This market resolves to Yes if Coventry City win in regulation time, including stoppage time, and No if Ipswich Town win or the match ends in a draw."
+              : market.kind === "sports"
               ? `This market resolves to the side that wins. ${pick.title}. Overtime and series maps count.`
               : market.kind === "topic"
                 ? `This market resolves to the listed date if the event occurs by then, otherwise later outcomes.`

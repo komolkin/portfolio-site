@@ -9,6 +9,7 @@ import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import { getPositionTotals, OpenPositionList, type PlacedCombo, type PositionRow } from "./PositionsSheet";
+import type { FollowListKind } from "./ProfileFollowSheet";
 
 export type ClosedPosition = {
   id: number;
@@ -29,7 +30,7 @@ type Page = "profile" | "settings" | "edit";
 
 const initialProfile: Profile = { name: "Nass", username: "nass" };
 const profileAvatar = "/worm-app-3/stories/1.webp";
-const followingCount = 8;
+const countFormat = new Intl.NumberFormat("en-US");
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const signedDollarFormat = { ...dollarFormat, signDisplay: "always" } as const;
 const dollars = new Intl.NumberFormat("en-US", dollarFormat);
@@ -88,6 +89,9 @@ export default function ProfileTab({
   positions,
   combos,
   closedPositions,
+  followerCount,
+  followingCount,
+  onOpenFollowList,
   onDeposit,
   onOpenPosition,
   onSignOut,
@@ -98,6 +102,9 @@ export default function ProfileTab({
   positions: PositionRow[];
   combos: PlacedCombo[];
   closedPositions: ClosedPosition[];
+  followerCount: number;
+  followingCount: number;
+  onOpenFollowList: (kind: FollowListKind) => void;
   onDeposit: () => void;
   onOpenPosition: (marketId: string) => void;
   onSignOut: () => void;
@@ -184,8 +191,12 @@ export default function ProfileTab({
           {inviteStatus && <p role="status" className="mt-2 text-right text-xs text-black/55">{inviteStatus}</p>}
           <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">@{profile.username}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
-            <p><span className="font-semibold text-black">1,204</span> Followers</p>
-            <p><span className="font-semibold text-black">{followingCount}</span> Following</p>
+            <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">
+              <span className="font-semibold text-black">{countFormat.format(followerCount)}</span> Followers
+            </button>
+            <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("following")} className="transition-transform active:scale-95">
+              <span className="font-semibold text-black">{countFormat.format(followingCount)}</span> Following
+            </button>
           </div>
         </header>
 

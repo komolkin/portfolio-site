@@ -1,0 +1,112 @@
+"use client";
+
+import { useId, useLayoutEffect, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import Image from "next/image";
+import CloseIcon from "./CloseIcon";
+import {
+  SHEET_BACKDROP_CLASS,
+  SHEET_BACKDROP_ENTER_SECONDS,
+  SHEET_ENTER_SPRING,
+  SHEET_EXIT_TRANSITION,
+  SHEET_INSTANT_TRANSITION,
+} from "./sheetMotion";
+
+export type FollowListKind = "followers" | "following";
+export type FollowListPerson = { name: string; avatar: string };
+
+export default function ProfileFollowSheet({
+  kind,
+  people,
+  onClose,
+  followingEmptyText = "You’re not following anyone yet.",
+}: {
+  kind: FollowListKind | null;
+  people: readonly FollowListPerson[];
+  onClose: () => void;
+  followingEmptyText?: string;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const reducedMotion = useReducedMotion();
+  const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
+  const title = kind === "following" ? "Following" : "Followers";
+  const titleId = useId();
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (kind && dialog && !dialog.open) {
+      dialog.showModal();
+      closeButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [kind]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 text-black backdrop:bg-transparent"
+    >
+      <AnimatePresence onExitComplete={() => {
+        if (!kind) dialogRef.current?.close();
+      }}>
+        {kind && (
+          <motion.div
+            key="backdrop"
+            aria-hidden="true"
+            className={`absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: exitTransition }}
+            transition={{ duration: reducedMotion ? 0 : SHEET_BACKDROP_ENTER_SECONDS, ease: "easeOut" }}
+            onClick={onClose}
+          />
+        )}
+        {kind && (
+          <motion.section
+            key="panel"
+            initial={reducedMotion ? false : { y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%", transition: exitTransition }}
+            transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
+            className="absolute inset-x-0 bottom-0 flex h-[80%] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
+          >
+            <header className="relative shrink-0 px-5 pb-5 pt-2 text-center">
+              <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
+              <h2 id={titleId} className="mt-4 text-[17px] font-semibold">{title}</h2>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                aria-label={`Close ${title.toLowerCase()}`}
+                onClick={onClose}
+                className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
+              >
+                <CloseIcon />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))]">
+              {people.length ? (
+                <ul className="divide-y divide-black/[0.06]">
+                  {people.map(({ avatar, name }) => (
+                    <li key={name} className="flex items-center gap-3 py-3">
+                      <Image src={`/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
+                      <span className="min-w-0 truncate text-sm font-semibold">@{name.toLowerCase()}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="grid h-full place-items-center text-center text-sm text-black/50">
+                  {kind === "following" ? followingEmptyText : "No followers yet."}
+                </div>
+              )}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </dialog>
+  );
+}

@@ -40,7 +40,9 @@ import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import ProfileTab, { type ClosedPosition } from "./ProfileTab";
+import ProfileFollowSheet, { type FollowListKind } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
+import TopToast, { useTopToast } from "./TopToast";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
 import { MARKET_COLORS } from "./marketColors";
@@ -58,6 +60,7 @@ import MarketScreen, {
   type MarketScreenPick,
 } from "./MarketScreen";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import {
   cashOutValue,
   MIN_POSITION_STAKE,
@@ -100,6 +103,7 @@ type Market = {
   video?: string;
   /** Optional full-bleed still — same immersive chrome as video. */
   backdrop?: string;
+  match?: FootballMatch;
   yesPercent: number;
   /** Optional social proof under Yes/No — omit on quieter cards. */
   social?: string;
@@ -155,6 +159,22 @@ const FEED_CATEGORIES: FeedCategory[] = [
 ];
 
 const MARKETS: Market[] = [
+  {
+    id: "coventry-ipswich",
+    category: "English Premier League",
+    topic: "sports",
+    question: "Will Coventry City beat Ipswich Town?",
+    thumb: "/worm-app-3/logos/coventry-city.png",
+    match: {
+      title: "Coventry City FC vs. Ipswich Town FC",
+      home: { name: "Coventry City FC", logo: "/worm-app-3/logos/coventry-city.png" },
+      away: { name: "Ipswich Town FC", logo: "/worm-app-3/logos/ipswich-town.png" },
+      kickoff: "2026-12-01T20:00:00Z",
+      kickoffLabel: "1 Dec · 20:00 GMT",
+      scoreUrl: "/api/worm-app-3/coventry-ipswich-score",
+    },
+    yesPercent: 44,
+  },
   {
     id: "margaret-qualley-bond",
     category: "Film",
@@ -453,8 +473,9 @@ function toMarketScreenData(market: Market): {
     pick: {
       id: market.id,
       title: market.question,
-      background: market.backdrop ?? market.thumb,
+      background: market.match ? undefined : market.backdrop ?? market.thumb,
       video: market.video,
+      match: market.match,
       options: [
         {
           id: `${market.id}-Yes`,
@@ -490,7 +511,7 @@ function toTradeMarket(market: Market): PolymarketMarketData {
     closesAt: null,
     isResolved: false,
     price24hChange: null,
-    eventTitle: market.category,
+    eventTitle: market.match?.title ?? market.category,
     groupItemTitle: null,
   };
 }
@@ -1321,7 +1342,7 @@ function MarketCard({
         </AnimatePresence>
 
         <div className="relative z-[2] flex min-w-0 items-start gap-3">
-          {!chrome ? (
+          {!chrome && !market.match ? (
             <div className="relative size-[72px] shrink-0 overflow-hidden rounded-[10px]">
               <Image
                 src={market.thumb}
@@ -1339,7 +1360,7 @@ function MarketCard({
                 chrome ? "text-white/65" : "text-black/40"
               }`}
             >
-              {market.category}
+              {market.match?.title ?? market.category}
             </p>
             <h2
               className={`mt-0.5 text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] ${
@@ -1350,6 +1371,12 @@ function MarketCard({
             </h2>
           </div>
         </div>
+
+        {market.match && (
+          <div className="relative z-[2] my-10">
+            <MatchScoreboard match={market.match} />
+          </div>
+        )}
 
         {chrome && !position ? (
           <div
@@ -1388,14 +1415,14 @@ function MarketCard({
               exit={{ opacity: 0, y: 6 }}
               transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             >
-              {!chrome ? (
+              {!chrome && !market.match ? (
                 <div className="relative z-[2] mb-2 mt-6">
                   <ChanceGauge percent={gaugePercent} />
                 </div>
               ) : null}
               <div
                 className={`relative z-[2] grid grid-cols-2 gap-2.5 ${
-                  chrome ? "mt-auto" : "mt-8"
+                  chrome || market.match ? "mt-auto" : "mt-8"
                 }`}
               >
                 <button
@@ -1464,49 +1491,61 @@ function MarketCard({
 }
 
 const STORY_USERS = [
-  { name: "Nass", avatar: "1", predictions: [
+  { name: "Nass", avatar: "1", follows: [], predictions: [
     { marketId: "nvidia-ceo", outcome: "Yes" },
     { marketId: "scotus-ai", outcome: "Yes" },
   ] },
-  { name: "Tanya", avatar: "6", predictions: [
+  { name: "Tanya", avatar: "6", follows: ["1", "leen", "2"], predictions: [
     { marketId: "fed-cut", outcome: "Yes" },
   ] },
-  { name: "Leen", avatar: "leen", predictions: [
+  { name: "Leen", avatar: "leen", follows: ["1", "6", "4"], predictions: [
     { marketId: "openai-ipo", outcome: "Yes" },
     { marketId: "midterm-turnout", outcome: "No" },
     { marketId: "met-gala-theme", outcome: "Yes" },
   ] },
-  { name: "Maya", avatar: "2", predictions: [
+  { name: "Maya", avatar: "2", follows: ["1", "leen", "3"], predictions: [
     { marketId: "lakers-celtics", outcome: "No" },
     { marketId: "grammys-album", outcome: "Yes" },
   ] },
-  { name: "Sam", avatar: "3", predictions: [
+  { name: "Sam", avatar: "3", follows: ["1", "2", "5"], predictions: [
     { marketId: "btc-100k", outcome: "Yes" },
     { marketId: "netflix-top-title", outcome: "No" },
   ] },
-  { name: "Priya", avatar: "4", predictions: [
+  { name: "Priya", avatar: "4", follows: ["1", "6", "3"], predictions: [
     { marketId: "eth-5k", outcome: "Yes" },
     { marketId: "spotify-global-1", outcome: "Yes" },
   ] },
-  { name: "Jordan", avatar: "5", predictions: [
+  { name: "Jordan", avatar: "5", follows: ["1", "leen", "4"], predictions: [
     { marketId: "nba-hawks", outcome: "No" },
     { marketId: "stranger-things-finale", outcome: "Yes" },
   ] },
 ] as const;
 
+function storyFollowers(avatar: string) {
+  return STORY_USERS.filter(({ follows }) => follows.some((id) => id === avatar));
+}
+
+const PROFILE_AVATAR = STORY_USERS[0].avatar;
+const PROFILE_FOLLOWERS = storyFollowers(PROFILE_AVATAR);
+const VIEWER = { name: "You", avatar: PROFILE_AVATAR };
 const PREDICTION_STORIES = STORY_USERS.flatMap((user) =>
   user.predictions.map((prediction, cardIndex) => ({ user, prediction, cardIndex })),
 );
 const STORY_DURATION_SECONDS = 8;
 
 const VIEWED_STORIES_KEY = "worm-app-3:viewed-prediction-stories";
+const FOLLOWED_PROFILES_KEY = "worm-app-3:followed-story-profiles";
 
 function PredictionStories({
+  followedProfiles,
   onPredict,
+  onToggleFollow,
   paused,
   positions,
 }: {
+  followedProfiles: readonly string[];
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
+  onToggleFollow: (avatar: string) => void;
   paused: boolean;
   positions: Readonly<Partial<Record<string, PlacedPosition>>>;
 }) {
@@ -1521,6 +1560,8 @@ function PredictionStories({
   const storyContentRef = useRef<HTMLDivElement>(null);
   const profileTriggerRef = useRef<HTMLButtonElement | null>(null);
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
+  const activeUser = active?.user;
+  const isFollowing = activeUser ? followedProfiles.includes(activeUser.avatar) : false;
   const market = active && MARKETS.find((item) => item.id === active.prediction.marketId);
   const position = market ? positions[market.id] : undefined;
   const profileCoveringStory = profilePage !== "story";
@@ -1621,7 +1662,8 @@ function PredictionStories({
       <dialog
         ref={dialogRef}
         aria-label={profileCoveringStory && active ? `${active.user.name}’s profile` : "Prediction Stories"}
-        onClose={() => {
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
           setActiveIndex(null);
           setManuallyPaused(false);
           setOpeningMask(null);
@@ -1629,6 +1671,7 @@ function PredictionStories({
           profileTriggerRef.current = null;
         }}
         onCancel={(event) => {
+          if (event.target !== event.currentTarget) return;
           if (paused || profileCoveringStory) event.preventDefault();
           if (profileCoveringStory) closePublicProfile();
         }}
@@ -1802,10 +1845,10 @@ function PredictionStories({
         <AnimatePresence onExitComplete={() => {
           setProfilePage((current) => current === "returning" ? "story" : current);
         }}>
-          {profilePage === "profile" && active && (
+          {profilePage === "profile" && activeUser && (
             <motion.section
-              key={active.user.name}
-              aria-label={`${active.user.name}’s public profile`}
+              key={activeUser.name}
+              aria-label={`${activeUser.name}’s public profile`}
               className="absolute inset-0 z-30 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))]"
               initial={reducedMotion ? false : { x: "100%" }}
               animate={{ x: "0%" }}
@@ -1813,9 +1856,15 @@ function PredictionStories({
               transition={{ duration: reducedMotion ? 0 : 0.36, ease: SHEET_EXIT_EASE }}
             >
               <StoryPublicProfile
-                name={active.user.name}
-                avatar={`/worm-app-3/stories/${active.user.avatar}.webp`}
-                predictions={active.user.predictions.flatMap((prediction) => {
+                name={activeUser.name}
+                avatar={`/worm-app-3/stories/${activeUser.avatar}.webp`}
+                followers={[...storyFollowers(activeUser.avatar), ...(isFollowing ? [VIEWER] : [])]}
+                following={STORY_USERS.filter(({ avatar }) => activeUser.avatar === PROFILE_AVATAR
+                  ? followedProfiles.includes(avatar)
+                  : activeUser.follows.some((id) => id === avatar))}
+                isFollowing={isFollowing}
+                onToggleFollow={() => onToggleFollow(activeUser.avatar)}
+                predictions={activeUser.predictions.flatMap((prediction) => {
                   const item = MARKETS.find(({ id }) => id === prediction.marketId);
                   return item ? [{
                     id: item.id,
@@ -2337,14 +2386,44 @@ export default function MainFeed({
   const addDeposit = (amount: number) => setBalance((current) => current + amount);
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [profileDepositOpen, setProfileDepositOpen] = useState(false);
+  const [profileFollowList, setProfileFollowList] = useState<FollowListKind | null>(null);
+  const [followedProfiles, setFollowedProfiles] = useState<string[] | null>(null);
+  const profileFollowing = STORY_USERS.filter(({ avatar }) => followedProfiles?.includes(avatar));
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
-  const [bookmarkToastVisible, setBookmarkToastVisible] = useState(false);
-  const bookmarkToastTimer = useRef<number | null>(null);
+  const { message: bookmarkToast, showToast: showBookmarkToast } = useTopToast();
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPosition[]>([]);
   const nextComboId = useRef(0);
+
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(FOLLOWED_PROFILES_KEY) ?? "[]");
+      setFollowedProfiles(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : []);
+    } catch {
+      setFollowedProfiles([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (followedProfiles === null) return;
+    try {
+      localStorage.setItem(FOLLOWED_PROFILES_KEY, JSON.stringify(followedProfiles));
+    } catch {
+      // Follows still work for the current session.
+    }
+  }, [followedProfiles]);
+
+  function toggleFollow(avatar: string) {
+    hapticTap();
+    setFollowedProfiles((current) => {
+      const profiles = current ?? [];
+      return profiles.includes(avatar)
+        ? profiles.filter((id) => id !== avatar)
+        : [...profiles, avatar];
+    });
+  }
 
   useEffect(() => {
     try {
@@ -2363,10 +2442,6 @@ export default function MainFeed({
       // Bookmarks still work for the current session.
     }
   }, [bookmarkedIds]);
-
-  useEffect(() => () => {
-    if (bookmarkToastTimer.current !== null) window.clearTimeout(bookmarkToastTimer.current);
-  }, []);
 
   const bookmarkedMarkets = useMemo(() => (bookmarkedIds ?? []).flatMap((id) => {
     const market = MARKETS.find((entry) => entry.id === id);
@@ -2448,7 +2523,9 @@ export default function MainFeed({
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(
     () => query ? MARKETS.filter((market) =>
-      market.question.toLowerCase().includes(query) || market.category.toLowerCase().includes(query),
+      market.question.toLowerCase().includes(query) ||
+      market.category.toLowerCase().includes(query) ||
+      market.match?.title.toLowerCase().includes(query),
     ) : [],
     [query],
   );
@@ -2516,14 +2593,7 @@ export default function MainFeed({
       const ids = current ?? [];
       return ids.includes(marketId) ? ids.filter((id) => id !== marketId) : [marketId, ...ids];
     });
-    if (removing) return;
-
-    setBookmarkToastVisible(true);
-    if (bookmarkToastTimer.current !== null) window.clearTimeout(bookmarkToastTimer.current);
-    bookmarkToastTimer.current = window.setTimeout(() => {
-      bookmarkToastTimer.current = null;
-      setBookmarkToastVisible(false);
-    }, 2600);
+    if (!removing) showBookmarkToast("Market added to Bookmarks");
   };
 
   const closeTrade = useCallback(() => {
@@ -2682,6 +2752,7 @@ export default function MainFeed({
         referralCode="worm"
         maxAmount={balance}
         depositBalance={balance}
+        depositButtonLabel="Add cash"
         onDepositComplete={addDeposit}
         theme="light"
         sheetHeight={MARKET_SHEET_HEIGHT}
@@ -2749,6 +2820,9 @@ export default function MainFeed({
                 positions={positionRows}
                 combos={placedCombos}
                 closedPositions={closedPositions}
+                followerCount={PROFILE_FOLLOWERS.length}
+                followingCount={profileFollowing.length}
+                onOpenFollowList={setProfileFollowList}
                 onSignOut={() => {
                   switchFeedTab("home");
                   onSignOut();
@@ -2774,7 +2848,9 @@ export default function MainFeed({
               ) : (
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
+                    followedProfiles={followedProfiles ?? []}
                     onPredict={openTrade}
+                    onToggleFollow={toggleFollow}
                     paused={Boolean(tradeFlow?.storyDialog)}
                     positions={positions}
                   />
@@ -2862,6 +2938,12 @@ export default function MainFeed({
         </div>
       )}
 
+      <ProfileFollowSheet
+        kind={profileFollowList}
+        people={profileFollowList === "following" ? profileFollowing : PROFILE_FOLLOWERS}
+        onClose={() => setProfileFollowList(null)}
+      />
+
       <ComboSheet
         open={comboOpen}
         picks={comboPicks}
@@ -2938,24 +3020,7 @@ export default function MainFeed({
       </AnimatePresence>
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
-      <div
-        role="status"
-        className="pointer-events-none absolute inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[60] flex justify-center px-5"
-      >
-        <AnimatePresence>
-          {bookmarkToastVisible && (
-            <motion.p
-              className="rounded-full bg-black px-4 py-2.5 text-center text-sm font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.2)]"
-              initial={reducedMotion ? false : { opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: reducedMotion ? 0 : -8 }}
-              transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
-            >
-              Market added to Bookmarks
-            </motion.p>
-          )}
-        </AnimatePresence>
-      </div>
+      <TopToast message={bookmarkToast} />
     </div>
   );
 }

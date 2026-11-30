@@ -1,9 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import { OutcomeSticker } from "./OutcomeSticker";
+import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
+import TopToast, { useTopToast } from "./TopToast";
+
+const counts = new Intl.NumberFormat("en-US");
 
 export type PublicPrediction = {
   id: string;
@@ -15,15 +19,25 @@ export type PublicPrediction = {
 export default function StoryPublicProfile({
   name,
   avatar,
+  followers,
+  following,
+  isFollowing,
   predictions,
+  onToggleFollow,
   onBack,
 }: {
   name: string;
   avatar: string;
+  followers: readonly FollowListPerson[];
+  following: readonly FollowListPerson[];
+  isFollowing: boolean;
   predictions: PublicPrediction[];
+  onToggleFollow: () => void;
   onBack: () => void;
 }) {
   const backButtonRef = useRef<HTMLButtonElement>(null);
+  const { message, showToast } = useTopToast();
+  const [followList, setFollowList] = useState<FollowListKind | null>(null);
 
   useLayoutEffect(() => {
     backButtonRef.current?.focus({ preventScroll: true });
@@ -45,8 +59,29 @@ export default function StoryPublicProfile({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(24px,env(safe-area-inset-bottom))]">
         <div className="-mx-4 border-b border-black/[0.08] px-4 pb-5 pt-4">
-          <Image src={avatar} alt="" width={76} height={76} className="size-[76px] rounded-full object-cover" />
+          <div className="flex items-start justify-between gap-3">
+            <Image src={avatar} alt="" width={76} height={76} className="size-[76px] rounded-full object-cover" />
+            <button
+              type="button"
+              aria-pressed={isFollowing}
+              onClick={() => {
+                onToggleFollow();
+                showToast(`${isFollowing ? "Unfollowed" : "Followed"} @${name.toLowerCase()}`);
+              }}
+              className={`h-[42px] min-w-[104px] rounded-[15px] px-4 text-[15px] font-semibold transition-[background-color,color,transform] motion-safe:active:scale-95 ${isFollowing ? "bg-black/[0.08] text-black" : "bg-black text-white"}`}
+            >
+              {isFollowing ? "Following" : "Follow"}
+            </button>
+          </div>
           <h1 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight">@{name.toLowerCase()}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
+            <button type="button" aria-haspopup="dialog" onClick={() => setFollowList("followers")} className="transition-transform active:scale-95">
+              <span className="font-semibold text-black">{counts.format(followers.length)}</span> Followers
+            </button>
+            <button type="button" aria-haspopup="dialog" onClick={() => setFollowList("following")} className="transition-transform active:scale-95">
+              <span className="font-semibold text-black">{counts.format(following.length)}</span> Following
+            </button>
+          </div>
         </div>
         <section aria-labelledby="worm-story-profile-predictions" className="pt-5">
           <h2 id="worm-story-profile-predictions" className="mb-3 text-lg font-semibold">Predictions</h2>
@@ -61,6 +96,13 @@ export default function StoryPublicProfile({
           </ul>
         </section>
       </div>
+      <TopToast message={message} />
+      <ProfileFollowSheet
+        kind={followList}
+        people={followList === "following" ? following : followers}
+        onClose={() => setFollowList(null)}
+        followingEmptyText={`${name} isn’t following anyone yet.`}
+      />
     </div>
   );
 }

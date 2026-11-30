@@ -381,6 +381,7 @@ export default function TradeFlowModal({
   sheetHeight,
   onDepositComplete,
   depositBalance,
+  depositButtonLabel = "Deposit",
   onClose,
   onComplete,
   onShare,
@@ -399,6 +400,7 @@ export default function TradeFlowModal({
   sheetHeight?: CSSProperties["height"];
   onDepositComplete?: (amount: number) => void;
   depositBalance?: number;
+  depositButtonLabel?: string;
   onClose: () => void;
   onComplete: (
     trade: UserPlacedTrade,
@@ -1101,7 +1103,7 @@ export default function TradeFlowModal({
                         : "bg-white text-black hover:bg-white/90 disabled:bg-white/[0.08] disabled:text-white/40"
                     }`}
                   >
-                    {needsDeposit ? "Deposit" : amountValid
+                    {needsDeposit ? depositButtonLabel : amountValid
                       ? light
                         ? "Confirm"
                         : "Continue"

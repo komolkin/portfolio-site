@@ -1345,11 +1345,14 @@ function teamMatches(query: string, team: { name: string; abbr: string }): boole
   return nick === q || name.endsWith(` ${q}`) || q.endsWith(` ${nick}`);
 }
 
-async function fetchEspnScoreboards(): Promise<EspnBoardGame[]> {
+async function fetchEspnScoreboards(
+  scoreboards = ESPN_SCOREBOARDS,
+  signal?: AbortSignal,
+): Promise<EspnBoardGame[]> {
   const boards = await Promise.all(
-    ESPN_SCOREBOARDS.map(async ({ league, url }) => {
+    scoreboards.map(async ({ league, url }) => {
       try {
-        const res = await fetch(url, fetchNoStore);
+        const res = await fetch(url, { ...fetchNoStore, signal });
         if (!res.ok) return [] as EspnBoardGame[];
         const json = (await res.json()) as {
           events?: Array<{
@@ -1421,6 +1424,34 @@ async function fetchEspnScoreboards(): Promise<EspnBoardGame[]> {
     }),
   );
   return boards.flat();
+}
+
+export type FootballMatchScore = {
+  status: LiveGameInfo["status"];
+  clock: string;
+  home: number | null;
+  away: number | null;
+};
+
+export async function getPremierLeagueMatchScore(
+  date: string,
+  home: string,
+  away: string,
+): Promise<FootballMatchScore | null> {
+  const board = await fetchEspnScoreboards([{
+    league: "EPL",
+    url: `${ESPN_SITE_API}/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=${encodeURIComponent(date)}`,
+  }], AbortSignal.timeout(5000));
+
+  for (const game of board) {
+    const homeTeam = game.teams.find((team) => teamMatches(home, team));
+    const awayTeam = game.teams.find((team) => teamMatches(away, team));
+    if (homeTeam && awayTeam && homeTeam !== awayTeam) {
+      return { status: game.status, clock: game.clock, home: homeTeam.score, away: awayTeam.score };
+    }
+  }
+
+  return null;
 }
 
 function attachLiveGame(
