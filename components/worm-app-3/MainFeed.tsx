@@ -176,6 +176,23 @@ const MARKETS: Market[] = [
     yesPercent: 44,
   },
   {
+    id: "man-city-leeds",
+    category: "English Premier League",
+    topic: "sports",
+    question: "Will Manchester City beat Leeds United?",
+    thumb: "/worm-app-3/logos/manchester-city.png",
+    match: {
+      title: "Manchester City FC vs. Leeds United FC",
+      home: { name: "Manchester City FC", logo: "/worm-app-3/logos/manchester-city.png" },
+      away: { name: "Leeds United FC", logo: "/worm-app-3/logos/leeds-united.png" },
+      kickoff: "2026-12-02T19:30:00Z",
+      kickoffLabel: "2 Dec · 19:30 GMT",
+      scoreUrl: "/api/worm-app-3/man-city-leeds-score",
+      previewScore: { home: 2, away: 1 },
+    },
+    yesPercent: 76,
+  },
+  {
     id: "margaret-qualley-bond",
     category: "Film",
     topic: "culture",

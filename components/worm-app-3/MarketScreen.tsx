@@ -1479,7 +1479,7 @@ export default function MarketScreen({
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
             {pick.match
-              ? "This market resolves to Yes if Coventry City win in regulation time, including stoppage time, and No if Ipswich Town win or the match ends in a draw."
+              ? `This market resolves to Yes if ${pick.match.home.name} defeats ${pick.match.away.name} in regulation time, including stoppage time. An away win or draw resolves to No.`
               : market.kind === "sports"
               ? `This market resolves to the side that wins. ${pick.title}. Overtime and series maps count.`
               : market.kind === "topic"

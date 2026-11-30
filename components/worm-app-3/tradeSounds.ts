@@ -10,17 +10,22 @@ const PRESS_COUNT: Preset = {
   ],
 };
 
-// https://bencho.dev/sounds/landed
-const LANDED: Preset = {
+// Till preset adapted from Bencho, Copyright (c) 2026 Lorenzo Cabra (MIT).
+// https://github.com/cabralorenzo/bencho/blob/main/sounds/sounds.ts
+const TILL: Preset = {
   masterGain: 1,
   layers: [
-    { kind: "tone", waveform: "triangle", frequency: 330, sweep: { frequency: 620, duration: 0.12 }, lowpass: 1400, attack: 0.03, decay: 0.09, peak: 0.018, endGain: 0.0001 },
-    { kind: "tone", waveform: "sine", frequency: 784, lowpass: 2600, attack: 0.004, decay: 0.116, peak: 0.04, offset: 0.07, endGain: 0.0001 },
-    { kind: "tone", waveform: "sine", frequency: 1047, lowpass: 2800, attack: 0.004, decay: 0.126, peak: 0.04, offset: 0.14, endGain: 0.0001 },
-    { kind: "tone", waveform: "sine", frequency: 1319, lowpass: 3000, attack: 0.005, decay: 0.515, peak: 0.044, offset: 0.21, endGain: 0.0001 },
-    { kind: "tone", waveform: "sine", frequency: 2638, attack: 0.008, decay: 0.312, peak: 0.007, offset: 0.215, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 45, sweep: { frequency: 32, duration: 0.135 }, attack: 0.07, decay: 0.065, peak: 0.05, linearAttack: true, endGain: 0.0001 },
+    { kind: "noise", filterType: "bandpass", filterFrequency: 3200, filterQ: 0.6, sustained: true, offset: 0.05, attack: 0.025, decay: 0.085, peak: 0.04, linearAttack: true, endGain: 0.0001 },
+    { kind: "noise", filterType: "bandpass", filterFrequency: 5000, filterQ: 2, sustained: true, offset: 0.1, attack: 0.01, decay: 0.59, peak: 0.012, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 5300, offset: 0.095, attack: 0.004, decay: 0.996, peak: 0.011, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 5478, offset: 0.095, attack: 0.004, decay: 0.746, peak: 0.0084, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 4160, offset: 0.115, attack: 0.004, decay: 1.496, peak: 0.0096, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 4370, offset: 0.115, attack: 0.004, decay: 1.396, peak: 0.009, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 3735, offset: 0.3, attack: 0.04, decay: 1.16, peak: 0.0048, endGain: 0.0001 },
+    { kind: "tone", waveform: "sine", frequency: 3095, offset: 0.4, attack: 0.04, decay: 1.16, peak: 0.0042, endGain: 0.0001 },
   ],
 };
 
 export const playTradeConfirm = () => playPreset(PRESS_COUNT);
-export const playTradeSuccess = () => playPreset(LANDED);
+export const playTradeSuccess = () => playPreset(TILL);
