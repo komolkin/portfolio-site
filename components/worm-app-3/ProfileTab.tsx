@@ -190,7 +190,7 @@ export default function ProfileTab({
             </div>
           </div>
           {inviteStatus && <p role="status" className="mt-2 text-right text-xs text-black/55">{inviteStatus}</p>}
-          <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">@{profile.username}</h1>
+          <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">{profile.username}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
             <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">
               <span className="font-semibold text-black">{countFormat.format(followerCount)}</span> Followers
@@ -313,6 +313,7 @@ export default function ProfileTab({
             theme="light"
             showPulseActivity={false}
             username={profile.username}
+            showUsernamePrefix={false}
             avatarSrc={profileAvatar}
             wallet={DEMO_WALLET_ADDRESS}
             showWalletInHeader={false}

@@ -74,7 +74,7 @@ export default function MarketActivitySheet({ market, onClose }: { market: Marke
                     <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/[0.06] text-sm font-semibold">{name[0]}</span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">@{name.toLowerCase()}</p>
+                    <p className="truncate text-sm font-semibold">{name.toLowerCase()}</p>
                     <p className="text-xs tabular-nums text-black/55">{dollars.format(stake)} → {dollars.format(value)}</p>
                   </div>
                   <OutcomeSticker label={outcome} size="md" />

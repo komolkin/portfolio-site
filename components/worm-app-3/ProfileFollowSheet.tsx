@@ -33,7 +33,7 @@ export default function ProfileFollowSheet({
           {people.map(({ avatar, name }) => (
             <li key={name} className="flex items-center gap-3 py-3">
               <Image src={`/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
-              <span className="min-w-0 truncate text-sm font-semibold">@{name.toLowerCase()}</span>
+              <span className="min-w-0 truncate text-sm font-semibold">{name.toLowerCase()}</span>
             </li>
           ))}
         </ul>

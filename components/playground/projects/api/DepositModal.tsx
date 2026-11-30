@@ -74,7 +74,7 @@ function formatUsdMoney(value: number): string {
   return `$${value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  }).replace(/\.00$/, "")}`;
 }
 
 function formatUsdShort(value: number): string {
@@ -240,7 +240,7 @@ function DepositedHero({ value, light }: { value: number; light: boolean }) {
             trend={1}
             format={{
               useGrouping: true,
-              minimumFractionDigits: 2,
+              minimumFractionDigits: Math.round(shown * 100) % 100 === 0 ? 0 : 2,
               maximumFractionDigits: 2,
             }}
             style={nfMaskStyle}
@@ -727,7 +727,7 @@ export default function DepositModal({
             <div className={`rounded-[20px] ${surface} px-3.5 py-1`}>
               <div className="flex items-center justify-between py-3 text-[14px]">
                 <span className={muted}>Fee</span>
-                <span className="font-semibold tabular-nums">$0.00</span>
+                <span className="font-semibold tabular-nums">{formatUsdMoney(0)}</span>
               </div>
               <div className={`flex items-center justify-between border-t ${border} py-3 text-[14px]`}>
                 <span className={`font-semibold ${muted}`}>Total</span>
@@ -810,7 +810,7 @@ export default function DepositModal({
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className={muted}>Fee</dt>
-                    <dd className="font-semibold tabular-nums">$0.00</dd>
+                    <dd className="font-semibold tabular-nums">{formatUsdMoney(0)}</dd>
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className={muted}>New balance</dt>

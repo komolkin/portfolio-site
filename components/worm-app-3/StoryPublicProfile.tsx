@@ -68,14 +68,14 @@ export default function StoryPublicProfile({
               aria-pressed={isFollowing}
               onClick={() => {
                 onToggleFollow();
-                showToast(`${isFollowing ? "Unfollowed" : "Followed"} @${name.toLowerCase()}`);
+                showToast(`${isFollowing ? "Unfollowed" : "Followed"} ${name.toLowerCase()}`);
               }}
               className={`h-[42px] min-w-[104px] rounded-[15px] px-4 text-[15px] font-semibold transition-[background-color,color,transform] motion-safe:active:scale-95 ${isFollowing ? "bg-black/[0.08] text-black" : "bg-black text-white"}`}
             >
               {isFollowing ? "Following" : "Follow"}
             </button>
           </div>
-          <h1 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight">@{name.toLowerCase()}</h1>
+          <h1 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight">{name.toLowerCase()}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
             <button type="button" aria-haspopup="dialog" onClick={() => setFollowList("followers")} className="transition-transform active:scale-95">
               <span className="font-semibold text-black">{counts.format(followers.length)}</span> Followers

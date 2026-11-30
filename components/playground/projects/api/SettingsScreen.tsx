@@ -137,6 +137,7 @@ export default function SettingsScreen({
   onEditProfile,
   avatarSrc,
   showWalletInHeader = true,
+  showUsernamePrefix = true,
   showPulseActivity = true,
   theme = "dark",
 }: {
@@ -153,6 +154,7 @@ export default function SettingsScreen({
   onEditProfile?: () => void;
   avatarSrc?: string;
   showWalletInHeader?: boolean;
+  showUsernamePrefix?: boolean;
   showPulseActivity?: boolean;
   theme?: keyof typeof appearance;
 }) {
@@ -224,7 +226,7 @@ export default function SettingsScreen({
               Username
             </label>
             <div className={`flex items-center gap-2 rounded-full px-3.5 py-2.5 ${colors.input}`}>
-              <span className={`text-[14px] ${colors.subtle}`}>@</span>
+              {showUsernamePrefix && <span className={`text-[14px] ${colors.subtle}`}>@</span>}
               <input
                 id={usernameInputId}
                 type="text"
@@ -269,7 +271,7 @@ export default function SettingsScreen({
           <SettingsRow
             colors={colors}
             label="Username"
-            detail={username ? `@${username}` : "Not set"}
+            detail={username ? `${showUsernamePrefix ? "@" : ""}${username}` : "Not set"}
             onClick={() => {
               setDraftUsername(username ?? "");
               setEditingUsername(true);
