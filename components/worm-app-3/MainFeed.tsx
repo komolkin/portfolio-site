@@ -432,16 +432,6 @@ const MARKETS: Market[] = [
     yesPercent: 71,
     social: "Jordan and 204 others predicted",
   },
-  {
-    id: "gta-trailer-3",
-    category: "GTA VI",
-    topic: "culture",
-    question: "Will Rockstar drop another GTA VI trailer before summer 2027?",
-    thumb: "/worm-app-3/logos/gta-vi.png",
-    backdrop: "/worm-app-3/logos/gta-vi-backdrop.jpg",
-    yesPercent: 58,
-    social: "Kai and 143 others predicted",
-  },
 ];
 
 function toMarketScreenData(market: Market): {

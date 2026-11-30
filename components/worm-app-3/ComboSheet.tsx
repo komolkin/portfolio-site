@@ -406,14 +406,6 @@ export function ComboSheet({
                     ))}
                   </div>
                   <p className="mt-2.5 text-[16px] font-semibold leading-[1.25]">{receipt.picks.length}-pick combo</p>
-                  <ul className="mt-3 w-full space-y-1.5 text-left text-[13px]">
-                    {receipt.picks.map((pick) => (
-                      <li key={pick.id} className="flex items-start justify-between gap-2">
-                        <span className="min-w-0 truncate" title={pick.label}>{pick.label}</span>
-                        <span className="shrink-0 font-semibold">{pick.subtitle}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </PositionSuccess>
               )}
 

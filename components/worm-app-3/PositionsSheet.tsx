@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
@@ -31,13 +31,21 @@ const signedDollarFormat = {
 } as const;
 
 function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
+  const [expanded, setExpanded] = useState(false);
+  const picksListId = useId();
   const preview = combo.picks.slice(0, 3);
   const remaining = combo.picks.length - preview.length;
   const combinedChance = combo.picks.reduce((chance, pick) => chance * ((pick.percent ?? 50) / 100), 100);
 
   return (
-    <details className="group rounded-[18px] bg-black/[0.04]">
-      <summary className="grid cursor-pointer list-none grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] p-3 transition-colors hover:bg-black/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+    <div className="rounded-[18px] bg-black/[0.04] transition-transform duration-150 ease-out motion-safe:[&:has(>button:active)]:scale-[0.97]">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={picksListId}
+        onClick={() => setExpanded((current) => !current)}
+        className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] p-3 text-left transition-colors hover:bg-black/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
         <span className="row-span-2 grid size-14 grid-cols-2 grid-rows-2 gap-1 rounded-lg bg-black/[0.06] p-1" aria-hidden="true">
           {preview.map((pick) => (
             <span key={pick.id} className="overflow-hidden rounded-md [&>*]:rounded-none">
@@ -56,7 +64,7 @@ function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
             aria-hidden="true"
             viewBox="0 0 16 16"
             fill="none"
-            className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            className={`size-4 transition-transform duration-300 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
           >
             <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -64,19 +72,27 @@ function ComboPositionCard({ combo }: { combo: PlacedCombo }) {
         <span className="col-span-2 col-start-2 min-w-0">
           <PositionProgress stake={combo.stake} value={combo.payout} currentPercent={combinedChance} compact />
         </span>
-      </summary>
-      <ul className="mx-3 space-y-2.5 border-t border-black/[0.08] py-3">
-        {combo.picks.map((pick) => (
-          <li key={pick.id} className="flex items-start gap-2.5">
-            <ComboPickEmblem {...pick} size={32} />
-            <div className="min-w-0 flex-1">
-              {pick.subtitle && <p className="text-sm font-medium leading-tight">{pick.subtitle}</p>}
-              <p className="mt-0.5 text-xs font-semibold tabular-nums text-black/60">{pick.label}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </details>
+      </button>
+      <div
+        id={picksListId}
+        aria-hidden={!expanded}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <ul className="mx-3 space-y-2.5 border-t border-black/[0.08] py-3">
+            {combo.picks.map((pick) => (
+              <li key={pick.id} className="flex items-start gap-2.5">
+                <ComboPickEmblem {...pick} size={32} />
+                <div className="min-w-0 flex-1">
+                  {pick.subtitle && <p className="text-sm font-medium leading-tight">{pick.subtitle}</p>}
+                  <p className="mt-0.5 text-xs font-semibold tabular-nums text-black/60">{pick.label}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -177,7 +193,7 @@ export default function PositionsSheet({
                 <ul className="space-y-2">
                   {positions.map(({ position, title, image, currentPercent }) => (
                     <li key={position.marketId}>
-                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-colors hover:bg-black/[0.07]">
+                      <button type="button" onClick={() => onOpenPosition(position.marketId)} className="grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]">
                         <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
                         <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
                         <span className="self-start pl-1 pr-1 pt-0.5">
