@@ -1360,7 +1360,10 @@ export default function MarketScreen({
                     onTrade ? onTrade(option) : onToggle(option)
                   }
                   className="h-10 shrink-0 rounded-full px-3.5 text-[14px] font-semibold tabular-nums text-white transition-transform duration-150 ease-out active:scale-[0.94]"
-                  style={{ backgroundColor: option.color }}
+                  style={{
+                    backgroundColor: option.color,
+                    color: option.color === MARKET_COLORS.gain.accent ? MARKET_COLORS.gain.onAccent : undefined,
+                  }}
                   aria-label={`Trade ${option.label} at ${cents(option.percent)}`}
                 >
                   {cents(option.percent)}

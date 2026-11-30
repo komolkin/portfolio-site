@@ -60,7 +60,24 @@ import MarketScreen, {
   type MarketScreenPick,
 } from "./MarketScreen";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
-import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
+import {
+  MARKET_CARD_ACTION,
+  MARKET_CARD_RADIUS,
+  MARKET_MEDIA_ACTION,
+  MARKET_MEDIA_ACTION_MUTED,
+  MARKET_MEDIA_CARD,
+  MARKET_SWIPE_LABEL_MAX,
+  MARKET_SWIPE_LABEL_MIN,
+  MARKET_SWIPE_MAX,
+  MARKET_SWIPE_REVEAL_RATIO,
+  MarketCardHeader,
+  MarketImageBg,
+  MarketVideoBg,
+  outcomeFromOffset,
+} from "./MarketCardPresentation";
+import MatchScoreboard from "./MatchScoreboard";
+import { MARKETS, type Market, type Topic } from "./markets";
+import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   cashOutValue,
   MIN_POSITION_STAKE,
@@ -74,9 +91,8 @@ const BOOKMARKS_STORAGE_KEY = "worm-app-3:bookmarked-markets";
 
 const MIN_BET = 1;
 const MAX_BET = 10;
-const MAX_DRAG_PX = 168;
 const COMBO_OVERDRAG_PX = 72;
-const COMBO_ARM_PX = MAX_DRAG_PX + 28;
+const COMBO_ARM_PX = MARKET_SWIPE_MAX + 28;
 const BET_STEP = 1;
 const COMMIT_AMOUNT = 1;
 const LIVE_PERCENT_HIGH_MIN = 75;
@@ -86,28 +102,8 @@ const LIVE_PERCENT_TICK_MS = 3000;
 /** ±1–2pp each tick so rounded % / cents visibly move. */
 const LIVE_PERCENT_STEP_MIN = 1;
 const LIVE_PERCENT_STEP_MAX = 2.2;
-const AMOUNT_FONT_MIN = 36;
-const AMOUNT_FONT_MAX = 58;
 const MAX_COMBO_PICKS = 8;
 const MAX_CHIP_LOGOS = 3;
-
-type Topic = "sports" | "crypto" | "culture" | "tech" | "politics";
-
-type Market = {
-  id: string;
-  category: string;
-  topic: Topic;
-  question: string;
-  thumb: string;
-  /** Optional muted looping clip — fills the card instead of the chance gauge. */
-  video?: string;
-  /** Optional full-bleed still — same immersive chrome as video. */
-  backdrop?: string;
-  match?: FootballMatch;
-  yesPercent: number;
-  /** Optional social proof under Yes/No — omit on quieter cards. */
-  social?: string;
-};
 
 type Outcome = "Yes" | "No";
 type FeedTab = "home" | "search" | "bookmarks" | "profile";
@@ -155,324 +151,6 @@ const FEED_CATEGORIES: FeedCategory[] = [
     id: "politics",
     label: "Politics",
     icon: "/worm-app-3/categories/flag-r.png?v=3",
-  },
-];
-
-const MARKETS: Market[] = [
-  {
-    id: "coventry-ipswich",
-    category: "English Premier League",
-    topic: "sports",
-    question: "Will Coventry City beat Ipswich Town?",
-    thumb: "/worm-app-3/logos/coventry-city.png",
-    match: {
-      title: "Coventry City FC vs. Ipswich Town FC",
-      home: { name: "Coventry City FC", logo: "/worm-app-3/logos/coventry-city.png" },
-      away: { name: "Ipswich Town FC", logo: "/worm-app-3/logos/ipswich-town.png" },
-      kickoff: "2026-12-01T20:00:00Z",
-      kickoffLabel: "1 Dec · 20:00 GMT",
-      scoreUrl: "/api/worm-app-3/coventry-ipswich-score",
-    },
-    yesPercent: 44,
-  },
-  {
-    id: "man-city-leeds",
-    category: "English Premier League",
-    topic: "sports",
-    question: "Will Manchester City beat Leeds United?",
-    thumb: "/worm-app-3/logos/manchester-city.png",
-    match: {
-      title: "Manchester City FC vs. Leeds United FC",
-      home: { name: "Manchester City FC", logo: "/worm-app-3/logos/manchester-city.png" },
-      away: { name: "Leeds United FC", logo: "/worm-app-3/logos/leeds-united.png" },
-      kickoff: "2026-12-02T19:30:00Z",
-      kickoffLabel: "2 Dec · 19:30 GMT",
-      scoreUrl: "/api/worm-app-3/man-city-leeds-score",
-      previewScore: { home: 2, away: 1 },
-    },
-    yesPercent: 76,
-  },
-  {
-    id: "margaret-qualley-bond",
-    category: "Film",
-    topic: "culture",
-    question: "Will Margaret Qualley star as a Bond girl alongside Robert Pattinson?",
-    thumb: "/worm-app-3/bg/margaret-qualley.png",
-    backdrop: "/worm-app-3/bg/margaret-qualley.png",
-    yesPercent: 50,
-  },
-  {
-    id: "nvidia-ceo",
-    category: "Tech",
-    topic: "tech",
-    question: "Jensen Huang out as NVIDIA CEO by December 31, 2026?",
-    thumb: "/worm-app-3/bg/jensen-huang-cover.jpg",
-    video: "/worm-app-3/bg/alexes-nakamoto.mp4?v=2",
-    yesPercent: 18,
-    social: "Nass and 22 others predicted",
-  },
-  {
-    id: "gta-vi-nov19",
-    category: "GTA VI",
-    topic: "culture",
-    question: "Will Grand Theft Auto VI release on PC by December 31, 2026?",
-    thumb: "/worm-app-3/logos/gta-vi.png",
-    backdrop: "/worm-app-3/logos/gta-vi-backdrop.jpg",
-    yesPercent: 72,
-  },
-  {
-    id: "nba-hawks",
-    category: "NBA",
-    topic: "sports",
-    question: "Will the Hawks beat the Pistons tomorrow?",
-    thumb: "/worm-app-3/bg/hawks-pistons.jpg",
-    yesPercent: 45,
-    social: "Jordan and 31 others predicted",
-  },
-  {
-    id: "btc-100k",
-    category: "Crypto",
-    topic: "crypto",
-    question: "Will Bitcoin close above $100,000 this month?",
-    thumb: "/worm-app-3/logos/bitcoin.png",
-    yesPercent: 62,
-    social: "Sam and 48 others predicted",
-  },
-  {
-    id: "lakers-celtics",
-    category: "NBA",
-    topic: "sports",
-    question: "Will the Lakers cover −3.5 vs the Celtics?",
-    thumb: "/worm-app-3/bg/lakers-celtics.jpg",
-    yesPercent: 41,
-    social: "Maya and 76 others predicted",
-  },
-  {
-    id: "barca-madrid",
-    category: "La Liga",
-    topic: "sports",
-    question: "Will Barcelona beat Real Madrid this weekend?",
-    thumb: "/worm-app-3/bg/barca-madrid.jpg",
-    yesPercent: 54,
-  },
-  {
-    id: "alcaraz-sinner",
-    category: "ATP",
-    topic: "sports",
-    question: "Will Alcaraz beat Sinner in their next meeting?",
-    thumb: "/worm-app-3/bg/alcaraz-sinner.jpg",
-    yesPercent: 48,
-  },
-  {
-    id: "traitors-quit",
-    category: "The Traitors (US)",
-    topic: "culture",
-    question: "Will a contestant voluntarily quit the game during Season 4?",
-    thumb: "/worm-app-3/bg/heroic-imperial.jpg",
-    yesPercent: 30,
-    social: "Chris and 9 others predicted",
-  },
-  {
-    id: "grammys-album",
-    category: "Grammys",
-    topic: "culture",
-    question: "Will a hip-hop album win Album of the Year at the next Grammys?",
-    thumb: "/worm-app-3/bg/assembly-hall.jpg",
-    yesPercent: 34,
-    social: "Maya and 64 others predicted",
-  },
-  {
-    id: "eth-5k",
-    category: "Crypto",
-    topic: "crypto",
-    question: "Will Ethereum hit $5,000 before March 2027?",
-    thumb: "/worm-app-3/logos/bitcoin.png",
-    yesPercent: 37,
-    social: "Priya and 118 others predicted",
-  },
-  {
-    id: "knicks-spurs",
-    category: "NBA",
-    topic: "sports",
-    question: "Will the Knicks win by 10+ vs the Spurs?",
-    thumb: "/worm-app-3/bg/knicks-spurs.jpg",
-    yesPercent: 33,
-  },
-  {
-    id: "faze-wildcard",
-    category: "CS2",
-    topic: "sports",
-    question: "Will FaZe beat Wildcard in the next BO3?",
-    thumb: "/worm-app-3/bg/faze-wildcard.jpg",
-    yesPercent: 61,
-    social: "Rex and 87 others predicted",
-  },
-  {
-    id: "openai-ipo",
-    category: "Tech",
-    topic: "tech",
-    question: "Will OpenAI file for an IPO before 2028?",
-    thumb: "/worm-app-3/bg/jensen-huang.jpg",
-    yesPercent: 44,
-    social: "Leen and 156 others predicted",
-  },
-  {
-    id: "box-office-billion",
-    category: "Box Office",
-    topic: "culture",
-    question: "Will any film cross $1B worldwide in 2026?",
-    thumb: "/worm-app-3/bg/nba-2.jpg",
-    yesPercent: 61,
-    social: "Ari and 93 others predicted",
-  },
-  {
-    id: "netflix-top-title",
-    category: "Netflix",
-    topic: "culture",
-    question: "Will a non-English series be Netflix’s #1 title this month?",
-    thumb: "/worm-app-3/bg/heroic-imperial.jpg",
-    yesPercent: 47,
-    social: "Sam and 41 others predicted",
-  },
-  {
-    id: "sevilla-valencia",
-    category: "La Liga",
-    topic: "sports",
-    question: "Will Sevilla vs Valencia end in a draw?",
-    thumb: "/worm-app-3/bg/sevilla-valencia.jpg",
-    yesPercent: 28,
-  },
-  {
-    id: "djokovic-medvedev",
-    category: "ATP",
-    topic: "sports",
-    question: "Will Djokovic beat Medvedev in straight sets?",
-    thumb: "/worm-app-3/bg/djokovic-medvedev.jpg",
-    yesPercent: 39,
-  },
-  {
-    id: "liquid-bcgame",
-    category: "CS2",
-    topic: "sports",
-    question: "Will Team Liquid win against BC.Game?",
-    thumb: "/worm-app-3/bg/liquid-bcgame.jpg",
-    yesPercent: 57,
-    social: "Kai and 72 others predicted",
-  },
-  {
-    id: "fed-cut",
-    category: "Politics",
-    topic: "politics",
-    question: "Will the Fed cut rates at the next meeting?",
-    thumb: "/worm-app-3/bg/fed-rates.jpg",
-    yesPercent: 52,
-    social: "Tanya and 134 others predicted",
-  },
-  {
-    id: "midterm-turnout",
-    category: "Politics",
-    topic: "politics",
-    question: "Will midterm turnout top 50% of eligible voters?",
-    thumb: "/worm-app-3/bg/ballot.jpg",
-    yesPercent: 41,
-    social: "Leen and 88 others predicted",
-  },
-  {
-    id: "scotus-ai",
-    category: "Politics",
-    topic: "politics",
-    question: "Will the Supreme Court take up an AI copyright case this term?",
-    thumb: "/worm-app-3/bg/lady-justice.jpg",
-    yesPercent: 58,
-    social: "Nass and 112 others predicted",
-  },
-  {
-    id: "shutdown-week",
-    category: "Politics",
-    topic: "politics",
-    question: "Will a government shutdown last longer than a week?",
-    thumb: "/worm-app-3/bg/dc-monument.jpg",
-    yesPercent: 37,
-    social: "Foad and 76 others predicted",
-  },
-  {
-    id: "getafe-atletico",
-    category: "La Liga",
-    topic: "sports",
-    question: "Will Atlético Madrid keep a clean sheet vs Getafe?",
-    thumb: "/worm-app-3/bg/getafe-atletico.jpg",
-    yesPercent: 46,
-  },
-  {
-    id: "apple-foldable",
-    category: "Tech",
-    topic: "tech",
-    question: "Will Apple announce a foldable iPhone in 2027?",
-    thumb: "/worm-app-3/logos/apple.png",
-    yesPercent: 35,
-    social: "Foad and 99 others predicted",
-  },
-  {
-    id: "sol-300",
-    category: "Crypto",
-    topic: "crypto",
-    question: "Will Solana reclaim $300 this quarter?",
-    thumb: "/worm-app-3/logos/bitcoin.png",
-    yesPercent: 29,
-  },
-  {
-    id: "oscars-best-picture",
-    category: "Oscars",
-    topic: "culture",
-    question: "Will a non-English film win Best Picture this year?",
-    thumb: "/worm-app-3/bg/assembly-hall.jpg",
-    yesPercent: 24,
-    social: "Ari and 51 others predicted",
-  },
-  {
-    id: "met-gala-theme",
-    category: "Met Gala",
-    topic: "culture",
-    question: "Will the next Met Gala theme leak more than 30 days early?",
-    thumb: "/worm-app-3/bg/assembly-hall.jpg",
-    yesPercent: 42,
-    social: "Leen and 27 others predicted",
-  },
-  {
-    id: "spotify-global-1",
-    category: "Music",
-    topic: "culture",
-    question: "Will a solo female artist hold Spotify’s Global #1 for 7+ days?",
-    thumb: "/worm-app-3/bg/nba-3.jpg",
-    yesPercent: 55,
-    social: "Priya and 82 others predicted",
-  },
-  {
-    id: "fortnite-collab",
-    category: "Fortnite",
-    topic: "culture",
-    question: "Will Fortnite launch a new music-artist collab before April 2027?",
-    thumb: "/worm-app-3/logos/gta-vi-cover.png",
-    yesPercent: 68,
-    social: "Rex and 119 others predicted",
-  },
-  {
-    id: "coachella-headliner",
-    category: "Coachella",
-    topic: "culture",
-    question: "Will Coachella announce all three weekend headliners before New Year’s?",
-    thumb: "/worm-app-3/bg/soccer-2.jpg",
-    yesPercent: 39,
-    social: "Chris and 36 others predicted",
-  },
-  {
-    id: "stranger-things-finale",
-    category: "TV",
-    topic: "culture",
-    question: "Will Stranger Things’ final season top 50M views in its first week?",
-    thumb: "/worm-app-3/bg/soccer-3.jpg",
-    yesPercent: 71,
-    social: "Jordan and 204 others predicted",
   },
 ];
 
@@ -536,21 +214,15 @@ function toTradeMarket(market: Market): PolymarketMarketData {
 function amountFromOffset(offsetX: number) {
   const abs = Math.abs(offsetX);
   // Hold $0 until the bet panel is fully revealed, then dial $MIN_BET–$MAX_BET.
-  const deadzone = MAX_DRAG_PX * 0.78;
+  const deadzone = MARKET_SWIPE_MAX * MARKET_SWIPE_REVEAL_RATIO;
   if (abs <= deadzone) return 0;
-  const progress = Math.min(1, (abs - deadzone) / (MAX_DRAG_PX - deadzone));
+  const progress = Math.min(1, (abs - deadzone) / (MARKET_SWIPE_MAX - deadzone));
   const raw = MIN_BET + progress * (MAX_BET - MIN_BET);
   return Math.round(raw / BET_STEP) * BET_STEP;
 }
 
 function isComboZone(offsetX: number) {
   return Math.abs(offsetX) >= COMBO_ARM_PX;
-}
-
-function outcomeFromOffset(offsetX: number): Outcome | null {
-  if (offsetX > 8) return "Yes";
-  if (offsetX < -8) return "No";
-  return null;
 }
 
 function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
@@ -682,7 +354,7 @@ function ChanceGauge({ percent }: { percent: number }) {
 
 function amountFontSize(amount: number) {
   const t = Math.min(1, Math.max(0, amount / MAX_BET));
-  return AMOUNT_FONT_MIN + t * (AMOUNT_FONT_MAX - AMOUNT_FONT_MIN);
+  return MARKET_SWIPE_LABEL_MIN + t * (MARKET_SWIPE_LABEL_MAX - MARKET_SWIPE_LABEL_MIN);
 }
 
 function toWinFromAmount(amount: number, percent: number) {
@@ -844,230 +516,6 @@ function BetReveal({
   );
 }
 
-function MarketMediaScrim() {
-  return (
-    <>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[42%] bg-gradient-to-b from-black/55 via-black/20 to-transparent"
-      />
-      <div
-        aria-hidden
-        className="api-progressive-blur z-[1] h-[48%] overflow-hidden rounded-b-[28px]"
-        data-edge="bottom"
-      >
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[48%] rounded-b-[28px] bg-gradient-to-t from-black/55 via-black/20 to-transparent"
-      />
-    </>
-  );
-}
-
-function MarketImageBg({ src }: { src: string }) {
-  const [ready, setReady] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    setReady(false);
-    const img = imgRef.current;
-    // Cached images often skip `onLoad` after hydration — paint if already complete.
-    if (img?.complete && img.naturalWidth > 0) {
-      setReady(true);
-      return;
-    }
-    // Never leave the card black if load events are swallowed.
-    const fallback = window.setTimeout(() => setReady(true), 900);
-    return () => window.clearTimeout(fallback);
-  }, [src]);
-
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] bg-black [clip-path:inset(0_round_28px)]"
-    >
-      {/* Local public assets — skip next/image optimizer (query/cache edge cases). */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        ref={imgRef}
-        src={src}
-        alt=""
-        className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ease-out ${
-          ready ? "opacity-100" : "opacity-0"
-        }`}
-        decoding="async"
-        fetchPriority="high"
-        draggable={false}
-        onLoad={() => setReady(true)}
-        onError={() => setReady(true)}
-      />
-      <div
-        className={`transition-opacity duration-500 ease-out ${
-          ready ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        <MarketMediaScrim />
-      </div>
-    </div>
-  );
-}
-
-function VolumeIcon({ muted }: { muted: boolean }) {
-  if (muted) {
-    return (
-      <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden>
-        <path
-          d="M4 9h3.2L12 5v14l-4.8-4H4V9Z"
-          fill="currentColor"
-        />
-        <path
-          d="M16 9.5l4.5 4.5M20.5 9.5 16 14"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden>
-      <path
-        d="M4 9h3.2L12 5v14l-4.8-4H4V9Z"
-        fill="currentColor"
-      />
-      <path
-        d="M15 8.5a4.2 4.2 0 0 1 0 7M17.4 6.2a7.2 7.2 0 0 1 0 11.6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function MarketVideoBg({
-  src,
-  poster,
-}: {
-  src: string;
-  poster: string;
-}) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [inView, setInView] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [muted, setMuted] = useState(true);
-
-  useEffect(() => {
-    setReady(false);
-    setMuted(true);
-  }, [src]);
-
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setInView(Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.35)),
-      { threshold: [0, 0.35, 0.6] },
-    );
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!inView) setMuted(true);
-  }, [inView]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = muted;
-    video.defaultMuted = muted;
-    video.playsInline = true;
-    video.loop = true;
-
-    if (video.readyState >= 2) setReady(true);
-
-    const restart = () => {
-      try {
-        video.currentTime = 0;
-      } catch {
-        /* ignore */
-      }
-      if (inView) void video.play().catch(() => {});
-    };
-
-    const onTimeUpdate = () => {
-      if (!inView) return;
-      const { duration, currentTime } = video;
-      if (!Number.isFinite(duration) || duration <= 0) return;
-      if (currentTime >= duration - 0.12) restart();
-    };
-
-    video.addEventListener("ended", restart);
-    video.addEventListener("timeupdate", onTimeUpdate);
-
-    if (inView) void video.play().catch(() => {});
-    else video.pause();
-
-    return () => {
-      video.removeEventListener("ended", restart);
-      video.removeEventListener("timeupdate", onTimeUpdate);
-    };
-  }, [inView, muted]);
-
-  return (
-    <div
-      ref={rootRef}
-      className="pointer-events-none absolute inset-0 z-[1] overflow-hidden rounded-[28px] bg-black [clip-path:inset(0_round_28px)]"
-    >
-      <video
-        ref={videoRef}
-        aria-hidden
-        className={`absolute inset-0 size-full object-cover [transform:translateZ(0)] transition-opacity duration-500 ease-out ${
-          ready ? "opacity-100" : "opacity-0"
-        }`}
-        src={src}
-        poster={poster}
-        muted={muted}
-        loop
-        playsInline
-        preload="auto"
-        controls={false}
-        disablePictureInPicture
-        disableRemotePlayback
-        onLoadedData={() => setReady(true)}
-      />
-      <div
-        aria-hidden
-        className={`transition-opacity duration-500 ease-out ${
-          ready ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        <MarketMediaScrim />
-      </div>
-      <button
-        type="button"
-        aria-label={muted ? "Unmute video" : "Mute video"}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          hapticTap();
-          setMuted((prev) => !prev);
-        }}
-        className="pointer-events-auto absolute right-4 top-1/2 z-[3] grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/[0.06] text-white backdrop-blur-md transition-transform duration-150 ease-out active:scale-[0.94]"
-      >
-        <VolumeIcon muted={muted} />
-      </button>
-    </div>
-  );
-}
-
 function MarketCard({
   market,
   comboOutcomes,
@@ -1207,8 +655,8 @@ function MarketCard({
         layout="size"
         drag={hasPosition ? false : "x"}
         dragConstraints={{
-          left: -(MAX_DRAG_PX + COMBO_OVERDRAG_PX),
-          right: MAX_DRAG_PX + COMBO_OVERDRAG_PX,
+          left: -(MARKET_SWIPE_MAX + COMBO_OVERDRAG_PX),
+          right: MARKET_SWIPE_MAX + COMBO_OVERDRAG_PX,
         }}
         dragElastic={0.12}
         dragDirectionLock
@@ -1321,9 +769,9 @@ function MarketCard({
           }
           snapBack();
         }}
-        className={`relative touch-pan-y overflow-hidden rounded-[28px] will-change-transform ${
+        className={`relative touch-pan-y overflow-hidden will-change-transform ${MARKET_CARD_RADIUS} ${
           chrome
-            ? "flex min-h-[504px] flex-col bg-black px-5 pb-6 pt-5 text-white"
+            ? `min-h-[504px] ${MARKET_MEDIA_CARD}`
             : hasPosition
               ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
               : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
@@ -1338,7 +786,7 @@ function MarketCard({
         {market.video ? (
           <MarketVideoBg src={market.video} poster={market.thumb} />
         ) : market.backdrop ? (
-          <MarketImageBg src={market.backdrop} />
+          <MarketImageBg src={market.backdrop} objectPosition={market.imagePosition} />
         ) : null}
         <AnimatePresence>
           {hasPosition ? (
@@ -1358,36 +806,12 @@ function MarketCard({
           ) : null}
         </AnimatePresence>
 
-        <div className="relative z-[2] flex min-w-0 items-start gap-3">
-          {!chrome && !market.match ? (
-            <div className="relative size-[72px] shrink-0 overflow-hidden rounded-[10px]">
-              <Image
-                src={market.thumb}
-                alt=""
-                fill
-                className="object-cover"
-                sizes="72px"
-                draggable={false}
-              />
-            </div>
-          ) : null}
-          <div className="min-w-0 flex-1">
-            <p
-              className={`text-[13px] font-medium ${
-                chrome ? "text-white/65" : "text-black/40"
-              }`}
-            >
-              {market.category}
-            </p>
-            <h2
-              className={`mt-0.5 text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] ${
-                chrome ? "text-white" : "text-black"
-              }`}
-            >
-              {market.question}
-            </h2>
-          </div>
-        </div>
+        <MarketCardHeader
+          category={market.category}
+          question={market.question}
+          immersive={chrome}
+          thumbnail={!chrome && !market.match ? market.thumb : undefined}
+        />
 
         {market.match && (
           <div className="relative z-[2] my-10">
@@ -1446,20 +870,20 @@ function MarketCard({
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("Yes")}
-                  className={`flex h-[52px] origin-center select-none items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,background-color,color,opacity] duration-150 ease-out active:scale-[0.94] ${
+                  className={`${MARKET_CARD_ACTION} ${
                     dragOutcome === "No"
                       ? chrome
-                        ? "bg-white/[0.06] text-white/45"
+                        ? MARKET_MEDIA_ACTION_MUTED
                         : "bg-black/[0.05] text-black/35"
                       : yesInCombo || dragOutcome === "Yes"
                         ? "text-white"
                         : chrome
-                          ? "bg-white/[0.06] text-white"
+                          ? MARKET_MEDIA_ACTION
                           : "bg-black/[0.06] text-black"
                   }`}
                   style={
                     yesInCombo || dragOutcome === "Yes"
-                      ? { backgroundColor: MARKET_COLORS.gain.accent }
+                      ? { backgroundColor: MARKET_COLORS.gain.accent, color: MARKET_COLORS.gain.onAccent }
                       : undefined
                   }
                 >
@@ -1469,15 +893,15 @@ function MarketCard({
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("No")}
-                  className={`flex h-[52px] origin-center select-none items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,background-color,color,opacity] duration-150 ease-out active:scale-[0.94] ${
+                  className={`${MARKET_CARD_ACTION} ${
                     dragOutcome === "Yes"
                       ? chrome
-                        ? "bg-white/[0.06] text-white/45"
+                        ? MARKET_MEDIA_ACTION_MUTED
                         : "bg-black/[0.05] text-black/35"
                       : noInCombo || dragOutcome === "No"
                         ? "text-white"
                         : chrome
-                          ? "bg-white/[0.06] text-white"
+                          ? MARKET_MEDIA_ACTION
                           : "bg-black/[0.06] text-black"
                   }`}
                   style={
@@ -2389,11 +1813,13 @@ function BottomChrome({
 
 export default function MainFeed({
   isSignedIn,
+  interests,
   onOpenSignIn,
   onSignOut,
   onResetOnboarding,
 }: {
   isSignedIn: boolean;
+  interests: readonly Interest[];
   onOpenSignIn: (onSuccess?: () => void) => void;
   onSignOut: () => void;
   onResetOnboarding: () => void;
@@ -2533,10 +1959,17 @@ export default function MainFeed({
     [tradeFlow],
   );
 
-  const visibleMarkets = useMemo(
-    () => MARKETS.filter((market) => activeCategory === "trending" || market.topic === activeCategory),
-    [activeCategory],
-  );
+  const visibleMarkets = useMemo(() => {
+    if (activeCategory !== "trending") return MARKETS.filter((market) => market.topic === activeCategory);
+    if (interests.length === 0) return MARKETS;
+
+    const preferred: Market[] = [];
+    const remaining: Market[] = [];
+    for (const market of MARKETS) {
+      (matchesInterests(market, interests) ? preferred : remaining).push(market);
+    }
+    return [...preferred, ...remaining];
+  }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(
     () => query ? MARKETS.filter((market) =>

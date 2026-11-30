@@ -18,7 +18,7 @@ const appearance = {
     primary: "bg-white text-black",
     hover: "hover:bg-white/[0.04]",
     toggleOff: "bg-white/15",
-    gain: "#00D54B",
+    toggleOn: "#00D54B",
     danger: "#FF375F",
   },
   light: {
@@ -34,7 +34,7 @@ const appearance = {
     primary: "bg-black text-white",
     hover: "hover:bg-black/[0.04]",
     toggleOff: "bg-black/15",
-    gain: MARKET_COLORS.gain.text,
+    toggleOn: MARKET_COLORS.gain.accent,
     danger: MARKET_COLORS.loss.text,
   },
 };
@@ -80,7 +80,7 @@ function Toggle({
       data-sfx="click"
       onClick={() => onChange(!checked)}
       className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? "" : colors.toggleOff}`}
-      style={checked ? { backgroundColor: colors.gain } : undefined}
+      style={checked ? { backgroundColor: colors.toggleOn } : undefined}
     >
       <span
         aria-hidden

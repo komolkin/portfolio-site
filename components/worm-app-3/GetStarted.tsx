@@ -7,11 +7,11 @@ import RollTypeCard from "./roll-type/RollTypeCard";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function GetStarted({
-  onComplete,
-  onSignIn,
+  onStart,
+  onAddToHomescreen,
 }: {
-  onComplete: () => void;
-  onSignIn: () => void;
+  onStart: () => void;
+  onAddToHomescreen: () => void;
 }) {
   return (
     <div
@@ -29,7 +29,7 @@ export default function GetStarted({
           type="button"
           onClick={() => {
             hapticTap();
-            onComplete();
+            onStart();
           }}
           className="pointer-events-auto flex h-[52px] w-full origin-center items-center justify-center rounded-[18px] bg-black text-[16px] font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.94]"
           initial={{ opacity: 0 }}
@@ -46,9 +46,9 @@ export default function GetStarted({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.4, delay: 0.34 }}
-          onClick={onSignIn}
+          onClick={onAddToHomescreen}
         >
-          I already have an account
+          Add to Home Screen
         </motion.button>
       </div>
     </div>

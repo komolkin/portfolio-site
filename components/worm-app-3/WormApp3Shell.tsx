@@ -4,18 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { hapticTap, unlockHaptics } from "@/lib/haptics";
 import { playPress } from "@/lib/sfx";
 import { syncWormAppHeight } from "@/lib/wormAppHeight";
+import AddToHomescreenSheet from "./AddToHomescreenSheet";
 import GetStarted from "./GetStarted";
 import HapticsProvider from "./HapticsProvider";
 import MainFeed from "./MainFeed";
+import OnboardingFlow from "./OnboardingFlow";
 import SignInSheet from "./SignInSheet";
+import { INTEREST_IDS, type Interest } from "./onboardingTopics";
 
 const BG = "#E8E8E8";
 const STAGE = "#121214";
+const ONBOARDING_KEY = "worm-app-3:onboarding-interests";
 
 export default function WormApp3Shell() {
-  const [started, setStarted] = useState(false);
+  const [page, setPage] = useState<"welcome" | "onboarding" | "feed" | null>(null);
+  const [interests, setInterests] = useState<Interest[]>([]);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
+  const [homescreenOpen, setHomescreenOpen] = useState(false);
   const onSignInSuccess = useRef<(() => void) | undefined>(undefined);
 
   const openSignIn = (onSuccess?: () => void) => {
@@ -33,10 +39,45 @@ export default function WormApp3Shell() {
     const onSuccess = onSignInSuccess.current;
     hapticTap();
     setIsSignedIn(true);
-    setStarted(true);
+    setPage("feed");
     closeSignIn();
     onSuccess?.();
   };
+
+  function completeOnboarding(selected: Interest[]) {
+    setInterests(selected);
+    setPage("feed");
+    try {
+      localStorage.setItem(ONBOARDING_KEY, JSON.stringify(selected));
+    } catch {
+      // Preferences still apply for the current session.
+    }
+  }
+
+  function resetOnboarding() {
+    setIsSignedIn(false);
+    setInterests([]);
+    setPage("welcome");
+    try {
+      localStorage.removeItem(ONBOARDING_KEY);
+    } catch {
+      // The welcome screen still opens when storage is unavailable.
+    }
+  }
+
+  useEffect(() => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(ONBOARDING_KEY) ?? "null");
+      if (Array.isArray(stored)) {
+        setInterests(INTEREST_IDS.filter((interest) => stored.includes(interest)));
+        setPage("feed");
+        return;
+      }
+    } catch {
+      // A missing or unreadable preference starts at the welcome screen.
+    }
+    setPage("welcome");
+  }, []);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -70,7 +111,7 @@ export default function WormApp3Shell() {
     <HapticsProvider>
       <div
         className="relative h-full min-h-[var(--worm-app-height,100%)] w-full overflow-x-clip overflow-y-hidden overscroll-none text-black"
-        style={{ backgroundColor: BG }}
+        style={{ backgroundColor: page === "feed" ? BG : "#fff" }}
         onPointerDown={unlockHaptics}
         onClickCapture={(event) => {
           if (!(event.target instanceof Element)) return;
@@ -79,19 +120,26 @@ export default function WormApp3Shell() {
           playPress();
         }}
       >
-        {started ? (
+        {page === "feed" ? (
           <MainFeed
             isSignedIn={isSignedIn}
+            interests={interests}
             onOpenSignIn={openSignIn}
             onSignOut={() => setIsSignedIn(false)}
-            onResetOnboarding={() => {
-              setIsSignedIn(false);
-              setStarted(false);
+            onResetOnboarding={resetOnboarding}
+          />
+        ) : page === "onboarding" ? (
+          <OnboardingFlow onComplete={completeOnboarding} onBack={() => setPage("welcome")} />
+        ) : page === "welcome" ? (
+          <GetStarted
+            onStart={() => setPage("onboarding")}
+            onAddToHomescreen={() => {
+              hapticTap();
+              setHomescreenOpen(true);
             }}
           />
-        ) : (
-          <GetStarted onComplete={() => setStarted(true)} onSignIn={() => openSignIn()} />
-        )}
+        ) : null}
+        <AddToHomescreenSheet open={homescreenOpen} onClose={() => setHomescreenOpen(false)} />
         <SignInSheet
           open={signInOpen}
           onClose={closeSignIn}
