@@ -204,9 +204,24 @@ export default function ProfileTab({
               /> 24h
             </p>
           </div>
-          <button type="button" className="h-[42px] shrink-0 rounded-[15px] bg-black px-5 text-base font-semibold text-white transition-transform active:scale-95" onClick={onDeposit}>
-            Deposit
-          </button>
+          <div className="grid shrink-0 grid-cols-2 gap-3">
+            <button type="button" onClick={onDeposit} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
+              <span className="grid size-[42px] place-items-center rounded-full bg-black text-white">
+                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+              Add cash
+            </button>
+            <button type="button" disabled className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-black/45">
+              <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
+                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" />
+                </svg>
+              </span>
+              Send
+            </button>
+          </div>
         </section>
 
         <section aria-label="Positions" className="mt-5">
