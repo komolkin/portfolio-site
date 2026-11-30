@@ -12,13 +12,21 @@ import SignInSheet from "./SignInSheet";
 const BG = "#E8E8E8";
 const STAGE = "#121214";
 
-export default function WormApp3Shell({ isSignedIn = false }: { isSignedIn?: boolean }) {
+export default function WormApp3Shell() {
   const [started, setStarted] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
 
   const openSignIn = () => {
     hapticTap();
     setSignInOpen(true);
+  };
+
+  const signInForPreview = () => {
+    hapticTap();
+    setIsSignedIn(true);
+    setStarted(true);
+    setSignInOpen(false);
   };
 
   useEffect(() => {
@@ -67,7 +75,11 @@ export default function WormApp3Shell({ isSignedIn = false }: { isSignedIn?: boo
         ) : (
           <GetStarted onComplete={() => setStarted(true)} onSignIn={openSignIn} />
         )}
-        <SignInSheet open={signInOpen} onClose={() => setSignInOpen(false)} />
+        <SignInSheet
+          open={signInOpen}
+          onClose={() => setSignInOpen(false)}
+          onAppleSignIn={signInForPreview}
+        />
       </div>
     </HapticsProvider>
   );

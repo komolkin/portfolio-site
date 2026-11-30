@@ -19,7 +19,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
@@ -40,7 +39,10 @@ import { playPress } from "@/lib/sfx";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
+import ProfileTab from "./ProfileTab";
+import BookmarkIcon from "./BookmarkIcon";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
+import DepositModal from "@/components/playground/projects/api/DepositModal";
 import {
   ComboSheet,
   comboMultiplier,
@@ -64,6 +66,7 @@ import {
 } from "./PositionFooter";
 
 const BG = "#E8E8E8";
+const BOOKMARKS_STORAGE_KEY = "worm-app-3:bookmarked-markets";
 
 const MIN_BET = 1;
 const MAX_BET = 10;
@@ -102,6 +105,7 @@ type Market = {
 };
 
 type Outcome = "Yes" | "No";
+type FeedTab = "home" | "bookmarks" | "profile";
 
 type TradeFlowState = {
   market: Market;
@@ -148,6 +152,7 @@ const FEED_CATEGORIES: FeedCategory[] = [
     icon: "/worm-app-3/categories/flag-r.png?v=3",
   },
 ];
+const PROFILE_INTERESTS = FEED_CATEGORIES.filter(({ id }) => id !== "trending");
 
 const MARKETS: Market[] = [
   {
@@ -2085,40 +2090,57 @@ function PicksChip({
 }
 
 function BottomNav({
+  activeTab,
   positionCount,
-  onHomeClick,
+  onSelectTab,
   onOpenPositions,
-  onOpenProfile,
 }: {
+  activeTab: FeedTab;
   positionCount: number;
-  onHomeClick?: () => void;
+  onSelectTab: (tab: FeedTab) => void;
   onOpenPositions: () => void;
-  onOpenProfile?: () => void;
 }) {
   const item =
     "relative flex h-full min-w-0 flex-1 items-center justify-center";
+  const tabItem = (tab: FeedTab) => `${item} ${activeTab === tab ? "text-black" : "text-black/45"}`;
+  const reducedMotion = useReducedMotion();
+  const activeBackground = (
+    <motion.span
+      aria-hidden="true"
+      layoutId="worm-app-3-active-tab"
+      className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-black/[0.06]"
+      transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 35 }}
+    />
+  );
 
   return (
     <nav
       aria-label="Main sections"
-      className="mx-auto flex h-[56px] w-full max-w-[360px] items-center rounded-full bg-white/75 px-1 py-1 shadow-[0_10px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] backdrop-blur-[22px]"
+      className="isolate mx-auto flex h-[56px] w-full max-w-[360px] items-center rounded-full bg-white/75 px-1 py-1 shadow-[0_10px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] backdrop-blur-[22px]"
     >
       <button
         type="button"
         aria-label="Home"
-        aria-current="page"
-        onClick={() => {
-          hapticTap();
-          onHomeClick?.();
-        }}
-        className={`${item} rounded-full bg-black/[0.06] text-black`}
+        aria-current={activeTab === "home" ? "page" : undefined}
+        onClick={() => onSelectTab("home")}
+        className={tabItem("home")}
       >
+        {activeTab === "home" && activeBackground}
         <svg viewBox="0 0 24 24" width={24} height={24} fill="none" aria-hidden>
           {/* Amicons home (round/solid) — https://amicons.design/icons/home */}
-          <path
-            fill="currentColor"
-            d="M11.019 1.959a2 2 0 0 1 2.09.079l7.11 4.74A4 4 0 0 1 22 10.104V19.5a2.5 2.5 0 0 1-2.5 2.5H17a2.5 2.5 0 0 1-2.5-2.5V17a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v2.5A2.5 2.5 0 0 1 7 22H4.5A2.5 2.5 0 0 1 2 19.5v-9.395a4 4 0 0 1 1.781-3.328l7.11-4.74z"
-          />
+          {activeTab === "home" ? (
+            <path
+              fill="currentColor"
+              d="M11.019 1.959a2 2 0 0 1 2.09.079l7.11 4.74A4 4 0 0 1 22 10.104V19.5a2.5 2.5 0 0 1-2.5 2.5H17a2.5 2.5 0 0 1-2.5-2.5V17a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v2.5A2.5 2.5 0 0 1 7 22H4.5A2.5 2.5 0 0 1 2 19.5v-9.395a4 4 0 0 1 1.781-3.328l7.11-4.74z"
+            />
+          ) : (
+            <path
+              d="m3.8 8 7.1-4.9a2 2 0 0 1 2.2 0l7.1 4.9a2 2 0 0 1 .8 1.7V19a1.5 1.5 0 0 1-1.5 1.5H16a1 1 0 0 1-1-1V16a1.5 1.5 0 0 0-1.5-1.5h-3A1.5 1.5 0 0 0 9 16v3.5a1 1 0 0 1-1 1H4.5A1.5 1.5 0 0 1 3 19V9.7A2 2 0 0 1 3.8 8Z"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+          )}
         </svg>
       </button>
       <button type="button" aria-label="Search" className={`${item} text-black/45`}>
@@ -2141,21 +2163,31 @@ function BottomNav({
           {positionCount}
         </span>
       </button>
-      <button type="button" aria-label="Bookmarks" className={`${item} text-black/45`}>
-        <svg viewBox="0 0 24 24" width={24} height={24} fill="none" aria-hidden>
-          {/* Amicons bookmark (round/line) — https://amicons.design/icons/bookmark */}
-          <path
-            fill="currentColor"
-            d="M18 2a4 4 0 0 1 4 4v13.046c0 2.588-3.058 3.962-4.993 2.242L12 16.838l-5.007 4.45C5.058 23.008 2 21.634 2 19.046V6a4 4 0 0 1 4-4zM6 4a2 2 0 0 0-2 2v13.046c0 .863 1.02 1.32 1.664.748l5.007-4.451a2 2 0 0 1 2.658 0l5.007 4.45c.645.574 1.664.116 1.664-.747V6a2 2 0 0 0-2-2z"
-          />
-        </svg>
+      <button
+        type="button"
+        aria-label="Bookmarks"
+        aria-current={activeTab === "bookmarks" ? "page" : undefined}
+        onClick={() => onSelectTab("bookmarks")}
+        className={tabItem("bookmarks")}
+      >
+        {activeTab === "bookmarks" && activeBackground}
+        <BookmarkIcon filled={activeTab === "bookmarks"} />
       </button>
-      <button type="button" aria-label="Profile" aria-haspopup={onOpenProfile ? "dialog" : undefined} onClick={onOpenProfile} className={`${item} text-black/45`}>
+      <button
+        type="button"
+        aria-label="Profile"
+        aria-current={activeTab === "profile" ? "page" : undefined}
+        onClick={() => onSelectTab("profile")}
+        className={tabItem("profile")}
+      >
+        {activeTab === "profile" && activeBackground}
         <svg viewBox="0 0 24 24" width={24} height={24} fill="none" aria-hidden>
           {/* Amicons person (round/line) — https://amicons.design/icons/person */}
           <path
             fill="currentColor"
-            d="M12 2a6 6 0 0 1 3.932 10.53c1.134.342 2.075.834 2.852 1.428 1.535 1.174 2.34 2.677 2.759 3.974a2.92 2.92 0 0 1-.645 2.93c-.668.723-1.664 1.138-2.71 1.138H5.811c-1.046 0-2.042-.415-2.71-1.139a2.92 2.92 0 0 1-.644-2.93c.418-1.296 1.223-2.799 2.758-3.973.777-.594 1.718-1.086 2.852-1.429A6 6 0 0 1 12 2m0 12c-2.707 0-4.443.684-5.57 1.546-1.132.866-1.742 1.983-2.07 2.999a.92.92 0 0 0 .21.96c.26.281.708.495 1.241.495h12.377c.533 0 .98-.214 1.24-.495.24-.26.333-.58.21-.96-.328-1.016-.937-2.133-2.07-3C16.443 14.685 14.707 14 12 14m0-10a4 4 0 1 0 0 8 4 4 0 0 0 0-8"
+            d={activeTab === "profile"
+              ? "M12 2a6 6 0 0 1 3.932 10.53c1.134.342 2.075.834 2.852 1.428 1.535 1.174 2.34 2.677 2.759 3.974a2.92 2.92 0 0 1-.645 2.93c-.668.723-1.664 1.138-2.71 1.138H5.811c-1.046 0-2.042-.415-2.71-1.139a2.92 2.92 0 0 1-.644-2.93c.418-1.296 1.223-2.799 2.758-3.973.777-.594 1.718-1.086 2.852-1.429A6 6 0 0 1 12 2Z"
+              : "M12 2a6 6 0 0 1 3.932 10.53c1.134.342 2.075.834 2.852 1.428 1.535 1.174 2.34 2.677 2.759 3.974a2.92 2.92 0 0 1-.645 2.93c-.668.723-1.664 1.138-2.71 1.138H5.811c-1.046 0-2.042-.415-2.71-1.139a2.92 2.92 0 0 1-.644-2.93c.418-1.296 1.223-2.799 2.758-3.973.777-.594 1.718-1.086 2.852-1.429A6 6 0 0 1 12 2m0 12c-2.707 0-4.443.684-5.57 1.546-1.132.866-1.742 1.983-2.07 2.999a.92.92 0 0 0 .21.96c.26.281.708.495 1.241.495h12.377c.533 0 .98-.214 1.24-.495.24-.26.333-.58.21-.96-.328-1.016-.937-2.133-2.07-3C16.443 14.685 14.707 14 12 14m0-10a4 4 0 1 0 0 8 4 4 0 0 0 0-8"}
           />
         </svg>
       </button>
@@ -2164,21 +2196,21 @@ function BottomNav({
 }
 
 function BottomChrome({
-  feedRef,
+  activeTab,
   picks,
   positionCount,
   onOpenCombo,
   onOpenPositions,
-  onOpenProfile,
+  onSelectTab,
   shakeKey = 0,
   elevated = false,
 }: {
-  feedRef: RefObject<HTMLDivElement | null>;
+  activeTab: FeedTab;
   picks: ComboSheetPick[];
   positionCount: number;
   onOpenCombo: () => void;
   onOpenPositions: () => void;
-  onOpenProfile?: () => void;
+  onSelectTab: (tab: FeedTab) => void;
   shakeKey?: number;
   /** Sit above MarketScreen; keep combo chip, hide feed tab bar. */
   elevated?: boolean;
@@ -2220,12 +2252,10 @@ function BottomChrome({
         </div>
         {elevated ? null : (
           <BottomNav
+            activeTab={activeTab}
             positionCount={positionCount}
             onOpenPositions={onOpenPositions}
-            onOpenProfile={onOpenProfile}
-            onHomeClick={() => {
-              feedRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onSelectTab={onSelectTab}
           />
         )}
       </div>
@@ -2244,9 +2274,42 @@ export default function MainFeed({
   const [balance, setBalance] = useState(0);
   const addDeposit = (amount: number) => setBalance((current) => current + amount);
   const [positionsOpen, setPositionsOpen] = useState(false);
+  const [profileDepositOpen, setProfileDepositOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<FeedTab>("home");
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
+  const [bookmarkToastVisible, setBookmarkToastVisible] = useState(false);
+  const bookmarkToastTimer = useRef<number | null>(null);
+  const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [realizedPnL, setRealizedPnL] = useState<{ amount: number; at: number }[]>([]);
   const nextComboId = useRef(0);
+
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(BOOKMARKS_STORAGE_KEY) ?? "[]");
+      setBookmarkedIds(Array.isArray(saved) ? Array.from(new Set(saved.filter((id): id is string => typeof id === "string"))) : []);
+    } catch {
+      setBookmarkedIds([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (bookmarkedIds === null) return;
+    try {
+      localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(bookmarkedIds));
+    } catch {
+      // Bookmarks still work for the current session.
+    }
+  }, [bookmarkedIds]);
+
+  useEffect(() => () => {
+    if (bookmarkToastTimer.current !== null) window.clearTimeout(bookmarkToastTimer.current);
+  }, []);
+
+  const bookmarkedMarkets = useMemo(() => (bookmarkedIds ?? []).flatMap((id) => {
+    const market = MARKETS.find((entry) => entry.id === id);
+    return market ? [market] : [];
+  }), [bookmarkedIds]);
   const [positions, setPositions] = useState<Record<string, PlacedPosition>>(
     {},
   );
@@ -2297,6 +2360,7 @@ export default function MainFeed({
   const tradeFlowRef = useRef(tradeFlow);
   tradeFlowRef.current = tradeFlow;
   const feedRef = useRef<HTMLDivElement>(null);
+  const tabScrollPositions = useRef<Record<FeedTab, number>>({ home: 0, bookmarks: 0, profile: 0 });
   const [feedMotionKey, setFeedMotionKey] = useState(0);
   const prevCategoryRef = useRef<FeedCategory["id"] | null>(null);
 
@@ -2318,6 +2382,25 @@ export default function MainFeed({
       );
     });
   }, [activeCategory, searchQuery]);
+  const showingBookmarks = activeTab === "bookmarks";
+  const showingProfile = activeTab === "profile";
+  const feedMarkets = showingBookmarks ? bookmarkedMarkets : visibleMarkets;
+
+  useLayoutEffect(() => {
+    if (feedRef.current) feedRef.current.scrollTop = tabScrollPositions.current[activeTab];
+  }, [activeTab]);
+
+  const selectFeedTab = (tab: FeedTab) => {
+    if (tab === "profile" && !isSignedIn) onOpenSignIn();
+    else hapticTap();
+    const feed = feedRef.current;
+    if (tab === activeTab) {
+      feed?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      return;
+    }
+    tabScrollPositions.current[activeTab] = feed?.scrollTop ?? 0;
+    setActiveTab(tab);
+  };
 
   useEffect(() => {
     if (prevCategoryRef.current === null) {
@@ -2347,6 +2430,23 @@ export default function MainFeed({
 
   const closeMarketPage = useCallback(() => setOpenMarket(null), []);
   const closePositions = useCallback(() => setPositionsOpen(false), []);
+
+  const toggleBookmark = (marketId: string) => {
+    hapticTap();
+    const removing = bookmarkedIds?.includes(marketId);
+    setBookmarkedIds((current) => {
+      const ids = current ?? [];
+      return ids.includes(marketId) ? ids.filter((id) => id !== marketId) : [marketId, ...ids];
+    });
+    if (removing) return;
+
+    setBookmarkToastVisible(true);
+    if (bookmarkToastTimer.current !== null) window.clearTimeout(bookmarkToastTimer.current);
+    bookmarkToastTimer.current = window.setTimeout(() => {
+      bookmarkToastTimer.current = null;
+      setBookmarkToastVisible(false);
+    }, 2600);
+  };
 
   const closeTrade = useCallback(() => {
     const closingId = tradeFlowRef.current?.market.id;
@@ -2555,60 +2655,101 @@ export default function MainFeed({
         }}
       >
         <div className="flex w-full min-w-0 flex-col gap-4 px-4">
-          <div className="flex min-w-0 flex-col gap-3.5">
-            <PredictionStories
-              onPredict={openTrade}
-              paused={Boolean(tradeFlow?.storyDialog)}
-              positions={positions}
-            />
+          <div hidden={!showingProfile}>
+            {isSignedIn ? (
+              <ProfileTab
+                balance={balance}
+                interestOptions={PROFILE_INTERESTS}
+                onDeposit={() => setProfileDepositOpen(true)}
+              />
+            ) : (
+              <section aria-labelledby="guest-profile-title">
+                <h1 id="guest-profile-title" className="px-1 py-1 text-[24px] font-semibold tracking-tight">Profile</h1>
+                <div className="flex flex-col items-center px-5 py-16 text-center">
+                  <h2 className="text-lg font-semibold">Sign in to see your profile</h2>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={onOpenSignIn}
+                    className="mt-4 flex h-[52px] w-full max-w-[220px] items-center justify-center rounded-[18px] bg-black font-semibold text-white transition-transform active:scale-95"
+                  >
+                    Sign in
+                  </button>
+                </div>
+              </section>
+            )}
           </div>
-          {visibleMarkets.length > 0 ? (
-            visibleMarkets.map((market, index) => (
-              <motion.div
-                key={`${feedMotionKey}-${market.id}`}
-                data-market-wrap
-                layout="position"
-                layoutDependency={positions}
-                className="relative min-w-0 overflow-visible"
-                initial={{ opacity: 0, y: 22 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.4,
-                  delay: 0.05 + index * 0.055,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-              >
-                <MarketCard
-                  market={market}
-                  comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
-                  position={positions[market.id] ?? null}
-                  livePositionPercent={positions[market.id] ? currentPositionOdds(positions[market.id], market, simulatedOdds[market.id]) : market.yesPercent}
-                  balance={balance}
-                  stickerReady={!heldStickers.has(market.id)}
-                  onOpenMarket={openMarketPage}
-                  onCommitTrade={openTrade}
-                  onToggleCombo={toggleCombo}
-                  onCashOut={cashOutPosition}
-                  onAdjustPosition={adjustPosition}
-                />
-              </motion.div>
-            ))
-          ) : (
-            <p className="px-2 py-16 text-center text-[15px] font-medium text-black/40">
-              {searchQuery.trim()
-                ? "No markets match your search"
-                : `No markets in ${FEED_CATEGORIES.find((c) => c.id === activeCategory)?.label} yet`}
-            </p>
+          {!showingProfile && (
+            <>
+              {showingBookmarks ? (
+                <h1 className="px-1 py-1 text-[24px] font-semibold tracking-tight">Bookmarks</h1>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-3.5">
+                  <PredictionStories
+                    onPredict={openTrade}
+                    paused={Boolean(tradeFlow?.storyDialog)}
+                    positions={positions}
+                  />
+                </div>
+              )}
+              {feedMarkets.length > 0 ? (
+                feedMarkets.map((market, index) => (
+                  <motion.div
+                    key={`${activeTab}-${feedMotionKey}-${market.id}`}
+                    data-market-wrap
+                    layout="position"
+                    layoutDependency={positions}
+                    className="relative min-w-0 overflow-visible"
+                    initial={reducedMotion || tabScrollPositions.current[activeTab] > 0 ? false : { opacity: 0, y: 22 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.4,
+                      delay: 0.05 + index * 0.055,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    <MarketCard
+                      market={market}
+                      comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
+                      position={positions[market.id] ?? null}
+                      livePositionPercent={positions[market.id] ? currentPositionOdds(positions[market.id], market, simulatedOdds[market.id]) : market.yesPercent}
+                      balance={balance}
+                      stickerReady={!heldStickers.has(market.id)}
+                      onOpenMarket={openMarketPage}
+                      onCommitTrade={openTrade}
+                      onToggleCombo={toggleCombo}
+                      onCashOut={cashOutPosition}
+                      onAdjustPosition={adjustPosition}
+                    />
+                  </motion.div>
+                ))
+              ) : !showingBookmarks ? (
+                <p className="px-2 py-16 text-center text-[15px] font-medium text-black/40">
+                  {searchQuery.trim()
+                    ? "No markets match your search"
+                    : `No markets in ${FEED_CATEGORIES.find((c) => c.id === activeCategory)?.label} yet`}
+                </p>
+              ) : null}
+            </>
           )}
         </div>
       </motion.div>
 
+      {showingBookmarks && feedMarkets.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center px-5 text-center">
+          <div className="flex flex-col items-center">
+            <h2 className="text-lg font-semibold">No bookmarks yet</h2>
+            <p className="mt-1.5 text-sm text-black/55">Bookmark a market to find it here later.</p>
+          </div>
+        </div>
+      )}
+
       <BottomChrome
-        feedRef={feedRef}
+        activeTab={activeTab}
         picks={comboPicks}
         positionCount={Object.keys(positions).length + placedCombos.length}
         onOpenCombo={() => setComboOpen(true)}
-        onOpenProfile={isSignedIn ? undefined : onOpenSignIn}
+        onSelectTab={selectFeedTab}
         onOpenPositions={() => {
           hapticTap();
           setPositionsOpen(true);
@@ -2616,6 +2757,20 @@ export default function MainFeed({
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
       />
+
+      {isSignedIn && profileDepositOpen && (
+        <div className="absolute inset-0 z-50">
+          <DepositModal
+            theme="light"
+            wallet=""
+            balance={balance}
+            sheetHeight={MARKET_SHEET_HEIGHT}
+            backLabel="Back to profile"
+            onClose={() => setProfileDepositOpen(false)}
+            onComplete={addDeposit}
+          />
+        </div>
+      )}
 
       <ComboSheet
         open={comboOpen}
@@ -2674,6 +2829,8 @@ export default function MainFeed({
           <MarketScreen
             key={openMarket.id}
             covered={Boolean(tradeFlow || comboOpen)}
+            bookmarked={bookmarkedIds?.includes(openMarket.id)}
+            onToggleBookmark={() => toggleBookmark(openMarket.id)}
             market={openMarketScreen.market}
             pick={openMarketScreen.pick}
             position={positions[openMarket.id] ?? null}
@@ -2698,6 +2855,24 @@ export default function MainFeed({
       </AnimatePresence>
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
+      <div
+        role="status"
+        className="pointer-events-none absolute inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[60] flex justify-center px-5"
+      >
+        <AnimatePresence>
+          {bookmarkToastVisible && (
+            <motion.p
+              className="rounded-full bg-black px-4 py-2.5 text-center text-sm font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.2)]"
+              initial={reducedMotion ? false : { opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reducedMotion ? 0 : -8 }}
+              transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
+            >
+              Market added to Bookmarks
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

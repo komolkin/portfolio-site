@@ -10,7 +10,15 @@ import {
   SHEET_INSTANT_TRANSITION,
 } from "./sheetMotion";
 
-export default function SignInSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SignInSheet({
+  open,
+  onClose,
+  onAppleSignIn,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onAppleSignIn: () => void;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
@@ -73,7 +81,7 @@ export default function SignInSheet({ open, onClose }: { open: boolean; onClose:
               <button
                 type="button"
                 className="flex h-14 items-center justify-center gap-3 rounded-[18px] bg-[#121214] text-[18px] font-semibold text-white transition-transform active:scale-[0.97]"
-                onClick={() => setSignInStatus("Apple sign-in is unavailable in this preview.")}
+                onClick={onAppleSignIn}
               >
                 <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]" fill="currentColor">
                   <path d="M17.1 12.3c0-2 1.7-3 1.8-3.1-1-1.5-2.6-1.7-3.2-1.7-1.4-.2-2.6.8-3.3.8-.6 0-1.7-.8-2.8-.8-1.5 0-2.9.9-3.7 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 1.9-1.1 2.6-2.1.8-1.2 1.2-2.3 1.2-2.4-.1 0-2.2-.8-2.2-3.9ZM14.8 6.1c.6-.8 1.1-1.8 1-2.9-.9.1-2 .6-2.6 1.4-.6.6-1.1 1.7-1 2.7 1 .1 2-.5 2.6-1.2Z" />

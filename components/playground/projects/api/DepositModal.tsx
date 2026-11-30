@@ -275,7 +275,7 @@ export default function DepositModal({
   theme = "dark",
   sheetHeight,
   embedded = false,
-  backLabel = "Back to trade amount",
+  backLabel,
   onClose,
   onComplete,
 }: {
@@ -504,7 +504,9 @@ export default function DepositModal({
             <AmountSheetHeader
               title="Deposit"
               tone={theme}
-              back={embedded ? { label: backLabel, onClick: closeSheet, autoFocus: true } : undefined}
+              back={embedded || backLabel
+                ? { label: backLabel ?? "Back to trade amount", onClick: closeSheet, autoFocus: true }
+                : undefined}
             />
             <div className={`flex items-center justify-center py-6 ${light ? "min-h-fit flex-1" : "shrink-0"}`}>
               <p

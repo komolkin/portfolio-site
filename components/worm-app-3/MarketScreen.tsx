@@ -25,6 +25,7 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import BookmarkIcon from "./BookmarkIcon";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -721,6 +722,8 @@ export default function MarketScreen({
   balance,
   stickerReady = true,
   covered = false,
+  bookmarked = false,
+  onToggleBookmark,
   onBack,
   onToggle,
   onTrade,
@@ -734,6 +737,8 @@ export default function MarketScreen({
   balance?: number;
   stickerReady?: boolean;
   covered?: boolean;
+  bookmarked?: boolean;
+  onToggleBookmark?: () => void;
   onBack: () => void;
   onToggle: (option: MarketScreenOption) => void;
   onTrade?: (option: MarketScreenOption) => void;
@@ -748,6 +753,7 @@ export default function MarketScreen({
   const sheetControls = useAnimationControls();
   const backdropControls = useAnimationControls();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
   const dismissingRef = useRef(false);
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
@@ -986,6 +992,7 @@ export default function MarketScreen({
   }, [sheetPage]);
 
   useEffect(() => {
+    backButtonRef.current?.focus({ preventScroll: true });
     void sheetControls.start({ y: 0 });
     void backdropControls.start({
       opacity: 1,
@@ -1094,6 +1101,7 @@ export default function MarketScreen({
             className="flex touch-none items-center justify-between px-4"
           >
             <button
+              ref={backButtonRef}
               type="button"
               onClick={() =>
                 sheetPage === "context" ? setSheetPage("main") : dismissSheet()
@@ -1118,37 +1126,48 @@ export default function MarketScreen({
                 />
               </svg>
             </button>
-            <span className="size-10 shrink-0" aria-hidden />
-            <button
-              type="button"
-              aria-label="Share"
-              className={`flex size-10 items-center justify-center rounded-full bg-black/[0.06] text-black backdrop-blur-md ${
-                sheetPage === "context" ? "invisible" : ""
-              }`}
-            >
-              <svg
-                viewBox="0 0 20 20"
-                width={18}
-                height={18}
-                className="size-[18px]"
-                fill="none"
-                aria-hidden
+            <div className={`flex items-center gap-2 ${sheetPage === "context" ? "invisible" : ""}`}>
+              {onToggleBookmark && (
+                <button
+                  type="button"
+                  aria-label="Bookmark market"
+                  aria-pressed={bookmarked}
+                  title={bookmarked ? "Remove bookmark" : "Add bookmark"}
+                  onClick={onToggleBookmark}
+                  className="grid size-10 place-items-center rounded-full bg-black/[0.06] text-black backdrop-blur-md transition-transform active:scale-95"
+                >
+                  <BookmarkIcon filled={bookmarked} className="size-5" />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Share"
+                className="flex size-10 items-center justify-center rounded-full bg-black/[0.06] text-black backdrop-blur-md"
               >
-                <path
-                  d="M11 4h5v5M16 4 9 11"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M15 11.5V15a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 15V7A1.5 1.5 0 0 1 5.5 5.5H9"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
+                <svg
+                  viewBox="0 0 20 20"
+                  width={18}
+                  height={18}
+                  className="size-[18px]"
+                  fill="none"
+                  aria-hidden
+                >
+                  <path
+                    d="M11 4h5v5M16 4 9 11"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M15 11.5V15a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 15V7A1.5 1.5 0 0 1 5.5 5.5H9"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
           </header>
         </div>
 
