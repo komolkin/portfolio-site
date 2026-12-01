@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import { profitTextColor } from "./marketColors";
@@ -33,8 +33,19 @@ export type PositionRow = {
   currentPercent: number;
 };
 
+export type ClosedPositionRow = {
+  id: number;
+  position: PlacedPosition;
+  title: string;
+  image?: string;
+  payout: number;
+  at: number;
+};
+
+const positionTabs = ["Active", "Closed"] as const;
+const positionPanelClass = "flex min-h-0 w-full shrink-0 snap-start flex-col overflow-y-auto overscroll-y-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]";
 const dollarFormat = { style: "currency", currency: "USD" } as const;
-const dollars = new Intl.NumberFormat("en-US", dollarFormat);
+const dollars = new Intl.NumberFormat("en-US", { ...dollarFormat, minimumFractionDigits: 0 });
 const signedDollarFormat = {
   ...dollarFormat, signDisplay: "always",
 } as const;
@@ -156,7 +167,7 @@ export function getPositionTotals(positions: PositionRow[], combos: PlacedCombo[
 }
 
 export default function PositionsSheet({
-  open, isSignedIn, balance, realizedProfit, positions, combos,
+  open, isSignedIn, balance, realizedProfit, positions, closedPositions, combos,
   onClose, onOpenPosition, onSignIn, onDepositComplete,
 }: {
   open: boolean;
@@ -164,6 +175,7 @@ export default function PositionsSheet({
   balance: number;
   realizedProfit: number;
   positions: PositionRow[];
+  closedPositions: ClosedPositionRow[];
   combos: PlacedCombo[];
   onClose: () => void;
   onOpenPosition: (marketId: string) => void;
@@ -171,6 +183,11 @@ export default function PositionsSheet({
   onDepositComplete: (amount: number) => void;
 }) {
   const [showDeposit, setShowDeposit] = useState(false);
+  const [selectedTab, setSelectedTab] = useState(0);
+  const tabsId = useId();
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const activePanelRef = useRef<HTMLDivElement>(null);
+  const closedPanelRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const listScrollTop = useMotionValue(0);
@@ -180,6 +197,7 @@ export default function PositionsSheet({
     if (!open) {
       listScrollTop.set(0);
       setShowDeposit(false);
+      setSelectedTab(0);
       return;
     }
     if (showDeposit) return;
@@ -190,6 +208,17 @@ export default function PositionsSheet({
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [open, onClose, listScrollTop, showDeposit]);
+
+  useLayoutEffect(() => {
+    if (activePanelRef.current) activePanelRef.current.inert = isSignedIn && selectedTab !== 0;
+    if (closedPanelRef.current) closedPanelRef.current.inert = selectedTab !== 1;
+  }, [open, isSignedIn, selectedTab, showDeposit]);
+
+  function scrollToTab(index: number) {
+    const pager = pagerRef.current;
+    if (!pager) return;
+    pager.scrollTo({ left: index * pager.clientWidth, behavior: reducedMotion ? "auto" : "smooth" });
+  }
 
   const { openPositionsValue, profit } = getPositionTotals(positions, combos, realizedProfit);
   const hasPositions = positions.length > 0 || combos.length > 0;
@@ -241,23 +270,13 @@ export default function PositionsSheet({
                 </>
               ) : (
                 <>
-                  <header className="relative z-10 shrink-0 px-5 pb-3 pt-2 text-center">
+                  <header className="relative z-10 shrink-0 px-5 pb-5 pt-2 text-center">
                     <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
                     <button ref={closeButtonRef} type="button" aria-label="Close positions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                       <CloseIcon />
                     </button>
                     <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Positions</h2>
-                    <motion.div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-transparent"
-                      style={{ opacity: topFadeOpacity }}
-                    />
-                  </header>
-                  <div
-                    onScroll={(event) => listScrollTop.set(event.currentTarget.scrollTop)}
-                    className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]"
-                  >
-                    <div className="mb-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
+                    <div className="mt-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
                       <p className="whitespace-nowrap text-[48px] font-semibold leading-none tracking-tight tabular-nums">
                         <span className="sr-only">Open positions value: </span>
                         <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
@@ -273,23 +292,133 @@ export default function PositionsSheet({
                         /> 24h
                       </p>
                     </div>
-                    {hasPositions ? (
-                      <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
-                    ) : (
-                      <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-                        <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>
-                        {emptyState.text && (
-                          <p className="mt-1.5 max-w-[240px] text-sm text-black/55">{emptyState.text}</p>
-                        )}
-                        {emptyState.action && (
+                    {isSignedIn && (
+                      <div role="tablist" aria-label="Position status" className="isolate flex items-center justify-center gap-1">
+                        {positionTabs.map((label, index) => (
                           <button
+                            key={label}
+                            id={`${tabsId}-tab-${index}`}
                             type="button"
-                            aria-haspopup={isSignedIn ? undefined : "dialog"}
-                            onClick={emptyState.onAction}
-                            className="mt-4 flex h-[52px] w-full max-w-[220px] items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94]"
+                            role="tab"
+                            aria-selected={selectedTab === index}
+                            aria-controls={`${tabsId}-panel-${index}`}
+                            tabIndex={selectedTab === index ? 0 : -1}
+                            onClick={() => scrollToTab(index)}
+                            onKeyDown={(event) => {
+                              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                              event.preventDefault();
+                              const nextTab = 1 - index;
+                              document.getElementById(`${tabsId}-tab-${nextTab}`)?.focus({ preventScroll: true });
+                              scrollToTab(nextTab);
+                            }}
+                            className={`relative rounded-[12px] px-3 py-2 text-base font-semibold transition-colors motion-reduce:transition-none ${selectedTab === index ? "text-black" : "text-black/55"}`}
                           >
-                            {emptyState.action}
+                            {selectedTab === index && (
+                              <motion.span
+                                aria-hidden
+                                layoutId={`${tabsId}-indicator`}
+                                className="pointer-events-none absolute inset-0 -z-10 rounded-[12px] bg-black/[0.08]"
+                                transition={reducedMotion ? SHEET_INSTANT_TRANSITION : { type: "spring", stiffness: 420, damping: 35 }}
+                              />
+                            )}
+                            {label}
                           </button>
+                        ))}
+                      </div>
+                    )}
+                    <motion.div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white to-transparent"
+                      style={{ opacity: topFadeOpacity }}
+                    />
+                  </header>
+                  <div
+                    ref={pagerRef}
+                    onScroll={(event) => {
+                      const pager = event.currentTarget;
+                      if (!isSignedIn || !pager.clientWidth) return;
+                      const nextTab = pager.scrollLeft >= pager.clientWidth / 2 ? 1 : 0;
+                      const panel = nextTab === 0 ? activePanelRef.current : closedPanelRef.current;
+                      listScrollTop.set(panel?.scrollTop ?? 0);
+                      setSelectedTab(nextTab);
+                    }}
+                    className={`flex min-h-0 flex-1 ${isSignedIn ? "snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "overflow-hidden"}`}
+                  >
+                    <div
+                      ref={activePanelRef}
+                      id={`${tabsId}-panel-0`}
+                      role={isSignedIn ? "tabpanel" : undefined}
+                      aria-labelledby={isSignedIn ? `${tabsId}-tab-0` : undefined}
+                      tabIndex={isSignedIn && selectedTab === 0 ? 0 : undefined}
+                      onScroll={(event) => {
+                        if (selectedTab === 0) listScrollTop.set(event.currentTarget.scrollTop);
+                      }}
+                      className={positionPanelClass}
+                    >
+                      {hasPositions ? (
+                        <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
+                      ) : (
+                        <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+                          <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>
+                          {emptyState.text && (
+                            <p className="mt-1.5 max-w-[240px] text-sm text-black/55">{emptyState.text}</p>
+                          )}
+                          {emptyState.action && (
+                            <button
+                              type="button"
+                              aria-haspopup={isSignedIn ? undefined : "dialog"}
+                              onClick={emptyState.onAction}
+                              className="mt-4 flex h-[52px] w-full max-w-[220px] items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94]"
+                            >
+                              {emptyState.action}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {isSignedIn && (
+                      <div
+                        ref={closedPanelRef}
+                        id={`${tabsId}-panel-1`}
+                        role="tabpanel"
+                        aria-labelledby={`${tabsId}-tab-1`}
+                        tabIndex={selectedTab === 1 ? 0 : undefined}
+                        onScroll={(event) => {
+                          if (selectedTab === 1) listScrollTop.set(event.currentTarget.scrollTop);
+                        }}
+                        className={positionPanelClass}
+                      >
+                        {closedPositions.length > 0 ? (
+                          <ul className="space-y-2">
+                            {closedPositions.map(({ id, position, title, image, payout }) => (
+                              <li key={id}>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenPosition(position.marketId)}
+                                  className="flex w-full items-center gap-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]"
+                                >
+                                  {image ? (
+                                    <Image src={image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />
+                                  ) : (
+                                    <span aria-hidden className="size-14 shrink-0 rounded-lg bg-black/[0.06]" />
+                                  )}
+                                  <span className="min-w-0 flex-1">
+                                    <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
+                                    <span className="mt-1 block text-xs font-medium tabular-nums text-black/55">
+                                      {dollars.format(position.stake)} → {dollars.format(payout)}
+                                      <span className="ml-2">Cashed out</span>
+                                    </span>
+                                  </span>
+                                  <OutcomeSticker label={position.outcomeLabel ?? position.outcome} stickerStyle={position.stickerStyle} size="md" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+                            <h3 className="text-[18px] font-semibold tracking-tight">No closed positions yet</h3>
+                            <p className="mt-1.5 max-w-[240px] text-sm text-black/55">Positions will appear here after you cash out.</p>
+                          </div>
                         )}
                       </div>
                     )}

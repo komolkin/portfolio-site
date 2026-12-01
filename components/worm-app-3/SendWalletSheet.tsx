@@ -6,6 +6,8 @@ import { MARKET_COLORS } from "./marketColors";
 import { ProfileListSheet } from "./ProfileFollowSheet";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 
+type SendWallet = (cents: number, recipient: string) => boolean;
+
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const fieldClass = "w-full rounded-[16px] bg-black/[0.05] px-4 py-3 text-base placeholder:text-black/40";
 const primaryClass = "flex h-[52px] w-full items-center justify-center rounded-[18px] bg-black px-4 text-base font-semibold text-white transition-transform motion-safe:active:scale-95 disabled:bg-black/[0.06] disabled:text-black/35 disabled:active:scale-100";
@@ -18,7 +20,7 @@ function centsFromInput(input: string) {
 function SendWalletForm({ balanceCents, onClose, onSend }: {
   balanceCents: number;
   onClose: () => void;
-  onSend: (cents: number) => boolean;
+  onSend: SendWallet;
 }) {
   const [step, setStep] = useState<"entry" | "review" | "sent">("entry");
   const [wallet, setWallet] = useState("");
@@ -51,7 +53,7 @@ function SendWalletForm({ balanceCents, onClose, onSend }: {
 
   function confirm() {
     if (sent.current || !validWallet) return;
-    if (!onSend(cents)) {
+    if (!onSend(cents, recipient)) {
       setError("Your available balance has changed. Check the amount and try again.");
       setStep("entry");
       return;
@@ -129,7 +131,7 @@ export default function SendWalletSheet({ open, balanceCents, onClose, onSend }:
   open: boolean;
   balanceCents: number;
   onClose: () => void;
-  onSend: (cents: number) => boolean;
+  onSend: SendWallet;
 }) {
   return (
     <ProfileListSheet open={open} title="Send" onClose={onClose}>

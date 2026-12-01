@@ -3,6 +3,7 @@
 import {
   AnimatePresence,
   animate,
+  easeInOut,
   motion,
   useMotionValue,
   useMotionValueEvent,
@@ -38,8 +39,9 @@ import type { PolymarketMarketData } from "@/lib/polymarketscan";
 import { playPress } from "@/lib/sfx";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
-import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
+import PositionsSheet, { type ClosedPositionRow, type PlacedCombo } from "./PositionsSheet";
 import ProfileTab from "./ProfileTab";
+import type { ProfileActivityEntry, ProfileActivityEvent } from "./ProfileActivity";
 import SendWalletSheet from "./SendWalletSheet";
 import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
@@ -79,6 +81,7 @@ import {
   outcomeFromOffset,
 } from "./MarketCardPresentation";
 import MatchScoreboard from "./MatchScoreboard";
+import BreakingMarketHeader from "./BreakingMarketHeader";
 import { MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, type Market, type Topic } from "./markets";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
@@ -92,6 +95,7 @@ import {
 
 const BG = "#E8E8E8";
 const BOOKMARKS_STORAGE_KEY = "worm-app-3:bookmarked-markets";
+const BREAKING_MARKET = MARKETS.find(({ breakingNews }) => breakingNews);
 
 const MIN_BET = 1;
 const MAX_BET = 10;
@@ -254,7 +258,150 @@ function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
   };
 }
 
-function ChanceGauge({ percent }: { percent: number }) {
+const BREAKING_GAUGE_COLOR = "#F74657";
+
+const gaugeEmbers = [
+  { x: -17, y: -38, size: 1.25, start: 0.05, end: 0.43, color: "#FFE1A8" },
+  { x: 9, y: -50, size: 1, start: 0.09, end: 0.5, color: "#FFAA68" },
+  { x: -28, y: -31, size: 0.85, start: 0.13, end: 0.42, color: "#FF8D56" },
+  { x: 20, y: -42, size: 1.45, start: 0.17, end: 0.51, color: "#FFD38B" },
+  { x: -6, y: -55, size: 1.1, start: 0.46, end: 0.95, color: "#FFE7AD" },
+  { x: 4, y: -29, size: 0.9, start: 0.49, end: 0.79, color: "#FFAA68" },
+  { x: -23, y: -46, size: 1.2, start: 0.52, end: 0.94, color: "#FFD38B" },
+  { x: 26, y: -27, size: 0.8, start: 0.56, end: 0.83, color: "#FF8D56" },
+  { x: -11, y: -45, size: 1.35, start: 0.61, end: 0.98, color: "#FFE1A8" },
+] as const;
+
+function GaugeEmber({ phase, ember }: { phase: MotionValue<number>; ember: typeof gaugeEmbers[number] }) {
+  const age = useTransform(phase, [ember.start, ember.end], [0, 1]);
+  const x = useTransform(age, [0, 0.22, 0.67, 1], [0, ember.x * 0.15, ember.x * 0.72, ember.x]);
+  const y = useTransform(age, [0, 0.22, 0.67, 1], [-3, ember.y * 0.36, ember.y * 0.78, ember.y]);
+  const radius = useTransform(age, [0.22, 1], [ember.size, 0.25]);
+  const opacity = useTransform(age, [0, 0.22, 0.67, 1], [0, 0.95, 0.55, 0]);
+
+  return <motion.circle r={radius} fill={ember.color} style={{ x, y, opacity }} />;
+}
+
+function GaugeHeat({ progress, shakeX, cx, cy, radius, stroke }: {
+  progress: MotionValue<number>;
+  shakeX: MotionValue<number>;
+  cx: number;
+  cy: number;
+  radius: number;
+  stroke: number;
+}) {
+  const surgePhase = useMotionValue(0);
+  const surgePeak = useMotionValue(0);
+  const surgeFraction = useTransform(surgePhase, [0, 0.22, 0.44, 0.66, 1], [0, 0.55, 0.15, 1, 0], { ease: easeInOut });
+  const maxLength = Math.PI * radius;
+  const tipLength = useTransform(() => {
+    const base = progress.get();
+    return base + Math.max(0, Math.min(maxLength - base, surgePeak.get())) * surgeFraction.get();
+  });
+  const pointX = (length: number) => cx - radius * Math.cos(length / radius);
+  const pointY = (length: number) => cy - radius * Math.sin(length / radius);
+  const x = useTransform(tipLength, pointX);
+  const y = useTransform(tipLength, pointY);
+  const extension = useTransform(() => {
+    const start = progress.get();
+    const end = tipLength.get();
+    return `M ${pointX(start)} ${pointY(start)} A ${radius} ${radius} 0 0 1 ${pointX(end)} ${pointY(end)}`;
+  });
+  const opacity = useTransform(progress, [0, 3, maxLength - 1, maxLength], [0, 1, 1, 0]);
+
+  useEffect(() => {
+    let active = true;
+    let animation: ReturnType<typeof animate>;
+    let shakeAnimation: ReturnType<typeof animate>;
+
+    function playSurge(delay: number) {
+      const peak = 7 + Math.random() * 8;
+      const duration = 1.1 + Math.random() * 0.7;
+      const direction = Math.random() < 0.5 ? -1 : 1;
+      const offset = direction * (0.8 + (peak - 7) * 0.22);
+      surgePeak.set(peak);
+      shakeAnimation = animate(shakeX, [0, offset, -offset * 0.55, offset * 0.2, 0], {
+        delay: delay + duration * 0.66 - 0.04,
+        duration: 0.26,
+        times: [0, 0.18, 0.42, 0.68, 1],
+        ease: "easeOut",
+      });
+      animation = animate(surgePhase, [0, 1], {
+        duration,
+        delay,
+        ease: "linear",
+        onComplete: () => {
+          if (active) playSurge(0.9 + Math.random() * 1.7);
+        },
+      });
+    }
+
+    playSurge(0.95);
+    return () => {
+      active = false;
+      animation.stop();
+      shakeAnimation.stop();
+      shakeX.set(0);
+    };
+  }, [shakeX, surgePeak, surgePhase]);
+
+  return (
+    <>
+      <motion.path d={extension} fill="none" stroke={BREAKING_GAUGE_COLOR} strokeWidth={stroke} strokeLinecap="round" />
+      <motion.g style={{ x, y, opacity }}>
+        <motion.circle
+          r={10}
+          fill={BREAKING_GAUGE_COLOR}
+          style={{ filter: "blur(6px)" }}
+          animate={{ opacity: [0.44, 0.85, 0.44] }}
+          transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <g style={{ filter: "drop-shadow(0 0 1.5px rgb(255 117 76 / 0.55))" }}>
+          {gaugeEmbers.map((ember) => (
+            <GaugeEmber key={ember.start} phase={surgePhase} ember={ember} />
+          ))}
+        </g>
+      </motion.g>
+    </>
+  );
+}
+
+function OddsSpikeFlame({ animated }: { animated: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4 shrink-0 overflow-visible">
+      <motion.g
+        initial={false}
+        style={{ originX: 0.5, originY: 1 }}
+        animate={animated ? { rotate: [0, -7, 5, -3, 0], scaleY: [1, 0.88, 1.08, 0.94, 1] } : { rotate: 0, scaleY: 1 }}
+        transition={animated ? { duration: 1.35, repeat: Infinity, ease: "easeInOut" } : { duration: 0 }}
+      >
+        <path
+          d="M10.8 1.4c.5 3.8 5.7 5.2 5.7 10.2a6.5 6.5 0 1 1-13 0c0-2 1-4 2.8-5.5-.1 1.7.4 2.8 1.4 3.5-.1-3.5 1-6.1 3.1-8.2Z"
+          fill="#FF594D"
+        />
+        <motion.path
+          d="M10.3 9.4c.6 1.9 2.7 2.9 2.7 5.2a3.1 3.1 0 0 1-6.2 0c0-1.6 1.5-2.7 3.5-5.2Z"
+          fill="#FFD38B"
+          initial={false}
+          style={{ originX: 0.5, originY: 1 }}
+          animate={animated ? { scaleY: [1, 0.84, 1.08, 1] } : { scaleY: 1 }}
+          transition={animated ? { duration: 0.95, repeat: Infinity, ease: "easeInOut" } : { duration: 0 }}
+        />
+      </motion.g>
+    </svg>
+  );
+}
+
+function oddsSpikeCaption(previousPercent: number, currentPercent: number) {
+  return `${previousPercent}% → ${currentPercent}% in 1h`;
+}
+
+function ChanceGauge({ percent, caption = "Chance", breaking = false, paused = false }: {
+  percent: number;
+  caption?: string;
+  breaking?: boolean;
+  paused?: boolean;
+}) {
   const width = 220;
   const height = 128;
   const stroke = 16;
@@ -267,10 +414,13 @@ function ChanceGauge({ percent }: { percent: number }) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const reducedMotion = useReducedMotion();
   const [display, setDisplay] = useState(0);
   const displayRef = useRef(0);
   const playedRef = useRef(false);
   const progress = useMotionValue(0);
+  const shakeX = useMotionValue(0);
   const dashOffset = useTransform(progress, (p) => circumference - p);
 
   useEffect(() => {
@@ -278,18 +428,18 @@ function ChanceGauge({ percent }: { percent: number }) {
     if (!node) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
-          setInView(true);
-        }
+        const isVisible = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+        if (isVisible) setInView(true);
+        if (breaking) setVisible(isVisible);
       },
       { threshold: [0, 0.35, 0.6] },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [breaking]);
 
   useEffect(() => {
-    if (!inView) return;
+    if (!inView || paused) return;
     if (playedRef.current) {
       const controls = animate(progress, targetFilled, {
         duration: 0.45,
@@ -330,10 +480,10 @@ function ChanceGauge({ percent }: { percent: number }) {
       controls.stop();
       valueControls.stop();
     };
-  }, [inView, progress, target, targetFilled]);
+  }, [inView, paused, progress, target, targetFilled]);
 
   return (
-    <div ref={rootRef} className="relative mx-auto w-[220px] pb-6">
+    <motion.div ref={rootRef} className="relative mx-auto w-[220px] pb-6" style={breaking ? { x: shakeX } : undefined}>
       <svg
         width={width}
         height={height}
@@ -344,27 +494,31 @@ function ChanceGauge({ percent }: { percent: number }) {
         <path
           d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
           fill="none"
-          stroke="#EDEDED"
+          stroke={breaking ? "rgba(255,255,255,0.22)" : "#EDEDED"}
           strokeWidth={stroke}
           strokeLinecap="round"
         />
         <motion.path
           d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
           fill="none"
-          stroke="#111111"
+          stroke={breaking ? BREAKING_GAUGE_COLOR : "#111111"}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
           style={{ strokeDashoffset: dashOffset }}
         />
+        {breaking && visible && !reducedMotion && !paused && <GaugeHeat progress={progress} shakeX={shakeX} cx={cx} cy={cy} radius={r} stroke={stroke} />}
       </svg>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-0.5 flex-col items-center">
-        <p className="text-[44px] font-semibold leading-none tabular-nums text-black">
+        <p className={`text-[44px] font-semibold leading-none tabular-nums ${breaking ? "text-white" : "text-black"}`}>
           {display}%
         </p>
-        <p className="mt-1 text-[15px] font-medium text-black/35">Chance</p>
+        <p className={`mt-1 flex items-center gap-1 text-center text-[15px] font-medium ${breaking ? "text-white/75" : "text-black/35"}`}>
+          {caption}
+          {breaking && <OddsSpikeFlame animated={visible && !reducedMotion && !paused} />}
+        </p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -534,6 +688,7 @@ function BetReveal({
 
 function MarketCard({
   market,
+  breakingNews,
   comboOutcomes,
   activePositions,
   balance,
@@ -545,6 +700,7 @@ function MarketCard({
   onAdjustPosition,
 }: {
   market: Market;
+  breakingNews?: Market["breakingNews"];
   comboOutcomes: Set<Outcome>;
   activePositions: ActivePosition[];
   balance: number;
@@ -566,7 +722,7 @@ function MarketCard({
   const noInCombo = comboOutcomes.has("No");
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
-  const immersive = Boolean(market.video || market.backdrop);
+  const immersive = Boolean(breakingNews || market.video || market.backdrop);
   // Controller-style wash once a position is open (media + white cards).
   const atmosphereVariant: "green" | "red" =
     primaryPosition &&
@@ -781,11 +937,13 @@ function MarketCard({
           snapBack();
         }}
         className={`relative touch-pan-y overflow-hidden will-change-transform ${MARKET_CARD_RADIUS} ${
-          chrome
-            ? `min-h-[504px] ${MARKET_MEDIA_CARD}`
-            : hasPosition
-              ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
-              : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
+          breakingNews
+            ? MARKET_MEDIA_CARD
+            : chrome
+              ? `min-h-[504px] ${MARKET_MEDIA_CARD}`
+              : hasPosition
+                ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
+                : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
         } ${
           hasPosition
             ? "cursor-default"
@@ -794,7 +952,7 @@ function MarketCard({
               : "cursor-grab"
         }`}
       >
-        {market.video ? (
+        {breakingNews ? null : market.video ? (
           <MarketVideoBg src={market.video} poster={market.thumb} />
         ) : market.backdrop ? (
           <MarketImageBg src={market.backdrop} objectPosition={market.imagePosition} />
@@ -817,12 +975,22 @@ function MarketCard({
           ) : null}
         </AnimatePresence>
 
-        <MarketCardHeader
-          category={market.category}
-          question={market.question}
-          immersive={chrome}
-          thumbnail={!chrome && !market.match ? market.thumb : undefined}
-        />
+        {breakingNews ? (
+          <BreakingMarketHeader market={market} signal={breakingNews}>
+            <ChanceGauge
+              percent={market.yesPercent}
+              caption={oddsSpikeCaption(breakingNews.previousYesPercent, market.yesPercent)}
+              breaking
+            />
+          </BreakingMarketHeader>
+        ) : (
+          <MarketCardHeader
+            category={market.category}
+            question={market.question}
+            immersive={chrome}
+            thumbnail={!chrome && !market.match ? market.thumb : undefined}
+          />
+        )}
 
         {market.match && (
           <div className="relative z-[2] my-10">
@@ -830,7 +998,7 @@ function MarketCard({
           </div>
         )}
 
-        {chrome && !hasPosition ? (
+        {chrome && !breakingNews && !hasPosition ? (
           <div
             className="pointer-events-none relative z-[2] min-h-[180px] flex-1"
             aria-hidden
@@ -980,6 +1148,24 @@ type PublicProfile = FollowListPerson & {
   predictions: readonly { marketId: string; outcome: Outcome }[];
 };
 
+type StoryMarket = { marketId: string; image?: string };
+type StoryPosition = StoryMarket & Pick<PlacedPosition, "stake" | "outcome" | "entryPercent">;
+type StoryGroup =
+  | { kind: "featured"; user: FollowListPerson; predictions: readonly (StoryMarket & { previousYesPercent: number })[] }
+  | { kind: "user"; user: PublicProfile; predictions: readonly StoryPosition[] };
+
+const WORM_STORY_GROUP = {
+  kind: "featured",
+  user: { name: "Worm", avatar: "worm", avatarSrc: "/worm-app-3/stories/worm.png" },
+  predictions: [
+    { marketId: "nvidia-ceo", previousYesPercent: 8 },
+    { marketId: "btc-100k", previousYesPercent: 47, image: "/worm-app-3/bg/bitcoin-coins.jpg" },
+    { marketId: "barca-madrid", previousYesPercent: 38 },
+    { marketId: "taylor-swift-album", previousYesPercent: 29 },
+    { marketId: "gta-vi-nov19", previousYesPercent: 40 },
+  ],
+} as const satisfies StoryGroup;
+
 const activityPredictions = new Map<string, { marketId: string; outcome: Outcome }[]>();
 const predictorNames = new Set<string>();
 for (const market of POSITION_MARKETS) {
@@ -1011,8 +1197,12 @@ function storyFollowers(avatar: string) {
 const PROFILE_AVATAR = STORY_USERS[0].avatar;
 const PROFILE_FOLLOWERS = storyFollowers(PROFILE_AVATAR);
 const VIEWER = { name: "You", avatar: PROFILE_AVATAR };
-const PREDICTION_STORIES = STORY_USERS.flatMap((user) =>
-  user.predictions.map((prediction, cardIndex) => ({ user, prediction, cardIndex })),
+const STORY_GROUPS: readonly StoryGroup[] = [
+  WORM_STORY_GROUP,
+  ...STORY_USERS.map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
+];
+const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
+  group.predictions.map((prediction, cardIndex) => ({ group, prediction, cardIndex })),
 );
 const STORY_DURATION_SECONDS = 8;
 const storyDollars = new Intl.NumberFormat("en-US", {
@@ -1098,10 +1288,15 @@ function PredictionStories({
   const storyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const storyPointer = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
-  const isLastStory = activeIndex === PREDICTION_STORIES.length - 1;
-  const activeUser = active?.user;
+  const featuredPrediction = active?.group.kind === "featured" ? active.group.predictions[active.cardIndex] : null;
+  const isFeatured = active?.group.kind === "featured";
+  const lastStoryIndex = PREDICTION_STORIES.length - 1;
+  const isLastStory = activeIndex === lastStoryIndex;
+  const activeUser = active?.group.user;
+  const activeProfile = active?.group.kind === "user" ? active.group.user : null;
+  const StoryAuthor = isFeatured ? "div" : "button";
   const market = active && MARKETS.find((item) => item.id === active.prediction.marketId);
-  const storyPosition = active?.prediction;
+  const storyPosition = active?.group.kind === "user" ? active.group.predictions[active.cardIndex] : null;
   const storyValue = storyPosition && market
     ? cashOutValue(storyPosition, storyPosition.outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent)
     : null;
@@ -1163,9 +1358,9 @@ function PredictionStories({
         aria-label="Prediction Stories"
         className="-mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {STORY_USERS.map((user) => {
-          const unread = user.predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
-          const first = unread ?? user.predictions[0];
+        {STORY_GROUPS.map(({ kind, user, predictions }) => {
+          const unread = predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
+          const first = unread ?? predictions[0];
           const index = PREDICTION_STORIES.findIndex(({ prediction }) => prediction === first);
           const seen = !unread;
           return (
@@ -1187,15 +1382,43 @@ function PredictionStories({
               }}
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-xl text-center active:scale-95"
             >
-              <span className={`rounded-full border-2 p-0.5 transition-colors motion-reduce:transition-none ${seen ? "border-black/25" : "border-black"}`}>
+              <span className={`relative rounded-full border-2 p-0.5 transition-colors motion-reduce:transition-none ${kind === "featured" ? "border-[#F74657]" : seen ? "border-black/25" : "border-black"}`}>
                 <Image
-                  src={`/worm-app-3/stories/${user.avatar}.webp`}
+                  src={user.avatarSrc ?? `/worm-app-3/stories/${user.avatar}.webp`}
                   alt=""
                   width={64}
                   height={64}
                   unoptimized
                   className="size-16 rounded-full object-cover"
                 />
+                {kind === "featured" && (
+                  <svg aria-hidden="true" viewBox="0 0 72 72" className="pointer-events-none absolute -inset-0.5 size-[calc(100%+4px)] overflow-visible drop-shadow-[0_0_2px_#F74657]">
+                    {[
+                      { x: 64, y: 17, drift: 5, rise: 10, size: 1.6, delay: 0, duration: 1.45 },
+                      { x: 12, y: 17, drift: -4, rise: 12, size: 1, delay: 0.32, duration: 1.7 },
+                      { x: 68, y: 48, drift: 5, rise: 11, size: 1.25, delay: 0.64, duration: 1.3 },
+                      { x: 9, y: 58, drift: -4, rise: 12, size: 1.4, delay: 0.92, duration: 1.6 },
+                      { x: 57, y: 64, drift: 7, rise: 9, size: 1.1, delay: 1.24, duration: 1.42 },
+                      { x: 3, y: 39, drift: -3, rise: 13, size: 1.3, delay: 1.56, duration: 1.65 },
+                    ].map(({ x, y, drift, rise, size, delay, duration }) => (
+                      <motion.circle
+                        key={delay}
+                        cx={x}
+                        cy={y}
+                        r={size}
+                        fill={size > 1.3 ? "#FF5A65" : "#E92B48"}
+                        initial={false}
+                        animate={reducedMotion ? { opacity: 0.75 } : {
+                          cx: [x, x + drift * 0.3, x + drift],
+                          cy: [y, y - rise * 0.4, y - rise],
+                          r: [size * 0.75, size, size * 0.4],
+                          opacity: [0, 0.95, 0],
+                        }}
+                        transition={reducedMotion ? { duration: 0 } : { duration, delay, repeat: Infinity, repeatDelay: 0.3, ease: "easeOut" }}
+                      />
+                    ))}
+                  </svg>
+                )}
               </span>
               <span className="w-full truncate text-xs font-semibold">{user.name}</span>
             </button>
@@ -1205,7 +1428,7 @@ function PredictionStories({
 
       <dialog
         ref={dialogRef}
-        aria-label={profileCoveringStory && active ? `${active.user.name}’s profile` : "Prediction Stories"}
+        aria-label={profileCoveringStory && activeUser ? `${activeUser.name}’s profile` : "Prediction Stories"}
         onClose={(event) => {
           if (event.target !== event.currentTarget) return;
           setActiveIndex(null);
@@ -1222,7 +1445,7 @@ function PredictionStories({
         onKeyDown={(event) => {
           if (paused || profileCoveringStory || activeIndex === null) return;
           if (event.key === "ArrowLeft" && activeIndex > 0) openStory(activeIndex - 1);
-          if (event.key === "ArrowRight" && activeIndex < PREDICTION_STORIES.length - 1) {
+          if (event.key === "ArrowRight" && !isLastStory) {
             openStory(activeIndex + 1);
           }
         }}
@@ -1237,7 +1460,7 @@ function PredictionStories({
             transition={{ duration: reducedMotion ? 0 : 0.38, ease: "easeOut" }}
           />
         )}
-        {active && market && activeIndex !== null && (
+        {active && activeUser && market && activeIndex !== null && (
           <motion.div
             ref={storyContentRef}
             className="relative h-full bg-black"
@@ -1251,11 +1474,11 @@ function PredictionStories({
           >
             <div
               role="group"
-              aria-label={`Prediction ${active.cardIndex + 1} of ${active.user.predictions.length}`}
+              aria-label={`Prediction ${active.cardIndex + 1} of ${active.group.predictions.length}`}
               className="pointer-events-none absolute inset-x-5 top-[max(10px,env(safe-area-inset-top))] z-20 flex gap-1"
             >
-              {active.user.predictions.map((prediction, index) => (
-                <span key={prediction.marketId} aria-hidden className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
+              {active.group.predictions.map((prediction, index) => (
+                <span key={storyId(activeUser.avatar, prediction.marketId)} aria-hidden className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
                   {index === active.cardIndex ? (
                     <span
                       className="block h-full origin-left rounded-full bg-white"
@@ -1265,8 +1488,8 @@ function PredictionStories({
                       }}
                       onAnimationEnd={() => {
                         if (playbackPaused || !dialogRef.current?.open) return;
-                        markStoryViewed(storyId(active.user.avatar, active.prediction.marketId));
-                        if (activeIndex + 1 < PREDICTION_STORIES.length) {
+                        markStoryViewed(storyId(activeUser.avatar, active.prediction.marketId));
+                        if (!isLastStory) {
                           openStory(activeIndex + 1, true);
                         } else {
                           dialogRef.current.close();
@@ -1282,7 +1505,7 @@ function PredictionStories({
             <div className="relative h-full [perspective:900px]">
               <AnimatePresence initial={false} custom={direction}>
                   <motion.div
-                      key={market.id}
+                      key={storyId(activeUser.avatar, market.id)}
                       custom={direction}
                       variants={{
                         enter: (dir: number) => ({ x: `${dir * 85}%`, rotateY: dir * 60, originX: dir > 0 ? 0 : 1 }),
@@ -1297,11 +1520,12 @@ function PredictionStories({
                   >
                       <Image
                         key={market.id}
-                        src={market.backdrop ?? market.thumb}
+                        src={active.prediction.image ?? (isFeatured ? market.breakingNews?.image : undefined) ?? market.backdrop ?? market.thumb}
                         alt=""
                         fill
                         sizes="430px"
                         className="object-cover opacity-60"
+                        style={isFeatured ? { objectPosition: market.imagePosition } : undefined}
                       />
                       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95" />
                       <button
@@ -1320,7 +1544,7 @@ function PredictionStories({
                           if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
                           start.swiped = true;
                           const nextIndex = activeIndex + (dx < 0 ? 1 : -1);
-                          if (nextIndex >= 0 && nextIndex < PREDICTION_STORIES.length) openStory(nextIndex);
+                          if (nextIndex >= 0 && nextIndex <= lastStoryIndex) openStory(nextIndex);
                         }}
                         onClick={(event) => {
                           if (event.detail > 0 && storyPointer.current?.swiped) return;
@@ -1332,19 +1556,19 @@ function PredictionStories({
                         }}
                         className="absolute inset-x-1/4 bottom-24 top-20 touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
                       />
-                      <button
-                        type="button"
-                        aria-label={`View ${active.user.name}’s profile`}
+                      <StoryAuthor
+                        type={isFeatured ? undefined : "button"}
+                        aria-label={isFeatured ? undefined : `View ${activeUser.name}’s profile`}
                         aria-describedby={storyValue === null ? undefined : `worm-story-value-${activeIndex}`}
-                        onClick={(event) => {
+                        onClick={isFeatured ? undefined : (event) => {
                           hapticTap();
-                          storyTriggerRef.current = event.currentTarget;
+                          if (event.currentTarget instanceof HTMLButtonElement) storyTriggerRef.current = event.currentTarget;
                           setProfilePage("profile");
                         }}
-                        className="relative flex h-11 w-fit max-w-[calc(100%-104px)] shrink-0 items-center gap-3 rounded-full text-left transition-transform active:scale-95"
+                        className={`relative flex h-11 w-fit max-w-[calc(100%-104px)] shrink-0 items-center gap-3 rounded-full text-left ${isFeatured ? "" : "transition-transform active:scale-95"}`}
                       >
                         <Image
-                          src={`/worm-app-3/stories/${active.user.avatar}.webp`}
+                          src={activeUser.avatarSrc ?? `/worm-app-3/stories/${activeUser.avatar}.webp`}
                           alt=""
                           width={36}
                           height={36}
@@ -1352,17 +1576,26 @@ function PredictionStories({
                           className="size-9 shrink-0 rounded-full object-cover"
                         />
                         <span className="min-w-0 leading-tight">
-                          <span className="block truncate text-[16px] font-semibold">{active.user.name} predicted</span>
-                          {storyValue !== null && (
+                          <span className="block truncate text-[16px] font-semibold">{activeUser.name}{isFeatured ? "" : " predicted"}</span>
+                          {storyPosition && storyValue !== null && (
                             <span id={`worm-story-value-${activeIndex}`} className="mt-0.5 block whitespace-nowrap text-xs font-medium tabular-nums text-white/75">
-                              {storyDollars.format(active.prediction.stake)} → {storyDollars.format(storyValue)}
+                              {storyDollars.format(storyPosition.stake)} → {storyDollars.format(storyValue)}
                             </span>
                           )}
                         </span>
-                      </button>
+                      </StoryAuthor>
                       <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
                         <h2 className="text-balance text-[30px] font-semibold leading-tight">{market.question}</h2>
-                        <OutcomeSticker label={active.prediction.outcome} size="xl" />
+                        {featuredPrediction ? (
+                          <ChanceGauge
+                            percent={market.yesPercent}
+                            caption={oddsSpikeCaption(market.breakingNews?.previousYesPercent ?? featuredPrediction.previousYesPercent, market.yesPercent)}
+                            breaking
+                            paused={playbackPaused}
+                          />
+                        ) : storyPosition && (
+                          <OutcomeSticker label={storyPosition.outcome} size="xl" />
+                        )}
                       </div>
                       {position ? (
                         <div className="pointer-events-none relative flex h-[52px] items-center justify-center gap-3 rounded-[18px] bg-white/[0.06] text-[16px] font-semibold">
@@ -1444,10 +1677,10 @@ function PredictionStories({
         <AnimatePresence onExitComplete={() => {
           setProfilePage((current) => current === "returning" ? "story" : current);
         }}>
-          {profilePage === "profile" && activeUser && (
+          {profilePage === "profile" && activeProfile && (
             <motion.section
-              key={activeUser.name}
-              aria-label={`${activeUser.name}’s public profile`}
+              key={activeProfile.name}
+              aria-label={`${activeProfile.name}’s public profile`}
               className="absolute inset-0 z-30 bg-[#E8E8E8] px-4 pt-[max(16px,env(safe-area-inset-top))]"
               initial={reducedMotion ? false : { x: "100%" }}
               animate={{ x: "0%" }}
@@ -1455,7 +1688,7 @@ function PredictionStories({
               transition={{ duration: reducedMotion ? 0 : 0.36, ease: SHEET_EXIT_EASE }}
             >
               <PredictionProfile
-                user={activeUser}
+                user={activeProfile}
                 followedProfiles={followedProfiles}
                 onToggleFollow={onToggleFollow}
                 onBack={closePublicProfile}
@@ -1976,7 +2209,18 @@ export default function MainFeed({
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
   const [username, setUsername] = useState("nass");
   const [balance, setBalance] = useState(0);
-  const addDeposit = (amount: number) => setBalance((current) => current + amount);
+  const [profileActivity, setProfileActivity] = useState<ProfileActivityEntry[]>([]);
+  const recordActivity = useCallback((event: ProfileActivityEvent) => {
+    const at = Date.now();
+    setProfileActivity((current) => [
+      { ...event, id: (current[0]?.id ?? 0) + 1, at },
+      ...current,
+    ]);
+  }, []);
+  const addDeposit = (amount: number) => {
+    setBalance((current) => current + amount);
+    recordActivity({ kind: "deposit", amount });
+  };
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [profileDepositOpen, setProfileDepositOpen] = useState(false);
   const [sendWalletOpen, setSendWalletOpen] = useState(false);
@@ -1991,7 +2235,7 @@ export default function MainFeed({
   const { message: bookmarkToast, showToast: showBookmarkToast } = useTopToast();
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
-  const [closedPositions, setClosedPositions] = useState<{ stake: number; payout: number; at: number }[]>([]);
+  const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
   const nextComboId = useRef(0);
 
   useLayoutEffect(() => {
@@ -2064,7 +2308,7 @@ export default function MainFeed({
   }), [positions, simulatedOdds]);
   const recentCutoff = Date.now() - 86_400_000;
   const realizedProfit = closedPositions.reduce((total, position) => (
-    position.at > recentCutoff ? total + position.payout - position.stake : total
+    position.at > recentCutoff ? total + position.payout - position.position.stake : total
   ), 0);
 
   useEffect(() => {
@@ -2110,6 +2354,7 @@ export default function MainFeed({
   const tradeFlowRef = useRef(tradeFlow);
   tradeFlowRef.current = tradeFlow;
   const feedRef = useRef<HTMLDivElement>(null);
+  const profileScrollRef = useRef<HTMLElement>(null);
   const tabScrollPositions = useRef<Record<FeedTab, number>>({ home: 0, search: 0, bookmarks: 0, profile: 0 });
   const [feedMotionKey, setFeedMotionKey] = useState(0);
   const prevCategoryRef = useRef<FeedCategory["id"] | null>(null);
@@ -2121,14 +2366,14 @@ export default function MainFeed({
 
   const visibleMarkets = useMemo(() => {
     if (activeCategory !== "trending") return MARKETS.filter((market) => market.topic === activeCategory);
-    if (interests.length === 0) return MARKETS;
 
     const preferred: Market[] = [];
     const remaining: Market[] = [];
     for (const market of MARKETS) {
+      if (market.id === BREAKING_MARKET?.id) continue;
       (matchesInterests(market, interests) ? preferred : remaining).push(market);
     }
-    return [...preferred, ...remaining];
+    return BREAKING_MARKET ? [BREAKING_MARKET, ...preferred, ...remaining] : [...preferred, ...remaining];
   }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(
@@ -2147,16 +2392,17 @@ export default function MainFeed({
     : showingBookmarks ? (isSignedIn ? bookmarkedMarkets : []) : visibleMarkets;
 
   useLayoutEffect(() => {
-    if (feedRef.current) feedRef.current.scrollTop = tabScrollPositions.current[activeTab];
+    const scroller = activeTab === "profile" ? profileScrollRef.current : feedRef.current;
+    if (scroller) scroller.scrollTop = tabScrollPositions.current[activeTab];
   }, [activeTab]);
 
   const switchFeedTab = (tab: FeedTab) => {
-    const feed = feedRef.current;
+    const scroller = activeTab === "profile" ? profileScrollRef.current : feedRef.current;
     if (tab === activeTab) {
-      feed?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      scroller?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
       return;
     }
-    tabScrollPositions.current[activeTab] = feed?.scrollTop ?? 0;
+    tabScrollPositions.current[activeTab] = scroller?.scrollTop ?? 0;
     setActiveTab(tab);
   };
 
@@ -2240,10 +2486,14 @@ export default function MainFeed({
     const market = POSITION_MARKETS.find((item) => item.id === position.marketId);
     const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
     const payout = cashOutValue(position, currentPercent);
+    const title = market?.question ?? position.marketId;
     const at = Date.now();
     setClosedPositions((previous) => [
       {
-        stake: position.stake,
+        id: (previous[0]?.id ?? 0) + 1,
+        position,
+        title,
+        image: market?.thumb,
         payout,
         at,
       },
@@ -2256,17 +2506,25 @@ export default function MainFeed({
       delete next[position.marketId];
       return next;
     });
-  }, []);
+    recordActivity({
+      kind: "close",
+      title,
+      image: market?.thumb,
+      outcome: position.outcomeLabel ?? position.outcome,
+      amount: payout,
+    });
+  }, [recordActivity]);
 
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
   const balanceRef = useRef(balance);
   balanceRef.current = balance;
-  function sendCash(cents: number) {
+  function sendCash(cents: number, recipient: string) {
     const availableCents = Math.round(balanceRef.current * 100);
     if (!isSignedIn || !Number.isSafeInteger(cents) || cents <= 0 || cents > availableCents) return false;
     balanceRef.current = (availableCents - cents) / 100;
     setBalance((current) => (Math.round(current * 100) - cents) / 100);
+    recordActivity({ kind: "send", amount: cents / 100, wallet: recipient });
     hapticSuccess();
     return true;
   }
@@ -2276,8 +2534,9 @@ export default function MainFeed({
     const combo = { id: nextComboId.current++, picks: [...picks], stake, payout };
     setBalance((current) => current - stake);
     setPlacedCombos((current) => [combo, ...current]);
+    recordActivity({ kind: "open", title: `${picks.length}-pick combo`, amount: stake });
     return true;
-  }, []);
+  }, [recordActivity]);
 
   const adjustPosition = useCallback((marketId: string, delta: number) => {
     const existing = positionsRef.current[marketId];
@@ -2439,6 +2698,16 @@ export default function MainFeed({
           const entryPercent = Math.round(
             Math.max(1, Math.min(99, trade.price * 100)),
           );
+          const market = tradeFlow.market;
+          if (positionsRef.current[market.id]?.outcome !== outcome) {
+            recordActivity({
+              kind: "open",
+              title: market.question,
+              image: market.thumb,
+              outcome: tradeOutcomeLabel ?? outcome,
+              amount: trade.amountUsd,
+            });
+          }
           setBalance((prev) => Math.max(0, prev - trade.amountUsd));
           setHeldStickers((prev) => {
             const next = new Set(prev);
@@ -2483,21 +2752,23 @@ export default function MainFeed({
         ref={feedRef}
         layoutScroll
         initial={false}
-        animate={{ x: publicProfile && !activityMarket && !openMarket && !reducedMotion ? "-24%" : "0%" }}
+        animate={{ x: publicProfile && !activityMarket && !openMarket && !profileFollowList && !reducedMotion ? "-24%" : "0%" }}
         transition={PUBLIC_PROFILE_PUSH}
         className="h-full overflow-x-clip overflow-y-auto overscroll-y-contain [overscroll-behavior-x:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{
+        style={showingProfile ? undefined : {
           paddingTop: "max(16px, env(safe-area-inset-top, 0px))",
           paddingBottom: "calc(168px + env(safe-area-inset-bottom, 0px))",
         }}
       >
-        <div className="flex w-full min-w-0 flex-col gap-4 px-4">
+        <div className={`flex w-full min-w-0 flex-col gap-4 px-4 ${showingProfile ? "h-full" : ""}`}>
           {isSignedIn && (
-            <div hidden={!showingProfile}>
+            <div hidden={!showingProfile} className="h-full">
               <ProfileTab
+                scrollRef={profileScrollRef}
                 username={username}
                 onUsernameChange={setUsername}
                 balance={balance}
+                activity={profileActivity}
                 followerCount={PROFILE_FOLLOWERS.length}
                 followingCount={profileFollowing.length}
                 onOpenFollowList={setProfileFollowList}
@@ -2551,6 +2822,7 @@ export default function MainFeed({
                   >
                     <MarketCard
                       market={market}
+                      breakingNews={activeTab === "home" && activeCategory === "trending" && market.id === BREAKING_MARKET?.id ? market.breakingNews : undefined}
                       comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
                       activePositions={getActivePositions(market)}
                       balance={balance}
@@ -2614,7 +2886,7 @@ export default function MainFeed({
         }}
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
-        pushedBack={Boolean(publicProfile && !activityMarket && !openMarket) && !reducedMotion}
+        pushedBack={Boolean(publicProfile && !activityMarket && !openMarket && !profileFollowList) && !reducedMotion}
       />
 
       {isSignedIn && profileDepositOpen && (
@@ -2680,7 +2952,7 @@ export default function MainFeed({
                 followedProfiles={followedProfiles ?? []}
                 onToggleFollow={toggleFollow}
                 onBack={() => setPublicProfile(null)}
-                backLabel={activityMarket ? "Back to top positions" : openMarket ? "Back to market" : "Back to feed"}
+                backLabel={profileFollowList ? `Back to ${profileFollowList}` : activityMarket ? "Back to top positions" : openMarket ? "Back to market" : "Back to feed"}
                 featuredMarketId={activityMarket?.id ?? openMarket?.id}
               />
             </motion.div>
@@ -2692,6 +2964,7 @@ export default function MainFeed({
         kind={profileFollowList}
         people={profileFollowList === "following" ? profileFollowing : PROFILE_FOLLOWERS}
         onClose={() => setProfileFollowList(null)}
+        onOpenProfile={openPredictorProfile}
       />
 
       <ComboSheet
@@ -2728,6 +3001,7 @@ export default function MainFeed({
         onDepositComplete={addDeposit}
         realizedProfit={realizedProfit}
         positions={positionRows}
+        closedPositions={closedPositions}
         combos={placedCombos}
         onClose={closePositions}
         onOpenPosition={(marketId) => {

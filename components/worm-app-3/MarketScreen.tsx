@@ -1054,11 +1054,11 @@ export default function MarketScreen({
               onClick={() =>
                 sheetPage === "context" ? setSheetPage("main") : dismissSheet()
               }
-              aria-label={sheetPage === "context" ? "Back to market" : "Back"}
+              aria-label={sheetPage === "context" ? "Back to market" : "Dismiss market"}
               className={MARKET_HEADER_BUTTON}
             >
               <svg {...MARKET_HEADER_ICON}>
-                <path d="M12.5 4.5 7 10l5.5 5.5" />
+                <path d={sheetPage === "context" ? "M12.5 4.5 7 10l5.5 5.5" : "M4.5 7.5 10 13l5.5-5.5"} />
               </svg>
             </button>
             <div className={`flex items-center gap-2 ${sheetPage === "context" ? "invisible" : ""}`}>

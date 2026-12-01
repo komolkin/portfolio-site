@@ -60,7 +60,7 @@ export function RankedMarketPositions({ market, onOpenProfile }: {
                 event.currentTarget.focus({ preventScroll: true });
                 onOpenProfile(name);
               }}
-              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-3 text-left transition-colors hover:bg-black/[0.03] active:bg-black/[0.06]"
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-3 text-left transition-colors active:bg-black/[0.06]"
             >
               <span className={`grid size-7 shrink-0 place-items-center tabular-nums ${highlight ? `rounded-full text-sm font-bold ${highlight}` : "text-xs font-semibold text-black/55"}`}>
                 <span className="sr-only">Rank </span>{index + 1}

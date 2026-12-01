@@ -15,6 +15,10 @@ export type Market = {
   imagePosition?: string;
   match?: FootballMatch;
   yesPercent: number;
+  breakingNews?: {
+    image: string;
+    previousYesPercent: number;
+  };
   affirmativeLabel?: "Draw" | "Away";
   /** Featured predictor and count for feed cards. */
   social?: { name: string; others: number; outcome: "Yes" | "No" };
@@ -78,6 +82,10 @@ export const MARKETS: readonly FeedMarket[] = [
     thumb: "/worm-app-3/bg/jensen-huang-cover.jpg",
     video: "/worm-app-3/bg/alexes-nakamoto.mp4?v=2",
     yesPercent: 18,
+    breakingNews: {
+      image: "/worm-app-3/bg/jensen-huang.jpg",
+      previousYesPercent: 8,
+    },
     social: { name: "Nass", others: 22, outcome: "Yes" },
   },
   {

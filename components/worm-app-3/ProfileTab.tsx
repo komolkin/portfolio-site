@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
@@ -9,6 +9,7 @@ import SettingsScreen from "@/components/playground/projects/api/SettingsScreen"
 import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import type { FollowListKind } from "./ProfileFollowSheet";
+import ProfileActivity, { type ProfileActivityEntry } from "./ProfileActivity";
 
 type Page = "profile" | "settings" | "edit";
 
@@ -19,6 +20,8 @@ const dollarFormat = { style: "currency", currency: "USD" } as const;
 const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94] disabled:bg-black/[0.06] disabled:text-black/30 disabled:active:scale-100";
 
 const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
+const PROFILE_HEADER_EXPANDED = 194;
+const PROFILE_HEADER_COMPACT = 62;
 
 function ProfilePage({
   page,
@@ -26,6 +29,7 @@ function ProfilePage({
   previous,
   reducedMotion,
   onSettled,
+  scrollRef,
   children,
 }: {
   page: Page;
@@ -33,6 +37,7 @@ function ProfilePage({
   previous: Page | null;
   reducedMotion: boolean;
   onSettled: (page: Page) => void;
+  scrollRef: MutableRefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const active = page === current;
@@ -40,8 +45,15 @@ function ProfilePage({
   const panelRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    if (panelRef.current) panelRef.current.inert = !active;
-  }, [active]);
+    const panel = panelRef.current;
+    if (!panel) return;
+    panel.inert = !active;
+    if (!active) return;
+    scrollRef.current = panel;
+    return () => {
+      if (scrollRef.current === panel) scrollRef.current = null;
+    };
+  }, [active, scrollRef]);
 
   return (
     <motion.section
@@ -53,10 +65,10 @@ function ProfilePage({
       onAnimationComplete={() => {
         if (active && previous) onSettled(page);
       }}
-      className="col-start-1 row-start-1 min-w-0 bg-inherit px-4"
+      className={`col-start-1 row-start-1 min-h-0 min-w-0 overflow-y-auto overscroll-y-contain bg-inherit px-4 pb-[calc(168px+env(safe-area-inset-bottom,0px))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${page === "profile" ? "" : "pt-[max(16px,env(safe-area-inset-top,0px))]"}`}
       style={{
         zIndex: pageDepth[page],
-        display: active || page === previous ? undefined : "none",
+        visibility: active || page === previous ? undefined : "hidden",
       }}
     >
       {children}
@@ -65,9 +77,11 @@ function ProfilePage({
 }
 
 export default function ProfileTab({
+  scrollRef,
   username,
   onUsernameChange,
   balance,
+  activity,
   followerCount,
   followingCount,
   onOpenFollowList,
@@ -76,9 +90,11 @@ export default function ProfileTab({
   onSignOut,
   onResetOnboarding,
 }: {
+  scrollRef: MutableRefObject<HTMLElement | null>;
   username: string;
   onUsernameChange: (username: string) => void;
   balance: number;
+  activity: readonly ProfileActivityEntry[];
   followerCount: number;
   followingCount: number;
   onOpenFollowList: (kind: FollowListKind) => void;
@@ -95,6 +111,21 @@ export default function ProfileTab({
   const [draftName, setDraftName] = useState(initialName);
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
+  const profileDetailsRef = useRef<HTMLDivElement>(null);
+  const [showCompactIdentity, setShowCompactIdentity] = useState(false);
+
+  useEffect(() => {
+    const details = profileDetailsRef.current;
+    const viewport = details?.closest("section");
+    if (!details || !viewport) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.rootBounds?.height) return;
+      setShowCompactIdentity(!entry.isIntersecting && entry.boundingClientRect.bottom <= entry.rootBounds.top);
+    }, { root: viewport });
+    observer.observe(details);
+    return () => observer.disconnect();
+  }, []);
 
   function navigate(next: Page) {
     setNavigation((navigation) => navigation.current === next
@@ -108,7 +139,7 @@ export default function ProfileTab({
       : navigation);
   }
 
-  const pageProps = { current: page, previous, reducedMotion: Boolean(reducedMotion), onSettled: finishNavigation };
+  const pageProps = { current: page, previous, reducedMotion: Boolean(reducedMotion), onSettled: finishNavigation, scrollRef };
 
   function openEditor() {
     setDraftName(profileName);
@@ -140,67 +171,85 @@ export default function ProfileTab({
   }
 
   return (
-    <div className="relative isolate -mx-4 grid overflow-clip bg-[#E8E8E8]">
+    <div className="relative isolate -mx-4 grid h-full grid-rows-1 overflow-clip bg-[#E8E8E8]">
       <ProfilePage page="profile" {...pageProps}>
-        <header className="-mx-4 border-b border-black/[0.08] px-[18px] pb-5 pt-1">
-          <div className="flex items-start justify-between gap-3">
-            <Image
-              src={profileAvatar}
-              alt={profileName}
-              width={76}
-              height={76}
-              className="size-[76px] rounded-full object-cover"
-            />
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => void invite()} className="h-[42px] rounded-[15px] bg-black/[0.06] px-5 text-[15px] font-semibold transition-transform active:scale-95">
-                Invite
-              </button>
-              <button type="button" onClick={() => navigate("settings")} aria-label="Profile settings" className="grid size-[42px] place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
-                  <path d="m10 2-.6 2.5-1.7 1-2.5-.8-2 3.5 1.8 1.8v2l-1.8 1.9 2 3.5 2.5-.7 1.7 1 .6 2.3h4l.6-2.4 1.7-1 2.5.8 2-3.5-1.8-1.9v-2l1.8-1.8-2-3.5-2.5.7-1.7-1L14 2Z" transform="translate(0 1)" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </button>
+        <div
+          className="[--profile-top-inset:max(16px,env(safe-area-inset-top,0px))]"
+          style={{ minHeight: `calc(100% + var(--profile-top-inset) + ${PROFILE_HEADER_EXPANDED + 1}px)` }}
+        >
+          <header className="pointer-events-none sticky top-0 z-10 -mx-4 pt-[var(--profile-top-inset)]">
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={{ opacity: showCompactIdentity ? 1 : 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
+              className="absolute inset-0 flex items-start bg-[#E8E8E8] pl-[18px] pr-[160px] pt-[calc(var(--profile-top-inset)+4px)]"
+            >
+              <div className="flex h-[42px] min-w-0 items-center gap-2.5">
+                <Image src={profileAvatar} alt="" width={36} height={36} className="size-9 shrink-0 rounded-full object-cover" />
+                <span className="truncate text-lg font-semibold leading-tight tracking-tight">{username}</span>
+              </div>
+            </motion.div>
+            <div className="relative flex items-start justify-end px-[18px] pt-1" style={{ height: PROFILE_HEADER_COMPACT }}>
+              <div className="pointer-events-auto flex items-center gap-2">
+                <button type="button" onClick={() => void invite()} className="h-[42px] rounded-[15px] bg-black/[0.06] px-5 text-[15px] font-semibold transition-transform active:scale-95">
+                  Invite
+                </button>
+                <button type="button" onClick={() => navigate("settings")} aria-label="Profile settings" className="grid size-[42px] place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
+                    <path d="m10 2-.6 2.5-1.7 1-2.5-.8-2 3.5 1.8 1.8v2l-1.8 1.9 2 3.5 2.5-.7 1.7 1 .6 2.3h4l.6-2.4 1.7-1 2.5.8 2-3.5-1.8-1.9v-2l1.8-1.8-2-3.5-2.5.7-1.7-1L14 2Z" transform="translate(0 1)" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+              </div>
+              {inviteStatus && <p role="status" className="absolute right-[18px] top-full z-10 mt-2 rounded-full bg-black px-3 py-1.5 text-xs text-white">{inviteStatus}</p>}
+            </div>
+          </header>
+          <div
+            ref={profileDetailsRef}
+            className="px-0.5 pb-5 pt-1"
+            style={{ marginTop: -PROFILE_HEADER_COMPACT, minHeight: PROFILE_HEADER_EXPANDED }}
+          >
+            <Image src={profileAvatar} alt={profileName} width={76} height={76} className="size-[76px] rounded-full object-cover" />
+            <h1 className="mt-4 truncate text-[34px] font-semibold leading-tight tracking-tight">{username}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
+                <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">
+                  <span className="font-semibold text-black">{countFormat.format(followerCount)}</span> Followers
+                </button>
+                <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("following")} className="transition-transform active:scale-95">
+                  <span className="font-semibold text-black">{countFormat.format(followingCount)}</span> Following
+                </button>
             </div>
           </div>
-          {inviteStatus && <p role="status" className="mt-2 text-right text-xs text-black/55">{inviteStatus}</p>}
-          <h1 className="mt-4 break-all text-[34px] font-semibold leading-tight tracking-tight">{username}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
-            <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">
-              <span className="font-semibold text-black">{countFormat.format(followerCount)}</span> Followers
-            </button>
-            <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("following")} className="transition-transform active:scale-95">
-              <span className="font-semibold text-black">{countFormat.format(followingCount)}</span> Following
-            </button>
-          </div>
-        </header>
 
-        <section aria-labelledby="profile-balance-title" className="mt-5 flex aspect-[1.586] flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
-          <div className="min-w-0">
-            <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Available balance</h2>
-            <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
-              <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} />
-            </p>
-          </div>
-          <div className="grid shrink-0 grid-cols-2 gap-3 self-end">
-            <button type="button" onClick={onDeposit} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
-              <span className="grid size-[42px] place-items-center rounded-full bg-black text-white">
-                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-              </span>
-              Add cash
-            </button>
-            <button type="button" aria-haspopup="dialog" onClick={onSend} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
-              <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
-                <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" />
-                </svg>
-              </span>
-              Send
-            </button>
-          </div>
-        </section>
+          <section aria-labelledby="profile-balance-title" className="mt-2 flex aspect-[1.586] flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
+            <div className="min-w-0">
+              <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Available balance</h2>
+              <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
+                <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} className="[&::part(fraction)]:text-black/45" />
+              </p>
+            </div>
+            <div className="grid shrink-0 grid-cols-2 gap-3 self-end">
+              <button type="button" onClick={onDeposit} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
+                <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
+                  <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </span>
+                Add cash
+              </button>
+              <button type="button" aria-haspopup="dialog" onClick={onSend} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
+                <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
+                  <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" />
+                  </svg>
+                </span>
+                Send
+              </button>
+            </div>
+          </section>
+          <ProfileActivity entries={activity} />
+        </div>
       </ProfilePage>
 
       <ProfilePage page="settings" {...pageProps}>

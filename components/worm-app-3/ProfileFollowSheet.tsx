@@ -19,25 +19,36 @@ export default function ProfileFollowSheet({
   kind,
   people,
   onClose,
+  onOpenProfile,
   followingEmptyText = "You’re not following anyone yet.",
 }: {
   kind: FollowListKind | null;
   people: readonly FollowListPerson[];
   onClose: () => void;
+  onOpenProfile?: (name: string) => void;
   followingEmptyText?: string;
 }) {
+  const Row = onOpenProfile ? "button" : "div";
+
   return (
     <ProfileListSheet open={kind !== null} title={kind === "following" ? "Following" : "Followers"} onClose={onClose}>
       {people.length ? (
         <ul className="divide-y divide-black/[0.06]">
           {people.map(({ avatar, avatarSrc, name }) => (
-            <li key={name} className="flex items-center gap-3 py-3">
-              {avatarSrc === null ? (
-                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/[0.06] text-sm font-semibold">{name[0]}</span>
-              ) : (
-                <Image src={avatarSrc ?? `/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
-              )}
-              <span className="min-w-0 truncate text-sm font-semibold">{name.toLowerCase()}</span>
+            <li key={name}>
+              <Row
+                type={onOpenProfile ? "button" : undefined}
+                aria-haspopup={onOpenProfile ? "dialog" : undefined}
+                onClick={onOpenProfile ? () => onOpenProfile(name) : undefined}
+                className="flex w-full items-center gap-3 py-3 text-left"
+              >
+                {avatarSrc === null ? (
+                  <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-black/[0.06] text-sm font-semibold">{name[0]}</span>
+                ) : (
+                  <Image src={avatarSrc ?? `/worm-app-3/stories/${avatar}.webp`} alt="" width={44} height={44} className="size-11 rounded-full object-cover" />
+                )}
+                <span className="min-w-0 truncate text-sm font-semibold">{name.toLowerCase()}</span>
+              </Row>
             </li>
           ))}
         </ul>
