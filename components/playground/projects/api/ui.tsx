@@ -596,7 +596,7 @@ export function AmountSheetHeader({
   tone = "light",
 }: {
   title: string;
-  back?: { label: string; onClick: () => void; autoFocus?: boolean };
+  back?: { label: string; onClick: () => void; autoFocus?: boolean; direction?: "left" | "down" };
   trailing?: ReactNode;
   tone?: "light" | "dark";
 }) {
@@ -610,7 +610,7 @@ export function AmountSheetHeader({
           onClick={back.onClick}
           className={`absolute left-0 grid size-9 place-items-center rounded-full transition-transform active:scale-95 ${tone === "light" ? "bg-black/[0.06] text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
         >
-          <SheetBackIcon className="size-4" />
+          <SheetBackIcon className={back.direction === "down" ? "size-4 -rotate-90" : "size-4"} />
         </button>
       )}
       <h2 className={`truncate text-[17px] font-semibold tracking-[-0.01em] ${back ? "mx-11" : ""}`}>{title}</h2>

@@ -82,6 +82,7 @@ export default function ProfileTab({
   onUsernameChange,
   balance,
   activity,
+  onOpenActivityMarket,
   followerCount,
   followingCount,
   onOpenFollowList,
@@ -95,6 +96,7 @@ export default function ProfileTab({
   onUsernameChange: (username: string) => void;
   balance: number;
   activity: readonly ProfileActivityEntry[];
+  onOpenActivityMarket: (marketId: string) => void;
   followerCount: number;
   followingCount: number;
   onOpenFollowList: (kind: FollowListKind) => void;
@@ -248,7 +250,7 @@ export default function ProfileTab({
               </button>
             </div>
           </section>
-          <ProfileActivity entries={activity} />
+          <ProfileActivity entries={activity} onOpenMarket={onOpenActivityMarket} />
         </div>
       </ProfilePage>
 

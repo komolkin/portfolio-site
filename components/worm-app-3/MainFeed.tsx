@@ -2079,7 +2079,7 @@ function BottomNav({
       </button>
       <button
         type="button"
-        aria-label={`Positions, ${positionCount} open`}
+        aria-label={`Predictions, ${positionCount} open`}
         aria-haspopup="dialog"
         onClick={onOpenPositions}
         className={item}
@@ -2442,6 +2442,13 @@ export default function MainFeed({
     setOpenMarket(market);
   }, []);
 
+  function openPositionMarket(marketId: string) {
+    const market = POSITION_MARKETS.find(({ id }) => id === marketId);
+    if (!market) return false;
+    openMarketPage(market);
+    return true;
+  }
+
   const closeMarketPage = useCallback(() => setOpenMarket(null), []);
   const closePositions = useCallback(() => setPositionsOpen(false), []);
 
@@ -2508,6 +2515,7 @@ export default function MainFeed({
     });
     recordActivity({
       kind: "close",
+      marketId: position.marketId,
       title,
       image: market?.thumb,
       outcome: position.outcomeLabel ?? position.outcome,
@@ -2702,6 +2710,7 @@ export default function MainFeed({
           if (positionsRef.current[market.id]?.outcome !== outcome) {
             recordActivity({
               kind: "open",
+              marketId: market.id,
               title: market.question,
               image: market.thumb,
               outcome: tradeOutcomeLabel ?? outcome,
@@ -2769,6 +2778,7 @@ export default function MainFeed({
                 onUsernameChange={setUsername}
                 balance={balance}
                 activity={profileActivity}
+                onOpenActivityMarket={openPositionMarket}
                 followerCount={PROFILE_FOLLOWERS.length}
                 followingCount={profileFollowing.length}
                 onOpenFollowList={setProfileFollowList}
@@ -3005,11 +3015,7 @@ export default function MainFeed({
         combos={placedCombos}
         onClose={closePositions}
         onOpenPosition={(marketId) => {
-          const market = POSITION_MARKETS.find((item) => item.id === marketId);
-          if (market) {
-            closePositions();
-            openMarketPage(market);
-          }
+          if (openPositionMarket(marketId)) closePositions();
         }}
       />
 

@@ -487,7 +487,7 @@ export default function DepositModal({
               title="Deposit"
               tone={theme}
               back={embedded || backLabel
-                ? { label: backLabel ?? "Back to trade amount", onClick: closeSheet, autoFocus: true }
+                ? { label: backLabel ?? "Back to trade amount", onClick: closeSheet, autoFocus: true, direction: embedded ? "left" : "down" }
                 : undefined}
             />
             <div className={`flex items-center justify-center py-6 ${light ? "min-h-fit flex-1" : "shrink-0"}`}>

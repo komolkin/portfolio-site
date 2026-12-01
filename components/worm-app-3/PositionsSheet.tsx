@@ -42,7 +42,7 @@ export type ClosedPositionRow = {
   at: number;
 };
 
-const positionTabs = ["Active", "Closed"] as const;
+const positionTabs = ["Active", "Resolved"] as const;
 const positionPanelClass = "flex min-h-0 w-full shrink-0 snap-start flex-col overflow-y-auto overscroll-y-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]";
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const dollars = new Intl.NumberFormat("en-US", { ...dollarFormat, minimumFractionDigits: 0 });
@@ -234,7 +234,7 @@ export default function PositionsSheet({
         <div className="pointer-events-none absolute inset-0 z-50">
           <motion.button
             type="button"
-            aria-label="Dismiss positions"
+            aria-label="Dismiss predictions"
             className={`pointer-events-auto absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -263,7 +263,7 @@ export default function PositionsSheet({
                     theme="light"
                     wallet=""
                     balance={balance}
-                    backLabel="Back to positions"
+                    backLabel="Back to predictions"
                     onClose={() => setShowDeposit(false)}
                     onComplete={onDepositComplete}
                   />
@@ -272,10 +272,10 @@ export default function PositionsSheet({
                 <>
                   <header className="relative z-10 shrink-0 px-5 pb-5 pt-2 text-center">
                     <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
-                    <button ref={closeButtonRef} type="button" aria-label="Close positions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
+                    <button ref={closeButtonRef} type="button" aria-label="Close predictions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                       <CloseIcon />
                     </button>
-                    <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Positions</h2>
+                    <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Predictions</h2>
                     <div className="mt-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
                       <p className="whitespace-nowrap text-[48px] font-semibold leading-none tracking-tight tabular-nums">
                         <span className="sr-only">Open positions value: </span>
@@ -416,7 +416,7 @@ export default function PositionsSheet({
                           </ul>
                         ) : (
                           <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-                            <h3 className="text-[18px] font-semibold tracking-tight">No closed positions yet</h3>
+                            <h3 className="text-[18px] font-semibold tracking-tight">No resolved predictions yet</h3>
                             <p className="mt-1.5 max-w-[240px] text-sm text-black/55">Positions will appear here after you cash out.</p>
                           </div>
                         )}
