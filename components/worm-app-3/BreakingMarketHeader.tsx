@@ -5,7 +5,7 @@ import type { Market } from "./markets";
 export default function BreakingMarketHeader({ market, signal, children }: {
   market: Market;
   signal: NonNullable<Market["breakingNews"]>;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <>
@@ -25,13 +25,13 @@ export default function BreakingMarketHeader({ market, signal, children }: {
         <div className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#F74657]/45" />
       </div>
 
-      <div className="relative z-[2] mb-4 flex min-h-[320px] flex-col select-none">
+      <div className={`relative z-[2] mb-4 flex flex-col select-none ${children ? "min-h-[320px]" : ""}`}>
         <p className="mb-1 text-center text-[15px] font-extrabold uppercase leading-tight tracking-[0.12em] text-[#F74657]">
           Breaking
         </p>
 
         <h2 className="mb-2 text-center text-[25px] font-semibold leading-[1.13] tracking-[-0.03em] text-white">{market.question}</h2>
-        <div className="flex flex-1 items-center justify-center">{children}</div>
+        {children && <div className="flex flex-1 items-center justify-center">{children}</div>}
       </div>
     </>
   );

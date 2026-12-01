@@ -977,11 +977,13 @@ function MarketCard({
 
         {breakingNews ? (
           <BreakingMarketHeader market={market} signal={breakingNews}>
-            <ChanceGauge
-              percent={market.yesPercent}
-              caption={oddsSpikeCaption(breakingNews.previousYesPercent, market.yesPercent)}
-              breaking
-            />
+            {!hasPosition && (
+              <ChanceGauge
+                percent={market.yesPercent}
+                caption={oddsSpikeCaption(breakingNews.previousYesPercent, market.yesPercent)}
+                breaking
+              />
+            )}
           </BreakingMarketHeader>
         ) : (
           <MarketCardHeader
