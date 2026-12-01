@@ -16,11 +16,13 @@ export type Market = {
   match?: FootballMatch;
   yesPercent: number;
   affirmativeLabel?: "Draw" | "Away";
-  /** Optional social proof under Yes/No — omit on quieter cards. */
+  /** Featured predictor and count for feed cards. */
   social?: { name: string; others: number; outcome: "Yes" | "No" };
 };
 
-export const MARKETS: readonly Market[] = [
+type FeedMarket = Market & Required<Pick<Market, "social">>;
+
+export const MARKETS: readonly FeedMarket[] = [
   {
     id: "coventry-ipswich",
     category: "English Premier League",
@@ -56,6 +58,7 @@ export const MARKETS: readonly Market[] = [
       previewScore: { home: 2, away: 1 },
     },
     yesPercent: 76,
+    social: { name: "Jordan", others: 67, outcome: "Yes" },
   },
   {
     id: "margaret-qualley-bond",
@@ -65,6 +68,7 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/bg/margaret-qualley.png",
     backdrop: "/worm-app-3/bg/margaret-qualley.png",
     yesPercent: 50,
+    social: { name: "Maya", others: 58, outcome: "Yes" },
   },
   {
     id: "nvidia-ceo",
@@ -84,6 +88,7 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/logos/gta-vi.png",
     backdrop: "/worm-app-3/logos/gta-vi-backdrop.jpg",
     yesPercent: 72,
+    social: { name: "Rex", others: 143, outcome: "Yes" },
   },
   {
     id: "nba-hawks",
@@ -122,6 +127,7 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/bg/real-madrid-clasico.jpg",
     imagePosition: "55% center",
     yesPercent: 54,
+    social: { name: "Kai", others: 96, outcome: "Yes" },
   },
   {
     id: "alcaraz-sinner",
@@ -130,6 +136,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Alcaraz beat Sinner in their next meeting?",
     thumb: "/worm-app-3/bg/alcaraz-sinner.jpg",
     yesPercent: 48,
+    social: { name: "Tanya", others: 46, outcome: "No" },
   },
   {
     id: "traitors-quit",
@@ -165,6 +172,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will the Knicks win by 10+ vs the Spurs?",
     thumb: "/worm-app-3/bg/knicks-spurs.jpg",
     yesPercent: 33,
+    social: { name: "Jordan", others: 42, outcome: "No" },
   },
   {
     id: "faze-wildcard",
@@ -209,6 +217,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Sevilla vs Valencia end in a draw?",
     thumb: "/worm-app-3/bg/sevilla-valencia.jpg",
     yesPercent: 28,
+    social: { name: "Sam", others: 24, outcome: "No" },
   },
   {
     id: "djokovic-medvedev",
@@ -217,6 +226,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Djokovic beat Medvedev in straight sets?",
     thumb: "/worm-app-3/bg/djokovic-medvedev.jpg",
     yesPercent: 39,
+    social: { name: "Tanya", others: 33, outcome: "No" },
   },
   {
     id: "liquid-bcgame",
@@ -270,6 +280,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Atlético Madrid keep a clean sheet vs Getafe?",
     thumb: "/worm-app-3/bg/getafe-atletico.jpg",
     yesPercent: 46,
+    social: { name: "Kai", others: 28, outcome: "Yes" },
   },
   {
     id: "apple-foldable",
@@ -287,6 +298,7 @@ export const MARKETS: readonly Market[] = [
     question: "Will Solana reclaim $300 this quarter?",
     thumb: "/worm-app-3/logos/bitcoin.png",
     yesPercent: 29,
+    social: { name: "Priya", others: 64, outcome: "No" },
   },
   {
     id: "oscars-best-picture",
@@ -319,6 +331,7 @@ export const MARKETS: readonly Market[] = [
     backdrop: "/worm-app-3/bg/taylor-swift.jpg",
     imagePosition: "50% 25%",
     yesPercent: 48,
+    social: { name: "Maya", others: 103, outcome: "Yes" },
   },
   {
     id: "spotify-global-1",

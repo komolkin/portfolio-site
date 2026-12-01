@@ -924,22 +924,21 @@ function MarketCard({
                   {market.match ? "No" : `No ${noPercent}%`}
                 </button>
               </div>
-
-              {activity && featuredPredictor ? (
-                <p
-                  className={`relative z-[2] mt-4 text-center text-[13px] font-medium ${
-                    chrome ? "text-white/60" : "text-black/40"
-                  }`}
-                >
-                  <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => socialActions.onOpenProfile(featuredPredictor)}>{featuredPredictor.name}</button>
-                  {" and "}
-                  <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>{activity.others} others</button>
-                  {" predicted"}
-                </p>
-              ) : null}
             </motion.div>
           )}
         </AnimatePresence>
+        {activity && featuredPredictor ? (
+          <p
+            className={`relative z-[2] mt-4 text-center text-[13px] font-medium ${
+              chrome ? "text-white/60" : "text-black/40"
+            }`}
+          >
+            <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => socialActions.onOpenProfile(featuredPredictor)}>{featuredPredictor.name}</button>
+            {" and "}
+            <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>{activity.others} others</button>
+            {" predicted"}
+          </p>
+        ) : null}
       </motion.article>
     </div>
   );
