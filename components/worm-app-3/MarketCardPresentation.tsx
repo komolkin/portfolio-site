@@ -242,36 +242,38 @@ export function MarketVideoBg({
   }, [playing, muted]);
 
   return (
-    <div
-      ref={rootRef}
-      className={`pointer-events-none absolute inset-0 z-[1] bg-black ${MARKET_CARD_MEDIA_CLIP}`}
-    >
-      <Image
-        src={poster}
-        alt=""
-        fill
-        sizes="(max-width: 430px) 90vw, 390px"
-        className="object-cover"
-        draggable={false}
-      />
-      <video
-        ref={videoRef}
-        aria-hidden
-        className={`absolute inset-0 size-full object-cover [transform:translateZ(0)] transition-opacity duration-500 ease-out ${
-          ready ? "opacity-100" : "opacity-0"
-        }`}
-        src={src}
-        poster={poster}
-        muted={muted}
-        loop
-        playsInline
-        preload="auto"
-        controls={false}
-        disablePictureInPicture
-        disableRemotePlayback
-        onLoadedData={() => setReady(true)}
-      />
-      <MarketMediaScrim />
+    <>
+      <div
+        ref={rootRef}
+        className={`pointer-events-none absolute inset-0 z-[1] bg-black ${MARKET_CARD_MEDIA_CLIP}`}
+      >
+        <Image
+          src={poster}
+          alt=""
+          fill
+          sizes="(max-width: 430px) 90vw, 390px"
+          className="object-cover"
+          draggable={false}
+        />
+        <video
+          ref={videoRef}
+          aria-hidden
+          className={`absolute inset-0 size-full object-cover [transform:translateZ(0)] transition-opacity duration-500 ease-out ${
+            ready ? "opacity-100" : "opacity-0"
+          }`}
+          src={src}
+          poster={poster}
+          muted={muted}
+          loop
+          playsInline
+          preload="auto"
+          controls={false}
+          disablePictureInPicture
+          disableRemotePlayback
+          onLoadedData={() => setReady(true)}
+        />
+        <MarketMediaScrim />
+      </div>
       <button
         type="button"
         disabled={!active}
@@ -286,6 +288,6 @@ export function MarketVideoBg({
       >
         <VolumeIcon muted={muted} />
       </button>
-    </div>
+    </>
   );
 }

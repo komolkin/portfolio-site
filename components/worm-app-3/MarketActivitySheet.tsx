@@ -20,7 +20,7 @@ export default function MarketActivitySheet({ market, onClose, onOpenProfile }: 
   onOpenProfile: (name: string) => void;
 }) {
   return (
-    <ProfileListSheet open={Boolean(market?.social)} title="Top positions" onClose={onClose} fadeOnScroll>
+    <ProfileListSheet open={Boolean(market?.social)} title="Top positions" onClose={onClose} fadeOnScroll swipeToDismiss>
       {market && (
         <>
           <p className="mx-auto mb-2 max-w-72 text-center text-sm text-black/55">{market.question}</p>

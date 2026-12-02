@@ -2554,6 +2554,7 @@ export default function MainFeed({
 
   const closeMarketPage = useCallback(() => setOpenMarket(null), []);
   const closePositions = useCallback(() => setPositionsOpen(false), []);
+  const closeMarketActivity = useCallback(() => setActivityMarket(null), []);
 
   const saveBookmark = (marketId: string) => {
     setBookmarkedIds((current) => {
@@ -3032,7 +3033,7 @@ export default function MainFeed({
       />
       <MarketActivitySheet
         market={activityMarket}
-        onClose={() => setActivityMarket(null)}
+        onClose={closeMarketActivity}
         onOpenProfile={openPredictorProfile}
       />
       <dialog
