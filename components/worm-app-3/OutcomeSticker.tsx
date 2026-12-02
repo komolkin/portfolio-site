@@ -8,8 +8,9 @@ import { instrumentSans } from "@/lib/fonts";
 const pixel = localFont({ src: "../../fonts/PressStart2P-Regular.ttf", preload: false });
 const glitch = localFont({ src: "../../fonts/RubikGlitch-Regular.ttf", preload: false });
 
-export const OUTCOME_STICKER_STYLES = ["Bubbly", "Pixelated", "Serif", "Sans", "Weird"] as const;
-export type OutcomeStickerStyle = (typeof OUTCOME_STICKER_STYLES)[number];
+const TEXT_STICKER_STYLES = ["Bubbly", "Pixelated", "Serif", "Sans", "Weird"] as const;
+const RENDERED_STICKER_STYLES = [...TEXT_STICKER_STYLES, "Heavy Metal"] as const;
+export type OutcomeStickerStyle = (typeof RENDERED_STICKER_STYLES)[number];
 
 // Keep the stored style IDs stable for positions opened before the material update.
 const STICKER_MATERIALS = {
@@ -18,6 +19,7 @@ const STICKER_MATERIALS = {
   Serif: { slug: "fluffy", name: "Fluffy" },
   Sans: { slug: "leather", name: "Leather" },
   Weird: { slug: "glass", name: "Glass" },
+  "Heavy Metal": { slug: "heavy-metal", name: "Heavy Metal" },
 } satisfies Record<OutcomeStickerStyle, { slug: string; name: string }>;
 
 function rasterStickerWord(label: string) {
@@ -29,12 +31,17 @@ export function outcomeStickerStyleName(label: string, style: OutcomeStickerStyl
   return rasterStickerWord(label) ? STICKER_MATERIALS[style].name : style;
 }
 
+export function outcomeStickerStylesForLabel(label: string): readonly OutcomeStickerStyle[] {
+  return rasterStickerWord(label) ? RENDERED_STICKER_STYLES : TEXT_STICKER_STYLES;
+}
+
 const STICKER_FONTS = {
   Bubbly: undefined,
   Pixelated: pixel.style.fontFamily,
   Serif: "Georgia, serif",
   Sans: instrumentSans.style.fontFamily,
   Weird: glitch.style.fontFamily,
+  "Heavy Metal": undefined,
 } satisfies Record<OutcomeStickerStyle, string | undefined>;
 
 export type OutcomeStickerTone = "yes" | "no" | "draw";

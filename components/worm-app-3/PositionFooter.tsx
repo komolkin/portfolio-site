@@ -279,7 +279,7 @@ export function PositionProgress({
         </span>
       </span>
       <span
-        className={`relative overflow-hidden rounded-full ${compact ? "h-1.5" : "h-4"} ${
+        className={`relative overflow-hidden rounded-full ${compact ? "h-1.5" : "h-2"} ${
           video ? "bg-white/[0.1]" : "bg-black/[0.06]"
         }`}
         aria-hidden
@@ -290,7 +290,7 @@ export function PositionProgress({
         />
         {entryMark !== undefined && (
           <span
-            className={`absolute ${compact ? "inset-y-px" : "inset-y-1"} z-[1] w-px border-l border-dashed ${
+            className={`absolute ${compact ? "inset-y-px" : "inset-y-0.5"} z-[1] w-px border-l border-dashed ${
               entryMark <= fill ? "border-white/40" : video ? "border-white/45" : "border-black/25"
             }`}
             style={{ left: `${entryMark}%` }}

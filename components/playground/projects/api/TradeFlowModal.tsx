@@ -27,9 +27,9 @@ import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "./PositionSuccess";
 import {
   OutcomeSticker,
-  OUTCOME_STICKER_STYLES,
   type OutcomeStickerStyle,
   outcomeStickerStyleName,
+  outcomeStickerStylesForLabel,
   outcomeStickerToneFromLabel,
 } from "@/components/worm-app-3/OutcomeSticker";
 import {
@@ -418,9 +418,6 @@ export default function TradeFlowModal({
   const oddsSides = useMemo(() => getMarketOddsSides(market), [market]);
   const [step, setStep] = useState<"amount" | "confirm" | "success" | "deposit">("amount");
   const [stickerStyle, setStickerStyle] = useState(initialStickerStyle ?? "Bubbly");
-  const nextStickerStyle = OUTCOME_STICKER_STYLES[
-    (OUTCOME_STICKER_STYLES.indexOf(stickerStyle) + 1) % OUTCOME_STICKER_STYLES.length
-  ];
   const [stepDir, setStepDir] = useState<1 | -1>(1);
   const [confirmOrigin, setConfirmOrigin] = useState<ReturnType<typeof getSheetButtonLoaderOrigin>>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -475,6 +472,8 @@ export default function TradeFlowModal({
   const outcomeIsNo =
     outcome.toLowerCase() === "no" || selectedSide?.side === "no";
   const displayedOutcome = outcomeLabel ?? outcome;
+  const stickerStyles = outcomeStickerStylesForLabel(displayedOutcome);
+  const nextStickerStyle = stickerStyles[(stickerStyles.indexOf(stickerStyle) + 1) % stickerStyles.length];
   const outcomeStickerTone = outcomeIsNo
     ? "no"
     : outcomeStickerToneFromLabel(displayedOutcome);
