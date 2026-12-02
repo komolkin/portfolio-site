@@ -171,7 +171,7 @@ export function CardSwap<T extends { id: string }>({
         onPointerLeave={() => { st.current.hover = false; }}
       >
         <div className="csw-stage" style={{ width: length(CW), height: length(CH) }}>
-          {cards.map((card) => {
+          {cards.map((card, entryIndex) => {
             const k = order.indexOf(card.id);
             const front = k === 0;
             return (
@@ -184,7 +184,7 @@ export function CardSwap<T extends { id: string }>({
                 /* the slot is a variable the stylesheet turns into the
                    transform; the drag writes the transform itself, which
                    wins until it is cleared */
-                style={{ zIndex: cards.length - k, "--t": slot(k) } as CSSProperties}
+                style={{ zIndex: cards.length - k, "--t": slot(k), "--csw-entry-index": entryIndex } as CSSProperties}
                 onPointerDown={(e) => grab(e, card, front)}
               >
                 {renderCard(card, front)}

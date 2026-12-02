@@ -6,7 +6,10 @@ import { outcomeStickerImageSrc } from "./OutcomeSticker";
 import RollTypeCard from "./roll-type/RollTypeCard";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-const WORD_IMAGES = { Yes: outcomeStickerImageSrc("yes"), no: outcomeStickerImageSrc("no") };
+const WORD_IMAGES = {
+  Yes: outcomeStickerImageSrc("yes", "Pixelated"),
+  no: outcomeStickerImageSrc("no", "Heavy Metal"),
+};
 
 export default function GetStarted({
   onStart,

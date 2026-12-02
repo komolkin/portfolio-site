@@ -152,7 +152,7 @@ export default function MarketFactsSlideshow({
           );
         }}
         renderControls={(swap) => (
-          <div className="absolute bottom-5 right-0 flex gap-1">
+          <div className="csw-controls absolute bottom-5 right-0 flex gap-1">
             <button
               type="button"
               aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
