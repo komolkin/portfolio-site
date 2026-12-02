@@ -1076,7 +1076,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {market.match?.home.name ?? `Yes ${market.yesPercent}%`}
+                  {`${market.match?.home.shortName ?? "Yes"} ${market.yesPercent}%`}
                 </button>
                 <button
                   type="button"
@@ -1099,7 +1099,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {market.match?.away.name ?? `No ${rightPercent}%`}
+                  {`${market.match?.away.shortName ?? "No"} ${rightPercent}%`}
                 </button>
               </div>
             </motion.div>
@@ -2801,7 +2801,7 @@ export default function MainFeed({
         referralCode="worm"
         maxAmount={balance}
         depositBalance={balance}
-        depositButtonLabel="Add cash"
+        depositButtonLabel="Add money"
         onDepositComplete={addDeposit}
         theme="light"
         sheetHeight={MARKET_SHEET_HEIGHT}

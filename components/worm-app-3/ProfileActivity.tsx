@@ -15,7 +15,7 @@ export type ProfileActivityEntry = ProfileActivityEvent & {
 const activityLabels = {
   deposit: "Deposit",
   send: "Send",
-  open: "Position opened",
+  open: "Predicted",
   close: "Position closed",
 } as const;
 
@@ -59,6 +59,7 @@ export default function ProfileActivity({ entries, onOpenMarket }: {
                 <Row
                   type={marketId ? "button" : undefined}
                   aria-haspopup={marketId ? "dialog" : undefined}
+                  aria-description={marketId && isPosition ? entry.title : undefined}
                   onClick={marketId ? () => onOpenMarket(marketId) : undefined}
                   className="flex w-full items-start gap-3 py-3.5 text-left"
                 >
@@ -72,22 +73,19 @@ export default function ProfileActivity({ entries, onOpenMarket }: {
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                      <span className="text-sm font-semibold">{activityLabels[entry.kind]}</span>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">{dollars.format(amount)}</span>
-                    </span>
-                    {isPosition && (
-                      <span className="mt-0.5 flex items-baseline gap-1 text-[13px] leading-snug text-black/65">
-                        <span className="min-w-0 truncate">{entry.title}</span>
-                        {entry.outcome && <span className="shrink-0 whitespace-nowrap font-medium">· {entry.outcome}</span>}
-                      </span>
-                    )}
+                    <span className="block text-sm font-semibold">{activityLabels[entry.kind]}</span>
                     {entry.kind === "send" && (
                       <span className="mt-0.5 block text-[13px] text-black/65">
                         To <span title={entry.wallet} className="font-mono">{entry.wallet.slice(0, 6)}…{entry.wallet.slice(-4)}</span>
                       </span>
                     )}
                     <time dateTime={date.toISOString()} className="mt-0.5 block text-xs text-black/55">{dateTime.format(date)}</time>
+                  </span>
+                  <span className="max-w-[50%] shrink-0 text-right">
+                    <span className="block text-sm font-semibold tabular-nums">{dollars.format(amount)}</span>
+                    {isPosition && entry.outcome && (
+                      <span className="mt-0.5 block text-[13px] font-medium leading-snug text-black/65">{entry.outcome}</span>
+                    )}
                   </span>
                 </Row>
               </li>

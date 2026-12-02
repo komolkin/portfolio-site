@@ -34,8 +34,8 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/logos/coventry-city.png",
     match: {
       title: "Coventry City vs Ipswich Town",
-      home: { name: "Coventry City", logo: "/worm-app-3/logos/coventry-city.png" },
-      away: { name: "Ipswich Town", logo: "/worm-app-3/logos/ipswich-town.png" },
+      home: { name: "Coventry City", shortName: "Coventry", logo: "/worm-app-3/logos/coventry-city.png" },
+      away: { name: "Ipswich Town", shortName: "Ipswich", logo: "/worm-app-3/logos/ipswich-town.png" },
       kickoff: "2026-12-01T20:00:00Z",
       kickoffLabel: "1 Dec · 20:00 GMT",
       scoreUrl: "/api/worm-app-3/coventry-ipswich-score",
@@ -52,8 +52,8 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/logos/manchester-city.png",
     match: {
       title: "Manchester City vs Leeds United",
-      home: { name: "Manchester City", logo: "/worm-app-3/logos/manchester-city.png" },
-      away: { name: "Leeds United", logo: "/worm-app-3/logos/leeds-united.png" },
+      home: { name: "Manchester City", shortName: "Man City", logo: "/worm-app-3/logos/manchester-city.png" },
+      away: { name: "Leeds United", shortName: "Leeds", logo: "/worm-app-3/logos/leeds-united.png" },
       kickoff: "2026-12-02T19:30:00Z",
       kickoffLabel: "2 Dec · 19:30 GMT",
       scoreUrl: "/api/worm-app-3/man-city-leeds-score",

@@ -226,7 +226,7 @@ export default function ProfileTab({
 
           <section aria-labelledby="profile-balance-title" className="mt-2 flex aspect-[1.586] flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
             <div className="min-w-0">
-              <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Available balance</h2>
+              <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Cash balance</h2>
               <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
                 <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} className="[&::part(fraction)]:text-black/45" />
               </p>
@@ -238,7 +238,7 @@ export default function ProfileTab({
                     <path d="M12 5v14M5 12h14" />
                   </svg>
                 </span>
-                Add cash
+                Add money
               </button>
               <button type="button" aria-haspopup="dialog" onClick={onSend} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
                 <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">

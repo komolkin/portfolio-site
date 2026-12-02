@@ -5,7 +5,7 @@ import Image from "next/image";
 import type { FootballMatchScore } from "@/lib/polymarketscan";
 import { MARKET_COLORS } from "./marketColors";
 
-type Team = { name: string; logo: string };
+type Team = { name: string; shortName: string; logo: string };
 
 export type FootballMatch = {
   title: string;
