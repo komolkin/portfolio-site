@@ -83,8 +83,9 @@ export function CardSwap<T extends { id: string }>({
   const settle = useCallback(() => {
     for (const el of Object.values(els.current)) {
       if (!el) continue;
-      el.style.transition = "";
+      el.style.removeProperty("--csw-swap-duration");
       el.style.transform = "";
+      el.removeAttribute("data-pressed");
     }
   }, []);
 
@@ -108,7 +109,8 @@ export function CardSwap<T extends { id: string }>({
     if (!front || s.drag || e.button !== 0) return;
     const el = e.currentTarget;
     s.drag = { id: card.id, real: e.nativeEvent.isTrusted, pid: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now() };
-    el.style.transition = "none";
+    el.style.setProperty("--csw-swap-duration", "0ms");
+    if (cardAction) el.setAttribute("data-pressed", "");
     const rub = (d: number) => 160 * Math.tanh(d / 160);
     const mine = (ev: PointerEvent) => !!s.drag && ev.pointerId === s.drag.pid && ev.isTrusted === s.drag.real;
     const mv = (ev: PointerEvent) => {
@@ -116,6 +118,7 @@ export function CardSwap<T extends { id: string }>({
       const d = s.drag;
       d.dx = ev.clientX - d.x;
       d.dy = ev.clientY - d.y;
+      if (Math.hypot(d.dx, d.dy) >= 6) el.removeAttribute("data-pressed");
       const x = rub(d.dx), y = rub(d.dy);
       el.style.transform = `${slot(0)} translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(x * 0.05).toFixed(2)}deg)`;
     };
