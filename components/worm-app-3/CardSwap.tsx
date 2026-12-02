@@ -43,9 +43,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
    block's middle as it was when it sat on .csw. */
 
 const W = 360;
-const H = 350;
-const CW = 196;
-const CH = 246;
+const H = 365;
+const CW = 208;
+const CH = 261;
 const STEP_X = 34;
 const STEP_Y = 26;
 const STEP_Z = 70;

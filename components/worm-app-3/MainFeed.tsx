@@ -48,7 +48,7 @@ import StoryPublicProfile from "./StoryPublicProfile";
 import MarketActivitySheet, { RankedMarketPositions } from "./MarketActivitySheet";
 import { getMarketActivityPositions } from "./marketActivity";
 import TopToast, { useTopToast } from "./TopToast";
-import { SHEET_EXIT_EASE } from "./sheetMotion";
+import { SHEET_ENTER_SPRING, SHEET_EXIT_EASE, SHEET_EXIT_TRANSITION } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
 import { MARKET_COLORS } from "./marketColors";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
@@ -1240,8 +1240,9 @@ function storyFollowers(avatar: string) {
 const PROFILE_AVATAR = STORY_USERS[0].avatar;
 const PROFILE_FOLLOWERS = storyFollowers(PROFILE_AVATAR);
 const VIEWER = { name: "You", avatar: PROFILE_AVATAR };
+const SHOW_WORM_STORIES = false;
 const STORY_GROUPS: readonly StoryGroup[] = [
-  WORM_STORY_GROUP,
+  ...(SHOW_WORM_STORIES ? [WORM_STORY_GROUP] : []),
   ...STORY_USERS.map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
 ];
 const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
@@ -1331,7 +1332,12 @@ function PredictionStories({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const storyContentRef = useRef<HTMLDivElement>(null);
   const storyTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const storyPointer = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
+  const storyPointer = useRef<{ id: number; x: number; y: number; time: number; axis?: "x" | "y" } | null>(null);
+  const suppressStoryClick = useRef(false);
+  const dismissingStory = useRef(false);
+  const [storyGestureActive, setStoryGestureActive] = useState(false);
+  const storyPull = useMotionValue(0);
+  const storyBackdrop = useTransform(storyPull, [0, 240], ["rgba(0,0,0,0.75)", "rgba(0,0,0,0)"]);
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
   const viewing = activeIndex !== null;
   const featuredPrediction = active?.group.kind === "featured" ? active.group.predictions[active.cardIndex] : null;
@@ -1348,7 +1354,7 @@ function PredictionStories({
     : null;
   const position = market ? positions[market.id] : undefined;
   const profileCoveringStory = profilePage !== "story";
-  const playbackPaused = paused || manuallyPaused || profileCoveringStory;
+  const playbackPaused = paused || manuallyPaused || profileCoveringStory || storyGestureActive;
   const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
 
   useEffect(() => {
@@ -1390,6 +1396,53 @@ function PredictionStories({
     setActiveIndex(index);
   }
 
+  function startStoryGesture(event: React.PointerEvent<HTMLDivElement>) {
+    if (paused || profileCoveringStory || dismissingStory.current || !event.isPrimary || event.button !== 0) return;
+    suppressStoryClick.current = false;
+    storyPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
+    const target = event.target as Element;
+    (target.closest("button") ?? event.currentTarget).setPointerCapture(event.pointerId);
+  }
+
+  function moveStoryGesture(event: React.PointerEvent<HTMLDivElement>) {
+    const start = storyPointer.current;
+    if (start?.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!start.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      start.axis = Math.abs(dy) > Math.abs(dx) ? "y" : "x";
+      suppressStoryClick.current = true;
+      setStoryGestureActive(true);
+    }
+    if (start.axis === "y" && !reducedMotion) {
+      storyPull.stop();
+      storyPull.set(Math.max(0, dy));
+    }
+  }
+
+  function endStoryGesture(event: React.PointerEvent<HTMLDivElement>) {
+    const start = storyPointer.current;
+    if (start?.id !== event.pointerId) return;
+    storyPointer.current = null;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const speed = dy / Math.max(1, performance.now() - start.time);
+    const dialog = dialogRef.current;
+    if (event.type === "pointerup" && start.axis === "y" && dialog?.open && (dy > 72 || (dy > 24 && speed > 0.6))) {
+      dismissingStory.current = true;
+      if (reducedMotion) dialog.close();
+      else void animate(storyPull, dialog.clientHeight, { ...SHEET_EXIT_TRANSITION, onComplete: () => dialog.close() });
+      return;
+    }
+    setStoryGestureActive(false);
+    if (storyPull.get() > 0) void animate(storyPull, 0, SHEET_ENTER_SPRING);
+    if (event.type === "pointerup" && start.axis === "x" && Math.abs(dx) >= 48 && activeIndex !== null) {
+      const next = activeIndex + (dx < 0 ? 1 : -1);
+      if (next >= 0 && next <= lastStoryIndex) openStory(next);
+    }
+  }
+
   function markStoryViewed(id: string) {
     if (viewed.includes(id)) return;
 
@@ -1407,7 +1460,7 @@ function PredictionStories({
       <div
         role="group"
         aria-label="Prediction Stories"
-        className="-mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {STORY_GROUPS.map(({ kind, user, predictions }) => {
           const unread = predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
@@ -1494,6 +1547,12 @@ function PredictionStories({
           setManuallyPaused(false);
           setOpeningMask(null);
           setProfilePage("story");
+          storyPointer.current = null;
+          suppressStoryClick.current = false;
+          dismissingStory.current = false;
+          setStoryGestureActive(false);
+          storyPull.stop();
+          storyPull.set(0);
           storyTriggerRef.current = null;
         }}
         onCancel={(event) => {
@@ -1513,7 +1572,8 @@ function PredictionStories({
         {active && (
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-black/75"
+            className="pointer-events-none absolute inset-0"
+            style={{ backgroundColor: storyBackdrop }}
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: reducedMotion ? 0 : 0.38, ease: "easeOut" }}
@@ -1522,7 +1582,18 @@ function PredictionStories({
         {active && activeUser && market && activeIndex !== null && (
           <motion.div
             ref={storyContentRef}
-            className="relative h-full bg-black"
+            className="relative h-full touch-none bg-black"
+            style={{ y: storyPull }}
+            onPointerDown={startStoryGesture}
+            onPointerMove={moveStoryGesture}
+            onPointerUp={endStoryGesture}
+            onPointerCancel={endStoryGesture}
+            onLostPointerCapture={endStoryGesture}
+            onClickCapture={(event) => {
+              if (!suppressStoryClick.current || event.detail === 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
             initial={!reducedMotion && openingMask ? { clipPath: openingMask[0], opacity: 0.6 } : false}
             animate={{
               clipPath: openingMask?.[1] ?? "none",
@@ -1583,6 +1654,7 @@ function PredictionStories({
                         alt=""
                         fill
                         sizes="430px"
+                        draggable={false}
                         className="object-cover opacity-60"
                         style={isFeatured ? { objectPosition: market.imagePosition } : undefined}
                       />
@@ -1590,23 +1662,7 @@ function PredictionStories({
                       <button
                         type="button"
                         aria-label={`Open market: ${market.question}`}
-                        onPointerDown={(event) => {
-                          if (!event.isPrimary || event.button !== 0) return;
-                          storyPointer.current = { x: event.clientX, y: event.clientY, swiped: false };
-                          event.currentTarget.setPointerCapture(event.pointerId);
-                        }}
-                        onPointerUp={(event) => {
-                          const start = storyPointer.current;
-                          if (!event.isPrimary || !start) return;
-                          const dx = event.clientX - start.x;
-                          const dy = event.clientY - start.y;
-                          if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
-                          start.swiped = true;
-                          const nextIndex = activeIndex + (dx < 0 ? 1 : -1);
-                          if (nextIndex >= 0 && nextIndex <= lastStoryIndex) openStory(nextIndex);
-                        }}
                         onClick={(event) => {
-                          if (event.detail > 0 && storyPointer.current?.swiped) return;
                           const dialog = dialogRef.current;
                           if (!dialog?.open) return;
                           hapticTap();

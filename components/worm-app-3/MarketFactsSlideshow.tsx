@@ -130,7 +130,7 @@ export default function MarketFactsSlideshow({
                   alt=""
                   fill
                   loading="eager"
-                  sizes="196px"
+                  sizes="208px"
                   className="csw-photo"
                   style={{ objectPosition: market.imagePosition }}
                   draggable={false}
