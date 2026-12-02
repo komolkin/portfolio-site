@@ -71,6 +71,7 @@ import {
   MARKET_MEDIA_ACTION,
   MARKET_MEDIA_ACTION_MUTED,
   MARKET_MEDIA_CARD,
+  MARKET_MEDIA_CARD_MIN_HEIGHT,
   MARKET_SWIPE_LABEL_MAX,
   MARKET_SWIPE_LABEL_MIN,
   MARKET_SWIPE_MAX,
@@ -81,8 +82,8 @@ import {
   outcomeFromOffset,
 } from "./MarketCardPresentation";
 import MatchScoreboard from "./MatchScoreboard";
-import BreakingMarketHeader from "./BreakingMarketHeader";
-import { MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, type Market, type Topic } from "./markets";
+import MarketFactsSlideshow, { type MarketFactSlide } from "./MarketFactsSlideshow";
+import { MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   cashOutValue,
@@ -95,7 +96,6 @@ import {
 
 const BG = "#E8E8E8";
 const BOOKMARKS_STORAGE_KEY = "worm-app-3:bookmarked-markets";
-const BREAKING_MARKET = MARKETS.find(({ breakingNews }) => breakingNews);
 
 const MIN_BET = 1;
 const MAX_BET = 10;
@@ -173,7 +173,6 @@ function toMarketScreenData(market: Market): {
     label: "Yes",
     percent: market.yesPercent,
     color: MARKET_COLORS.gain.accent,
-    description: market.match ? `${market.match.home.name} wins` : undefined,
   };
   const noOption = {
     id: `${market.id}-No`,
@@ -189,14 +188,14 @@ function toMarketScreenData(market: Market): {
     },
     pick: {
       id: market.id,
-      title: market.question,
+      title: market.match?.title ?? market.question,
       background: market.match ? undefined : market.backdrop ?? market.thumb,
       video: market.video,
       match: market.match,
       options: results && market.match ? [
-        yesOption,
-        { id: `${results.draw.id}-Yes`, label: "Draw", percent: results.draw.yesPercent, color: "#737373", description: "Level at full time" },
-        { ...noOption, id: `${results.away.id}-Yes`, percent: results.away.yesPercent, description: `${market.match.away.name} wins` },
+        { ...yesOption, label: market.match.home.name },
+        { id: `${results.draw.id}-Yes`, label: "Draw", percent: results.draw.yesPercent, color: "#737373" },
+        { ...noOption, id: `${results.away.id}-Yes`, label: market.match.away.name, percent: results.away.yesPercent },
       ] : [yesOption, noOption],
     },
   };
@@ -206,7 +205,12 @@ function resolveMarketOption(market: Market, option: MarketScreenOption): { mark
   const results = MATCH_RESULT_MARKETS[market.id];
   if (results && option.id === `${results.draw.id}-Yes`) return { market: results.draw, outcome: "Yes" };
   if (results && option.id === `${results.away.id}-Yes`) return { market: results.away, outcome: "Yes" };
-  return { market, outcome: option.label === "No" ? "No" : "Yes" };
+  return { market, outcome: option.id === `${market.id}-No` ? "No" : "Yes" };
+}
+
+function resolveFeedOutcome(market: Market, outcome: Outcome): { market: Market; outcome: Outcome } {
+  const away = MATCH_RESULT_MARKETS[market.id]?.away;
+  return outcome === "No" && away ? { market: away, outcome: "Yes" } : { market, outcome };
 }
 
 function toTradeMarket(market: Market): PolymarketMarketData {
@@ -248,11 +252,12 @@ function isComboZone(offsetX: number) {
 function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
   const percent =
     outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent;
+  const match = (MARKETS.find(({ id }) => id === market.parentMatchId) ?? market).match;
   return {
     id: `${market.id}-${outcome}`,
-    groupId: market.id,
-    label: `${outcome} · ${percent}%`,
-    subtitle: market.question,
+    groupId: market.parentMatchId ?? market.id,
+    label: `${marketOutcomeLabel(market, outcome) ?? outcome} · ${percent}%`,
+    subtitle: match?.title ?? market.question,
     logo: market.thumb,
     percent,
   };
@@ -688,7 +693,6 @@ function BetReveal({
 
 function MarketCard({
   market,
-  breakingNews,
   comboOutcomes,
   activePositions,
   balance,
@@ -700,8 +704,7 @@ function MarketCard({
   onAdjustPosition,
 }: {
   market: Market;
-  breakingNews?: Market["breakingNews"];
-  comboOutcomes: Set<Outcome>;
+  comboOutcomes: Set<string>;
   activePositions: ActivePosition[];
   balance: number;
   onOpenMarket: (market: Market) => void;
@@ -711,18 +714,19 @@ function MarketCard({
   onCashOut: (position: PlacedPosition) => void;
   onAdjustPosition: (marketId: string, delta: number) => number;
 }) {
-  const noPercent = 100 - market.yesPercent;
+  const { market: rightMarket, outcome: rightOutcome } = resolveFeedOutcome(market, "No");
+  const rightPercent = rightOutcome === "Yes" ? rightMarket.yesPercent : 100 - market.yesPercent;
   const activity = market.social;
   const featuredPredictor = activity && PUBLIC_PROFILES.find(({ name }) => name === activity.name);
   const [dragAmount, setDragAmount] = useState(0);
   const [dragOutcome, setDragOutcome] = useState<Outcome | null>(null);
   const [comboArmed, setComboArmed] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const yesInCombo = comboOutcomes.has("Yes");
-  const noInCombo = comboOutcomes.has("No");
+  const yesInCombo = comboOutcomes.has(`${market.id}-Yes`);
+  const noInCombo = comboOutcomes.has(`${rightMarket.id}-${rightOutcome}`);
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
-  const immersive = Boolean(breakingNews || market.video || market.backdrop);
+  const immersive = Boolean(market.video || market.backdrop);
   // Controller-style wash once a position is open (media + white cards).
   const atmosphereVariant: "green" | "red" =
     primaryPosition &&
@@ -743,7 +747,8 @@ function MarketCard({
   const onOutcomeClick = useCallback(
     (outcome: Outcome) => {
       hapticTap();
-      onCommitTrade(market, outcome, 0);
+      const selection = resolveFeedOutcome(market, outcome);
+      onCommitTrade(selection.market, selection.outcome, 0);
     },
     [market, onCommitTrade],
   );
@@ -794,7 +799,7 @@ function MarketCard({
 
   return (
     <div className="relative overflow-visible">
-      {/* Left→right reveals Yes; right→left reveals No */}
+      {/* Each swipe reveals the corresponding feed action. */}
       {!hasPosition ? (
         <>
           <BetReveal
@@ -809,7 +814,7 @@ function MarketCard({
           <BetReveal
             side="No"
             amountMV={noAmountMV}
-            percent={noPercent}
+            percent={rightPercent}
             comboArmed={dragOutcome === "No" && comboArmed}
             comboRemove={noInCombo}
             opacity={noOpacity}
@@ -906,7 +911,8 @@ function MarketCard({
             setDragAmount(0);
             setDragOutcome(null);
             setComboArmed(false);
-            onToggleCombo(market, outcome);
+            const selection = resolveFeedOutcome(market, outcome);
+            onToggleCombo(selection.market, selection.outcome);
             return;
           }
           const flicked =
@@ -931,19 +937,18 @@ function MarketCard({
             setDragAmount(0);
             setDragOutcome(null);
             setComboArmed(false);
-            onCommitTrade(market, outcome, finalAmount);
+            const selection = resolveFeedOutcome(market, outcome);
+            onCommitTrade(selection.market, selection.outcome, finalAmount);
             return;
           }
           snapBack();
         }}
         className={`relative touch-pan-y overflow-hidden will-change-transform ${MARKET_CARD_RADIUS} ${
-          breakingNews
-            ? MARKET_MEDIA_CARD
-            : chrome
-              ? `min-h-[504px] ${MARKET_MEDIA_CARD}`
-              : hasPosition
-                ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
-                : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
+          chrome
+            ? `${MARKET_MEDIA_CARD_MIN_HEIGHT} ${MARKET_MEDIA_CARD}`
+            : hasPosition
+              ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
+              : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
         } ${
           hasPosition
             ? "cursor-default"
@@ -952,7 +957,7 @@ function MarketCard({
               : "cursor-grab"
         }`}
       >
-        {breakingNews ? null : market.video ? (
+        {market.video ? (
           <MarketVideoBg src={market.video} poster={market.thumb} />
         ) : market.backdrop ? (
           <MarketImageBg src={market.backdrop} objectPosition={market.imagePosition} />
@@ -975,24 +980,12 @@ function MarketCard({
           ) : null}
         </AnimatePresence>
 
-        {breakingNews ? (
-          <BreakingMarketHeader market={market} signal={breakingNews}>
-            {!hasPosition && (
-              <ChanceGauge
-                percent={market.yesPercent}
-                caption={oddsSpikeCaption(breakingNews.previousYesPercent, market.yesPercent)}
-                breaking
-              />
-            )}
-          </BreakingMarketHeader>
-        ) : (
-          <MarketCardHeader
-            category={market.category}
-            question={market.question}
-            immersive={chrome}
-            thumbnail={!chrome && !market.match ? market.thumb : undefined}
-          />
-        )}
+        <MarketCardHeader
+          category={market.category}
+          question={market.match?.title ?? market.question}
+          immersive={chrome}
+          thumbnail={!chrome && !market.match ? market.thumb : undefined}
+        />
 
         {market.match && (
           <div className="relative z-[2] my-10">
@@ -1000,7 +993,7 @@ function MarketCard({
           </div>
         )}
 
-        {chrome && !breakingNews && !hasPosition ? (
+        {chrome && !hasPosition ? (
           <div
             className="pointer-events-none relative z-[2] min-h-[180px] flex-1"
             aria-hidden
@@ -1051,7 +1044,7 @@ function MarketCard({
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("Yes")}
-                  className={`${MARKET_CARD_ACTION} ${
+                  className={`${MARKET_CARD_ACTION} ${market.match ? "px-2 text-center leading-tight" : ""} ${
                     dragOutcome === "No"
                       ? chrome
                         ? MARKET_MEDIA_ACTION_MUTED
@@ -1068,13 +1061,13 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {market.match ? "Yes" : `Yes ${market.yesPercent}%`}
+                  {market.match?.home.name ?? `Yes ${market.yesPercent}%`}
                 </button>
                 <button
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("No")}
-                  className={`${MARKET_CARD_ACTION} ${
+                  className={`${MARKET_CARD_ACTION} ${market.match ? "px-2 text-center leading-tight" : ""} ${
                     dragOutcome === "Yes"
                       ? chrome
                         ? MARKET_MEDIA_ACTION_MUTED
@@ -1091,7 +1084,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {market.match ? "No" : `No ${noPercent}%`}
+                  {market.match?.away.name ?? `No ${rightPercent}%`}
                 </button>
               </div>
             </motion.div>
@@ -1153,20 +1146,53 @@ type PublicProfile = FollowListPerson & {
 type StoryMarket = { marketId: string; image?: string };
 type StoryPosition = StoryMarket & Pick<PlacedPosition, "stake" | "outcome" | "entryPercent">;
 type StoryGroup =
-  | { kind: "featured"; user: FollowListPerson; predictions: readonly (StoryMarket & { previousYesPercent: number })[] }
+  | { kind: "featured"; user: FollowListPerson; predictions: readonly (StoryMarket & { previousYesPercent: number; title: string; slideMarketId?: string; slideMedia?: { image: string; video: string } })[] }
   | { kind: "user"; user: PublicProfile; predictions: readonly StoryPosition[] };
 
 const WORM_STORY_GROUP = {
   kind: "featured",
   user: { name: "Worm", avatar: "worm", avatarSrc: "/worm-app-3/stories/worm.png" },
   predictions: [
-    { marketId: "nvidia-ceo", previousYesPercent: 8 },
-    { marketId: "btc-100k", previousYesPercent: 47, image: "/worm-app-3/bg/bitcoin-coins.jpg" },
-    { marketId: "barca-madrid", previousYesPercent: 38 },
-    { marketId: "taylor-swift-album", previousYesPercent: 29 },
-    { marketId: "gta-vi-nov19", previousYesPercent: 40 },
+    { marketId: "nvidia-ceo", previousYesPercent: 8, title: "Jensen Huang out as NVIDIA CEO by the end of 2026" },
+    { marketId: "btc-100k", previousYesPercent: 47, image: "/worm-app-3/bg/bitcoin-coins.jpg", title: "Bitcoin closes above $100,000 this month" },
+    {
+      marketId: "barca-madrid",
+      previousYesPercent: 38,
+      title: "Barcelona beats Real Madrid this weekend",
+      // LaLiga highlights from the October 25, 2026 match: https://www.youtube.com/watch?v=VzRr1zWFl8U
+      slideMedia: {
+        image: "/worm-app-3/bg/barcelona-clasico-highlight.jpg",
+        video: "/worm-app-3/bg/barcelona-clasico-highlight.mp4",
+      },
+    },
+    {
+      marketId: "taylor-swift-album",
+      previousYesPercent: 29,
+      slideMarketId: "charli-xcx-album",
+      title: "Charli XCX releases a new studio album in 2027",
+    },
+    {
+      marketId: "gta-vi-nov19",
+      previousYesPercent: 40,
+      title: "Grand Theft Auto VI comes to PC by the end of 2026",
+      // Excerpt from Trailer 2: https://www.rockstargames.com/VI/media/videos
+      slideMedia: {
+        image: "/worm-app-3/bg/gta-vi-trailer-2.jpg",
+        video: "/worm-app-3/bg/gta-vi-trailer-2.mp4",
+      },
+    },
   ],
 } as const satisfies StoryGroup;
+
+const marketFactSlides = WORM_STORY_GROUP.predictions.flatMap((prediction): MarketFactSlide[] => {
+  const marketId = "slideMarketId" in prediction ? prediction.slideMarketId : prediction.marketId;
+  const market = MARKETS.find(({ id }) => id === marketId);
+  if (!market) return [];
+  const slideMedia = "slideMedia" in prediction ? prediction.slideMedia : undefined;
+  const image = slideMedia?.image ?? ("image" in prediction ? prediction.image : undefined)
+    ?? market.breakingNews?.image ?? market.backdrop ?? market.thumb;
+  return [{ market, image, video: slideMedia?.video ?? market.video, title: prediction.title }];
+});
 
 const activityPredictions = new Map<string, { marketId: string; outcome: Outcome }[]>();
 const predictorNames = new Set<string>();
@@ -1268,6 +1294,7 @@ function PredictionStories({
   onOpenMarket,
   onPredict,
   onToggleFollow,
+  onViewingChange,
   paused,
   positions,
 }: {
@@ -1275,6 +1302,7 @@ function PredictionStories({
   onOpenMarket: (market: Market, storyDialog: HTMLDialogElement) => void;
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
   onToggleFollow: (avatar: string) => void;
+  onViewingChange: (viewing: boolean) => void;
   paused: boolean;
   positions: Readonly<Partial<Record<string, PlacedPosition>>>;
 }) {
@@ -1290,6 +1318,7 @@ function PredictionStories({
   const storyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const storyPointer = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
   const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
+  const viewing = activeIndex !== null;
   const featuredPrediction = active?.group.kind === "featured" ? active.group.predictions[active.cardIndex] : null;
   const isFeatured = active?.group.kind === "featured";
   const lastStoryIndex = PREDICTION_STORIES.length - 1;
@@ -1322,6 +1351,11 @@ function PredictionStories({
     const dialog = dialogRef.current;
     if (activeIndex !== null && dialog && !dialog.open) dialog.showModal();
   }, [activeIndex]);
+
+  useEffect(() => {
+    onViewingChange(viewing);
+    return () => onViewingChange(false);
+  }, [onViewingChange, viewing]);
 
   useLayoutEffect(() => {
     if (storyContentRef.current) storyContentRef.current.inert = paused || profileCoveringStory;
@@ -1384,7 +1418,10 @@ function PredictionStories({
               }}
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-xl text-center active:scale-95"
             >
-              <span className={`relative rounded-full border-2 p-0.5 transition-colors motion-reduce:transition-none ${kind === "featured" ? "border-[#F74657]" : seen ? "border-black/25" : "border-black"}`}>
+              <span
+                className={`relative rounded-full border-2 p-0.5 transition-colors motion-reduce:transition-none ${seen ? "border-black/25" : "border-black"}`}
+                style={kind === "featured" ? { borderColor: MARKET_COLORS.gain.accent } : undefined}
+              >
                 <Image
                   src={user.avatarSrc ?? `/worm-app-3/stories/${user.avatar}.webp`}
                   alt=""
@@ -1394,7 +1431,12 @@ function PredictionStories({
                   className="size-16 rounded-full object-cover"
                 />
                 {kind === "featured" && (
-                  <svg aria-hidden="true" viewBox="0 0 72 72" className="pointer-events-none absolute -inset-0.5 size-[calc(100%+4px)] overflow-visible drop-shadow-[0_0_2px_#F74657]">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 72 72"
+                    className="pointer-events-none absolute -inset-0.5 size-[calc(100%+4px)] overflow-visible"
+                    style={{ filter: `drop-shadow(0 0 2px ${MARKET_COLORS.gain.accent})` }}
+                  >
                     {[
                       { x: 64, y: 17, drift: 5, rise: 10, size: 1.6, delay: 0, duration: 1.45 },
                       { x: 12, y: 17, drift: -4, rise: 12, size: 1, delay: 0.32, duration: 1.7 },
@@ -1408,7 +1450,7 @@ function PredictionStories({
                         cx={x}
                         cy={y}
                         r={size}
-                        fill={size > 1.3 ? "#FF5A65" : "#E92B48"}
+                        fill={size > 1.3 ? MARKET_COLORS.gain.accent : MARKET_COLORS.gain.display}
                         initial={false}
                         animate={reducedMotion ? { opacity: 0.75 } : {
                           cx: [x, x + drift * 0.3, x + drift],
@@ -2224,6 +2266,7 @@ export default function MainFeed({
     recordActivity({ kind: "deposit", amount });
   };
   const [positionsOpen, setPositionsOpen] = useState(false);
+  const [storiesOpen, setStoriesOpen] = useState(false);
   const [profileDepositOpen, setProfileDepositOpen] = useState(false);
   const [sendWalletOpen, setSendWalletOpen] = useState(false);
   const [profileFollowList, setProfileFollowList] = useState<FollowListKind | null>(null);
@@ -2306,7 +2349,12 @@ export default function MainFeed({
     const position = positions[market.id];
     if (!position) return [];
     const currentPercent = currentPositionOdds(position, market, simulatedOdds[market.id]);
-    return [{ position, title: market.question, image: market.thumb, currentPercent }];
+    return [{
+      position: { ...position, outcomeLabel: marketOutcomeLabel(market, position.outcome) ?? position.outcomeLabel },
+      title: market.question,
+      image: market.thumb,
+      currentPercent,
+    }];
   }), [positions, simulatedOdds]);
   const recentCutoff = Date.now() - 86_400_000;
   const realizedProfit = closedPositions.reduce((total, position) => (
@@ -2372,10 +2420,9 @@ export default function MainFeed({
     const preferred: Market[] = [];
     const remaining: Market[] = [];
     for (const market of MARKETS) {
-      if (market.id === BREAKING_MARKET?.id) continue;
       (matchesInterests(market, interests) ? preferred : remaining).push(market);
     }
-    return BREAKING_MARKET ? [BREAKING_MARKET, ...preferred, ...remaining] : [...preferred, ...remaining];
+    return [...preferred, ...remaining];
   }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(
@@ -2447,7 +2494,7 @@ export default function MainFeed({
   function openPositionMarket(marketId: string) {
     const market = POSITION_MARKETS.find(({ id }) => id === marketId);
     if (!market) return false;
-    openMarketPage(market);
+    openMarketPage(MARKETS.find(({ id }) => id === market.parentMatchId) ?? market);
     return true;
   }
 
@@ -2496,11 +2543,12 @@ export default function MainFeed({
     const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
     const payout = cashOutValue(position, currentPercent);
     const title = market?.question ?? position.marketId;
+    const outcomeLabel = marketOutcomeLabel(market, position.outcome) ?? position.outcomeLabel;
     const at = Date.now();
     setClosedPositions((previous) => [
       {
         id: (previous[0]?.id ?? 0) + 1,
-        position,
+        position: { ...position, outcomeLabel },
         title,
         image: market?.thumb,
         payout,
@@ -2520,7 +2568,7 @@ export default function MainFeed({
       marketId: position.marketId,
       title,
       image: market?.thumb,
-      outcome: position.outcomeLabel ?? position.outcome,
+      outcome: outcomeLabel ?? position.outcome,
       amount: payout,
     });
   }, [recordActivity]);
@@ -2595,11 +2643,10 @@ export default function MainFeed({
   }, []);
 
   const comboByMarket = useMemo(() => {
-    const map = new Map<string, Set<Outcome>>();
+    const map = new Map<string, Set<string>>();
     for (const pick of comboPicks) {
-      const outcome = pick.id.endsWith("-No") ? "No" : "Yes";
-      const set = map.get(pick.groupId) ?? new Set<Outcome>();
-      set.add(outcome);
+      const set = map.get(pick.groupId) ?? new Set<string>();
+      set.add(pick.id);
       map.set(pick.groupId, set);
     }
     return map;
@@ -2639,9 +2686,7 @@ export default function MainFeed({
       const position = positions[contract.id];
       if (!position) return [];
       return [{
-        position: position.outcome === "Yes" && contract.affirmativeLabel
-          ? { ...position, outcomeLabel: contract.affirmativeLabel }
-          : position,
+        position: { ...position, outcomeLabel: marketOutcomeLabel(contract, position.outcome) ?? position.outcomeLabel },
         currentPercent: currentPositionOdds(position, contract, simulatedOdds[contract.id]),
         stickerReady: !heldStickers.has(contract.id),
       }];
@@ -2682,7 +2727,7 @@ export default function MainFeed({
     />
   ) : null;
 
-  const tradeOutcomeLabel = tradeFlow?.outcome === "Yes" ? tradeFlow.market.affirmativeLabel : undefined;
+  const tradeOutcomeLabel = tradeFlow ? marketOutcomeLabel(tradeFlow.market, tradeFlow.outcome) : undefined;
   const tradeSheet = tradeFlow && tradeMarket ? (
     <div className="absolute inset-0 z-50">
       <TradeFlowModal
@@ -2811,10 +2856,17 @@ export default function MainFeed({
                     onOpenMarket={openMarketPage}
                     onPredict={openTrade}
                     onToggleFollow={toggleFollow}
+                    onViewingChange={setStoriesOpen}
                     paused={Boolean(tradeFlow?.storyDialog || marketStoryDialog)}
                     positions={positions}
                   />
                 </div>
+              )}
+              {activeTab === "home" && activeCategory === "trending" && marketFactSlides.length >= 2 && (
+                <MarketFactsSlideshow
+                  slides={marketFactSlides}
+                  covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen)}
+                />
               )}
               {feedMarkets.length > 0 ? (
                 feedMarkets.map((market, index) => (
@@ -2834,7 +2886,6 @@ export default function MainFeed({
                   >
                     <MarketCard
                       market={market}
-                      breakingNews={activeTab === "home" && activeCategory === "trending" && market.id === BREAKING_MARKET?.id ? market.breakingNews : undefined}
                       comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
                       activePositions={getActivePositions(market)}
                       balance={balance}

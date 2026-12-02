@@ -1178,7 +1178,6 @@ export default function TradeFlowModal({
             {step === "success" && completed && (
               <PositionSuccess
                 light={light}
-                glow={glowCss}
                 title="You predicted!"
                 cost={formatUsdCents(completed.trade.amountUsd)}
                 detailLabel="Chance"

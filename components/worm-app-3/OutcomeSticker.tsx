@@ -16,7 +16,7 @@ export type OutcomeStickerStyle = (typeof RENDERED_STICKER_STYLES)[number];
 const STICKER_MATERIALS = {
   Bubbly: { slug: "vinyl", name: "Glossy Vinyl" },
   Pixelated: { slug: "silver", name: "Glossy Silver" },
-  Serif: { slug: "fluffy", name: "Fluffy" },
+  Serif: { slug: "plasticine", name: "Plasticine" },
   Sans: { slug: "leather", name: "Leather" },
   Weird: { slug: "glass", name: "Glass" },
   "Heavy Metal": { slug: "heavy-metal", name: "Heavy Metal" },
@@ -68,6 +68,8 @@ const STICKER_TONES = {
 const SIZE = {
   md: {
     fontSize: 24,
+    nameFontSize: 14,
+    nameMaxWidth: 96,
     imageHeight: 28,
     className: "text-[24px] tracking-[-0.04em]",
     outerStroke: 8,
@@ -75,6 +77,8 @@ const SIZE = {
   },
   lg: {
     fontSize: 42,
+    nameFontSize: 27,
+    nameMaxWidth: 240,
     imageHeight: 47,
     className: "text-[42px] tracking-[-0.06em]",
     outerStroke: 11,
@@ -82,6 +86,8 @@ const SIZE = {
   },
   xl: {
     fontSize: 72,
+    nameFontSize: 38,
+    nameMaxWidth: 248,
     imageHeight: 78,
     className: "text-[72px] tracking-[-0.07em]",
     outerStroke: 16,
@@ -126,20 +132,24 @@ export function OutcomeSticker({
   const tone = STICKER_TONES[toneProp ?? outcomeStickerToneFromLabel(label)];
   const scale = SIZE[size];
   const word = renderIn3D ? rasterStickerWord(label) : null;
+  const wraps = label.includes(" ");
   const imageWidth = Math.round(scale.imageHeight * (word === "yes" ? 1.94 : 1.65));
   const pixelated = stickerStyle === "Pixelated";
   const fineOutline = pixelated || stickerStyle === "Weird";
-  const outlineScale = fineOutline ? 0.55 : 1;
+  const outlineScale = (fineOutline ? 0.55 : 1) * (wraps ? 0.6 : 1);
+  const fontSize = wraps ? scale.nameFontSize : scale.fontSize;
   const sharedClass = word
     ? `relative inline-block shrink-0 select-none align-middle ${className}`
-    : `relative inline-block select-none font-extrabold leading-none ${scale.className} ${className}`;
+    : `relative select-none font-extrabold ${wraps ? "inline-grid text-center leading-[1.08] [overflow-wrap:anywhere]" : "inline-block leading-none"} ${scale.className} ${className}`;
   const sharedStyle = word ? { width: imageWidth, height: scale.imageHeight } : {
     fontFamily: STICKER_FONTS[stickerStyle],
-    fontSize: pixelated ? scale.fontSize * 0.64 : undefined,
+    fontSize: pixelated ? fontSize * 0.64 : wraps ? fontSize : undefined,
+    maxWidth: wraps ? scale.nameMaxWidth : undefined,
     letterSpacing: pixelated ? "0.04em" : undefined,
     fontWeight: fineOutline ? 400 : undefined,
     fontVariationSettings: stickerStyle === "Bubbly" ? '"ROND" 85, "wght" 850' : undefined,
   } as const;
+  const strokeClass = wraps ? "relative [grid-area:1/1]" : "absolute left-0 top-0 whitespace-nowrap";
 
   const layers = word ? (
     <Image
@@ -154,7 +164,7 @@ export function OutcomeSticker({
     <>
       <span
         aria-hidden
-        className="pointer-events-none absolute left-0 top-0 whitespace-nowrap"
+        className={`pointer-events-none ${strokeClass}`}
         style={{
           color: tone.outer,
           WebkitTextStroke: `${scale.outerStroke * outlineScale}px ${tone.outer}`,
@@ -165,7 +175,7 @@ export function OutcomeSticker({
       </span>
       <span
         aria-hidden
-        className="pointer-events-none absolute left-0 top-0 whitespace-nowrap"
+        className={`pointer-events-none ${strokeClass}`}
         style={{
           color: tone.mid,
           WebkitTextStroke: `${scale.midStroke * outlineScale}px ${tone.mid}`,
@@ -174,7 +184,7 @@ export function OutcomeSticker({
       >
         {label}
       </span>
-      <span className="relative whitespace-nowrap" style={{ color: tone.fill }}>
+      <span className={wraps ? "relative [grid-area:1/1]" : "relative whitespace-nowrap"} style={{ color: tone.fill }}>
         {label}
       </span>
     </>

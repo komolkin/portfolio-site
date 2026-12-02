@@ -5,6 +5,8 @@ import Image from "next/image";
 import { hapticTap } from "@/lib/haptics";
 
 export const MARKET_CARD_RADIUS = "rounded-[28px]";
+export const MARKET_CARD_MEDIA_CLIP = "overflow-hidden rounded-[28px] [clip-path:inset(0_round_28px)]";
+export const MARKET_MEDIA_CARD_MIN_HEIGHT = "min-h-[504px]";
 export const MARKET_MEDIA_CARD = "flex flex-col bg-black px-5 pb-6 pt-5 text-white";
 export const MARKET_CARD_ACTION = "flex h-[52px] origin-center select-none items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,background-color,color,opacity] duration-150 ease-out active:scale-[0.94]";
 export const MARKET_MEDIA_ACTION = "bg-white/[0.06] text-white";
@@ -103,7 +105,7 @@ export function MarketImageBg({ src, objectPosition }: { src: string; objectPosi
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] bg-black [clip-path:inset(0_round_28px)]"
+      className={`pointer-events-none absolute inset-0 bg-black ${MARKET_CARD_MEDIA_CLIP}`}
     >
       {/* Local public assets — skip next/image optimizer (query/cache edge cases). */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -242,7 +244,7 @@ export function MarketVideoBg({
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none absolute inset-0 z-[1] overflow-hidden rounded-[28px] bg-black [clip-path:inset(0_round_28px)]"
+      className={`pointer-events-none absolute inset-0 z-[1] bg-black ${MARKET_CARD_MEDIA_CLIP}`}
     >
       <Image
         src={poster}

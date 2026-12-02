@@ -19,14 +19,13 @@ export type Market = {
     image: string;
     previousYesPercent: number;
   };
-  affirmativeLabel?: "Draw" | "Away";
+  affirmativeLabel?: string;
+  parentMatchId?: string;
   /** Featured predictor and count for feed cards. */
   social?: { name: string; others: number; outcome: "Yes" | "No" };
 };
 
-type FeedMarket = Market & Required<Pick<Market, "social">>;
-
-export const MARKETS: readonly FeedMarket[] = [
+export const MARKETS: readonly Market[] = [
   {
     id: "coventry-ipswich",
     category: "English Premier League",
@@ -34,9 +33,9 @@ export const MARKETS: readonly FeedMarket[] = [
     question: "Will Coventry City beat Ipswich Town?",
     thumb: "/worm-app-3/logos/coventry-city.png",
     match: {
-      title: "Coventry City FC vs. Ipswich Town FC",
-      home: { name: "Coventry City FC", logo: "/worm-app-3/logos/coventry-city.png" },
-      away: { name: "Ipswich Town FC", logo: "/worm-app-3/logos/ipswich-town.png" },
+      title: "Coventry City vs Ipswich Town",
+      home: { name: "Coventry City", logo: "/worm-app-3/logos/coventry-city.png" },
+      away: { name: "Ipswich Town", logo: "/worm-app-3/logos/ipswich-town.png" },
       kickoff: "2026-12-01T20:00:00Z",
       kickoffLabel: "1 Dec · 20:00 GMT",
       scoreUrl: "/api/worm-app-3/coventry-ipswich-score",
@@ -52,9 +51,9 @@ export const MARKETS: readonly FeedMarket[] = [
     question: "Will Manchester City beat Leeds United?",
     thumb: "/worm-app-3/logos/manchester-city.png",
     match: {
-      title: "Manchester City FC vs. Leeds United FC",
-      home: { name: "Manchester City FC", logo: "/worm-app-3/logos/manchester-city.png" },
-      away: { name: "Leeds United FC", logo: "/worm-app-3/logos/leeds-united.png" },
+      title: "Manchester City vs Leeds United",
+      home: { name: "Manchester City", logo: "/worm-app-3/logos/manchester-city.png" },
+      away: { name: "Leeds United", logo: "/worm-app-3/logos/leeds-united.png" },
       kickoff: "2026-12-02T19:30:00Z",
       kickoffLabel: "2 Dec · 19:30 GMT",
       scoreUrl: "/api/worm-app-3/man-city-leeds-score",
@@ -342,6 +341,17 @@ export const MARKETS: readonly FeedMarket[] = [
     social: { name: "Maya", others: 103, outcome: "Yes" },
   },
   {
+    id: "charli-xcx-album",
+    category: "Music",
+    topic: "culture",
+    question: "Will Charli XCX release a new studio album in 2027?",
+    // Photo by Erin Mc (CC BY 2.0): https://commons.wikimedia.org/wiki/File:Charli_XCX_2025.jpg
+    // https://creativecommons.org/licenses/by/2.0/
+    thumb: "/worm-app-3/bg/charli-xcx-brat-tour.jpg",
+    backdrop: "/worm-app-3/bg/charli-xcx-brat-tour.jpg",
+    yesPercent: 48,
+  },
+  {
     id: "spotify-global-1",
     category: "Music",
     topic: "culture",
@@ -384,7 +394,7 @@ export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: 
     const { match } = market;
     if (!match) return [];
 
-    const shared = { category: market.category, topic: market.topic };
+    const shared = { category: market.category, topic: market.topic, parentMatchId: market.id };
     return [[market.id, {
       draw: {
         ...shared,
@@ -400,7 +410,7 @@ export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: 
         question: `Will ${match.away.name} beat ${match.home.name}?`,
         thumb: match.away.logo,
         yesPercent: 100 - market.yesPercent - match.drawPercent,
-        affirmativeLabel: "Away",
+        affirmativeLabel: match.away.name,
       },
     }]];
   }),
@@ -410,3 +420,7 @@ export const POSITION_MARKETS = [
   ...MARKETS,
   ...Object.values(MATCH_RESULT_MARKETS).flatMap((result) => result ? [result.draw, result.away] : []),
 ];
+
+export function marketOutcomeLabel(market: Market | undefined, outcome: "Yes" | "No") {
+  return outcome === "Yes" ? market?.affirmativeLabel ?? market?.match?.home.name : undefined;
+}

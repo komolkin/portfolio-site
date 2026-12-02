@@ -3,10 +3,10 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from "react";
 import { accentPair } from "glimm";
 import type { GlimmScopeProps } from "glimm/react";
-import { allo, instrumentSans } from "@/lib/fonts";
 import CloseIcon from "@/components/worm-app-3/CloseIcon";
 import ShareIcon from "@/components/worm-app-3/ShareIcon";
 import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
+import { SuccessReceipt } from "./SuccessReceipt";
 
 export const positionSuccessSweep = {
   direction: "btt",
@@ -98,7 +98,6 @@ function CloseCountdownButton({
 
 export default function PositionSuccess({
   light = true,
-  glow,
   title,
   cost,
   detailLabel,
@@ -112,7 +111,6 @@ export default function PositionSuccess({
   children,
 }: {
   light?: boolean;
-  glow?: string;
   title: string;
   cost: string;
   detailLabel: string;
@@ -126,8 +124,6 @@ export default function PositionSuccess({
   children: ReactNode;
 }) {
   const ink = light ? "text-black" : "text-white";
-  const muted = light ? "text-black/55" : "text-white/60";
-  const appFont = light ? allo.className : instrumentSans.className;
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
@@ -137,53 +133,28 @@ export default function PositionSuccess({
       <div
         ref={scrollRef}
         data-sheet-scroll
-        className="relative z-[3] flex h-full min-h-0 flex-1 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-6 pb-9 text-center"
+        className="relative z-[3] flex h-full min-h-0 flex-1 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-6 pb-[max(36px,env(safe-area-inset-bottom))] text-center"
       >
-        <div className="flex w-full min-h-full flex-1 flex-col items-center">
+        <div className="flex min-h-fit w-full flex-1 flex-col items-center justify-center py-6">
           <h2 className={`text-[34px] font-semibold tracking-[-0.03em] animate-[trade-success-fade_0.5s_cubic-bezier(0.32,0.72,0,1)_0.15s_both] motion-reduce:animate-none ${light ? ink : "mt-4 text-white [text-shadow:0_0_24px_rgba(255,255,255,0.35)]"}`}>
             {title}
           </h2>
-          <div className="mt-7 w-full max-w-[300px] animate-[predict-card-in_0.65s_cubic-bezier(0.32,0.72,0,1)_0.25s_both] motion-reduce:animate-none">
-            <div
-              className={`flex flex-col items-center rounded-[28px] px-4 pb-4 pt-6 ${light ? "bg-white shadow-[0_16px_40px_rgba(0,0,0,0.08)]" : "shadow-[0_20px_60px_rgba(0,0,0,0.45)]"}`}
-              style={{
-                background: light
-                  ? "radial-gradient(120% 70% at 50% 0%, rgba(107, 78, 255, 0.1) 0%, rgba(107, 78, 255, 0) 55%), #fff"
-                  : `radial-gradient(120% 70% at 50% 0%, rgba(140, 150, 255, 0.16) 0%, rgba(140, 150, 255, 0) 55%), linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(${glow}, 0.16) 100%)`,
-              }}
-            >
-              {children}
-              <dl className={`mt-5 w-full rounded-[18px] px-4 py-3.5 text-left ${light ? "bg-black/[0.04]" : "bg-white/[0.06]"}`}>
-                <div className="flex items-center justify-between text-[12px]">
-                  <dt className={muted}>Cost</dt>
-                  <dd className={`font-semibold tabular-nums ${ink}`}>{cost}</dd>
-                </div>
-                <div className="mt-1.5 flex items-center justify-between text-[12px]">
-                  <dt className={muted}>{detailLabel}</dt>
-                  <dd className={`font-semibold tabular-nums ${ink}`}>{detail}</dd>
-                </div>
-                <div className={`mt-3 flex items-end justify-between gap-2 border-t pt-3 ${light ? "border-black/[0.08]" : "border-white/[0.1]"}`}>
-                  <dt className={`shrink-0 pb-1.5 text-[16px] font-medium ${muted}`}>To win</dt>
-                  <dd className={`text-[44px] font-semibold leading-none tracking-tight ${ink} ${appFont}`}>{payout}</dd>
-                </div>
-              </dl>
-            </div>
+          <div className="mt-7 flex w-full max-w-[300px] flex-col items-center animate-[predict-card-in_0.65s_cubic-bezier(0.32,0.72,0,1)_0.25s_both] motion-reduce:animate-none">
+            {children}
           </div>
-          <div className="mt-auto w-full pt-8 animate-[trade-success-fade_0.5s_cubic-bezier(0.32,0.72,0,1)_0.45s_both] motion-reduce:animate-none">
-            <button
-              type="button"
-              onClick={onShare}
-              className={`mx-auto flex h-[52px] w-[min(100%,220px)] items-center justify-center gap-2 rounded-[18px] text-[16px] font-semibold transition-[transform,colors] duration-150 ease-out active:scale-[0.94] ${light ? "bg-black text-white hover:bg-black/90" : "bg-white text-black hover:bg-white/90"}`}
-            >
-              <ShareIcon className="size-5 shrink-0" />
-              {shareLabel}
-            </button>
-            {shareNote && (
-              <p className={`mx-auto mt-3 max-w-[250px] text-center text-[14px] leading-snug ${light ? "text-black/50" : "text-white/60"}`}>
-                {shareNote}
-              </p>
-            )}
-          </div>
+        </div>
+        <div className="w-full shrink-0 animate-[trade-success-fade_0.5s_cubic-bezier(0.32,0.72,0,1)_0.45s_both] motion-reduce:animate-none">
+          <SuccessReceipt
+            light={light}
+            rows={[
+              { label: "Cost", value: cost },
+              { label: detailLabel, value: detail },
+              { label: "To win", value: payout },
+            ]}
+            onAction={onShare}
+            action={<><ShareIcon className="size-5 shrink-0" />{shareLabel}</>}
+            note={shareNote}
+          />
         </div>
       </div>
       <style>{`

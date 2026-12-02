@@ -464,7 +464,6 @@ export type MarketScreenOption = {
   label: string;
   percent: number;
   color: string;
-  description?: string;
   logo?: string;
   mark?: string;
 };
@@ -1330,7 +1329,7 @@ export default function MarketScreen({
                 key={option.id}
                 type="button"
                 aria-label={pick.match ? undefined : `Trade ${option.label} · ${option.percent}%`}
-                disabled={Boolean(pick.match && hasBinaryNoPosition && option.label === "Yes")}
+                disabled={Boolean(pick.match && hasBinaryNoPosition && option.id === `${pick.id}-Yes`)}
                 onClick={() => onTrade?.(option)}
                 className="flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] bg-black/[0.06] px-4 py-2 text-left transition-transform duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40"
               >
@@ -1343,14 +1342,7 @@ export default function MarketScreen({
                       size={24}
                     />
                   ) : null}
-                  <span className="min-w-0">
-                    <span className="block truncate text-[16px] font-semibold text-black">{option.label}</span>
-                    {option.description && (
-                      <span className="block text-[13px] leading-snug text-black/55">
-                        {option.description}
-                      </span>
-                    )}
-                  </span>
+                  <span className="min-w-0 truncate text-[16px] font-semibold text-black">{option.label}</span>
                 </div>
                 <span className="shrink-0 text-[16px] font-semibold tabular-nums text-black">
                   {option.percent}%
@@ -1417,7 +1409,7 @@ export default function MarketScreen({
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
             {pick.match
-              ? `The match result is based on regulation time, including stoppage time. Yes is a ${pick.match.home.name} win, Draw is a level score, and No on this sheet is a ${pick.match.away.name} win. No on the feed covers either a draw or an away win.`
+              ? "The match result is based on regulation time, including stoppage time. Pick the team that wins, or Draw if the score is level at full time."
               : market.kind === "sports"
               ? `This market resolves to the side that wins. ${pick.title}. Overtime and series maps count.`
               : market.kind === "topic"

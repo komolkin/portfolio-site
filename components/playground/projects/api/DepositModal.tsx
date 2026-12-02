@@ -17,6 +17,7 @@ import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
 import { AmountKeypad, AmountSheetHeader, CopyIcon, SheetBackIcon as BackIcon, SheetPager, applyAmountKey, ui } from "./ui";
 import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
+import { SuccessReceipt } from "./SuccessReceipt";
 
 export const DEMO_WALLET_ADDRESS = "0xA1b2C3d4E5f6789012345678901234567890AbCd";
 
@@ -232,7 +233,7 @@ function DepositedHero({ value, light }: { value: number; light: boolean }) {
         ))}
         <p
           className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${instrumentSans.className}`}
-          style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}
+          style={{ color: light ? MARKET_COLORS.gain.display : MARKET_COLORS.gain.accent }}
         >
           $
           <NumberFlow
@@ -619,7 +620,13 @@ export default function DepositModal({
                     </p>
                   </div>
                   {!light && (
-                    <span className="rounded-full bg-[#00D54B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#00D54B]">
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: `rgba(${MARKET_COLORS.gain.rgb.join(", ")}, 0.15)`,
+                        color: MARKET_COLORS.gain.accent,
+                      }}
+                    >
                       Instant
                     </span>
                   )}
@@ -774,60 +781,32 @@ export default function DepositModal({
           </div>
         )}
         {step === "success" && receipt && (
-          <div className="flex h-full min-h-0 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-5 pb-5 pt-6 text-center">
-            <div className="flex flex-1 flex-col items-center justify-center">
+          <div className="flex h-full min-h-0 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-6 pb-[max(36px,env(safe-area-inset-bottom))] pt-6 text-center">
+            <div className="flex min-h-fit flex-1 flex-col items-center justify-center py-6">
               <DepositedHero value={receipt.amount} light={light} />
               <p className={`mt-1 text-[14px] ${muted}`}>
                 Added to your balance
               </p>
             </div>
-            <div className="w-full">
-              <div className={`overflow-hidden rounded-[20px] ${surface} text-left`}>
-                <div className={`flex items-center gap-3 border-b ${border} px-3.5 py-3`}>
-                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${inset}`}>
-                    {method ? <MethodGlyph id={method} /> : null}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-semibold">
-                      {method ? methodLabel(method) : "Deposit"}
-                    </p>
-                    <p className={`mt-0.5 text-[12px] ${subtle}`}>
-                      Instant · No fee
-                    </p>
-                  </div>
-                  {!light && (
-                    <span className="shrink-0 rounded-full bg-[#00D54B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#00D54B]">
-                      Complete
+            <SuccessReceipt
+              light={light}
+              rows={[
+                ...(method ? [{
+                  label: "Payment method",
+                  value: (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="shrink-0 [&>svg]:size-4" aria-hidden="true">
+                        <MethodGlyph id={method} />
+                      </span>
+                      {methodLabel(method)}
                     </span>
-                  )}
-                </div>
-                <dl className="flex flex-col gap-1.5 px-3.5 py-3 text-[13px]">
-                  <div className="flex items-center justify-between">
-                    <dt className={muted}>Amount</dt>
-                    <dd className="font-semibold tabular-nums">
-                      {formatUsdMoney(receipt.amount)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className={muted}>Fee</dt>
-                    <dd className="font-semibold tabular-nums">{formatUsdMoney(0)}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className={muted}>New balance</dt>
-                    <dd className="font-semibold tabular-nums" style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}>
-                      {formatUsdMoney(receipt.newBalance)}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-              <button
-                type="button"
-                onClick={closeSheet}
-                className={`mt-3 w-full text-[15px] font-semibold transition-colors ${primary}`}
-              >
-                Done
-              </button>
-            </div>
+                  ),
+                }] : []),
+                { label: "New balance", value: formatUsdMoney(receipt.newBalance) },
+              ]}
+              onAction={closeSheet}
+              action="Done"
+            />
           </div>
         )}
       </SheetPager>

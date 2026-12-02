@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { SuccessReceipt } from "@/components/playground/projects/api/SuccessReceipt";
 import { MARKET_COLORS } from "./marketColors";
 import { ProfileListSheet } from "./ProfileFollowSheet";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
@@ -104,22 +105,28 @@ function SendWalletForm({ balanceCents, onClose, onSend }: {
             {error && <p id={errorId} role="alert" className="text-sm" style={{ color: MARKET_COLORS.loss.text }}>{error}</p>}
             <button type="submit" disabled={balanceCents <= 0 || !recipient || !amount.trim()} className={primaryClass}>Review transfer</button>
           </form>
-        ) : (
+        ) : step === "review" ? (
           <div className="space-y-4">
             <div className="rounded-[20px] bg-black/[0.05] p-4">
-              <p role={step === "sent" ? "status" : undefined} className="text-sm font-medium text-black/55">
-                {step === "sent" ? "Demo transfer complete" : "Demo transfer"}
-              </p>
+              <p className="text-sm font-medium text-black/55">Demo transfer</p>
               <p className="mt-1 text-[36px] font-semibold leading-tight tracking-tight tabular-nums">{dollars.format(cents / 100)}</p>
               <p className="mt-4 text-sm font-medium text-black/55">Recipient wallet</p>
               <p className="mt-1 break-all font-mono text-sm leading-snug">{recipient}</p>
             </div>
-            {step === "review" ? (
-              <>
-                <button type="button" onClick={confirm} className={primaryClass}>Confirm send</button>
-                <button type="button" onClick={() => { if (!sent.current) setStep("entry"); }} className="h-11 w-full rounded-[18px] text-sm font-semibold">Edit transfer</button>
-              </>
-            ) : <button type="button" onClick={onClose} className={primaryClass}>Done</button>}
+            <button type="button" onClick={confirm} className={primaryClass}>Confirm send</button>
+            <button type="button" onClick={() => { if (!sent.current) setStep("entry"); }} className="h-11 w-full rounded-[18px] text-sm font-semibold">Edit transfer</button>
+          </div>
+        ) : (
+          <div className="text-center">
+            <div className="pb-6 pt-2">
+              <p className="text-[36px] font-semibold leading-tight tracking-tight tabular-nums">{dollars.format(cents / 100)}</p>
+              <p role="status" className="mt-1 text-sm text-black/55">Demo transfer complete</p>
+            </div>
+            <SuccessReceipt
+              rows={[{ label: "Recipient wallet", value: <span className="font-mono">{recipient}</span> }]}
+              onAction={onClose}
+              action="Done"
+            />
           </div>
         )}
       </motion.div>

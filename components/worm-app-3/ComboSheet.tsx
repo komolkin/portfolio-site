@@ -632,7 +632,7 @@ export function ComboSheet({
                           </p>
                           <p
                             className="text-[36px] font-semibold leading-none tabular-nums"
-                            style={{ color: MARKET_COLORS.gain.text }}
+                            style={{ color: MARKET_COLORS.gain.display }}
                           >
                             {multiplier.toFixed(2)}x
                           </p>
