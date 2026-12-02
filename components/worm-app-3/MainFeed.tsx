@@ -37,7 +37,7 @@ import {
 } from "@/lib/haptics";
 import type { PolymarketMarketData } from "@/lib/polymarketscan";
 import { playPress } from "@/lib/sfx";
-import { OutcomeSticker } from "./OutcomeSticker";
+import { OutcomeSticker, outcomeStickerStylesForLabel, type OutcomeStickerStyle } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type ClosedPositionRow, type PlacedCombo } from "./PositionsSheet";
 import ProfileTab from "./ProfileTab";
@@ -1325,7 +1325,8 @@ function PredictionStories({
   positions: Readonly<Partial<Record<string, PlacedPosition>>>;
   viewed: readonly string[];
 }) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [activeStory, setActiveStory] = useState<{ index: number; stickerStyle?: OutcomeStickerStyle } | null>(null);
+  const activeIndex = activeStory?.index ?? null;
   const [manuallyPaused, setManuallyPaused] = useState(false);
   const [profilePage, setProfilePage] = useState<"story" | "profile" | "returning">("story");
   const [openingMask, setOpeningMask] = useState<[string, string] | null>(null);
@@ -1383,8 +1384,12 @@ function PredictionStories({
 
   function openStory(index: number, automatic = false) {
     if (!automatic) hapticTap();
+    const story = PREDICTION_STORIES[index];
+    const outcome = story?.group.kind === "user" ? story.group.predictions[story.cardIndex].outcome : null;
+    const styles = outcome ? outcomeStickerStylesForLabel(outcome) : undefined;
+    const stickerStyle = styles?.[Math.floor(Math.random() * styles.length)];
     setDirection(activeIndex !== null && index < activeIndex ? -1 : 1);
-    setActiveIndex(index);
+    setActiveStory({ index, stickerStyle });
   }
 
   function startStoryGesture(event: React.PointerEvent<HTMLDivElement>) {
@@ -1522,7 +1527,7 @@ function PredictionStories({
         aria-label={profileCoveringStory && activeUser ? `${activeUser.name}’s profile` : "Prediction Stories"}
         onClose={(event) => {
           if (event.target !== event.currentTarget) return;
-          setActiveIndex(null);
+          setActiveStory(null);
           setManuallyPaused(false);
           setOpeningMask(null);
           setProfilePage("story");
@@ -1688,7 +1693,7 @@ function PredictionStories({
                             paused={playbackPaused}
                           />
                         ) : storyPosition && (
-                          <OutcomeSticker label={storyPosition.outcome} size="xl" />
+                          <OutcomeSticker label={storyPosition.outcome} size="xl" stickerStyle={activeStory?.stickerStyle} />
                         )}
                       </div>
                       {position ? (
