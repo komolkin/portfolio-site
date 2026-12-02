@@ -213,6 +213,21 @@ function resolveFeedOutcome(market: Market, outcome: Outcome): { market: Market;
   return outcome === "No" && away ? { market: away, outcome: "Yes" } : { market, outcome };
 }
 
+function soccerTradePresentation(market: Market, outcome: Outcome) {
+  const parent = market.parentMatchId
+    ? MARKETS.find(({ id }) => id === market.parentMatchId)
+    : market;
+  if (!parent?.match) return undefined;
+
+  const { match } = parent;
+  let selectedTeam;
+  if (outcome === "Yes") {
+    if (market.id === parent.id) selectedTeam = match.home;
+    if (market.id === MATCH_RESULT_MARKETS[parent.id]?.away.id) selectedTeam = match.away;
+  }
+  return { title: match.title, selectedTeam };
+}
+
 function toTradeMarket(market: Market): PolymarketMarketData {
   const yes = market.yesPercent / 100;
   const no = 1 - yes;
@@ -2735,6 +2750,7 @@ export default function MainFeed({
         market={tradeMarket}
         initialOutcome={tradeFlow.outcome}
         outcomeLabel={tradeOutcomeLabel}
+        soccerMatch={soccerTradePresentation(tradeFlow.market, tradeFlow.outcome)}
         initialAmount={tradeFlow.amount}
         initialStickerStyle={positions[tradeFlow.market.id]?.stickerStyle ?? "Bubbly"}
         wallet="local"

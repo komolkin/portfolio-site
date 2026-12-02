@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { accentPair } from "glimm";
@@ -372,6 +373,7 @@ export default function TradeFlowModal({
   market,
   initialOutcome,
   outcomeLabel,
+  soccerMatch,
   initialAmount,
   initialStickerStyle,
   wallet,
@@ -391,6 +393,7 @@ export default function TradeFlowModal({
   market: PolymarketMarketData;
   initialOutcome: string | null;
   outcomeLabel?: string;
+  soccerMatch?: { title: string; selectedTeam?: { name: string; logo: string } };
   /** Prefills the amount keypad (whole dollars). */
   initialAmount?: number | null;
   initialStickerStyle?: OutcomeStickerStyle;
@@ -467,8 +470,17 @@ export default function TradeFlowModal({
   const team = outcomeTeam(market, outcome);
   const binary = isBinaryOutcome(outcome);
   // Full title — CSS line-clamp handles 2-line truncation on amount/success.
-  const outcomeTitle = team?.name ?? (binary ? fullHeaderTitle : outcome);
+  const outcomeTitle = soccerMatch?.title ?? team?.name ?? (binary ? fullHeaderTitle : outcome);
   const outcomeImage = team?.logo ?? market.image;
+  const selectedTeamCrest = soccerMatch?.selectedTeam && (
+    <Image
+      src={soccerMatch.selectedTeam.logo}
+      alt={`${soccerMatch.selectedTeam.name} to win`}
+      width={56}
+      height={56}
+      className="size-14 object-contain"
+    />
+  );
   const outcomeIsNo =
     outcome.toLowerCase() === "no" || selectedSide?.side === "no";
   const displayedOutcome = outcomeLabel ?? outcome;
@@ -948,7 +960,7 @@ export default function TradeFlowModal({
                 }`}
               >
                 <div className="flex shrink-0 flex-col items-center pt-1 text-center">
-                  {outcomeImage ? (
+                  {!soccerMatch && (outcomeImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={outcomeImage}
@@ -971,14 +983,14 @@ export default function TradeFlowModal({
                     >
                       {outcomeTitle.slice(0, 1).toUpperCase()}
                     </div>
-                  )}
+                  ))}
                   <h2
                     className={`mt-2.5 max-w-[280px] text-[16px] font-semibold leading-[1.25] line-clamp-2 ${ink}`}
                   >
                     {outcomeTitle}
                   </h2>
                   <div className="mt-3 flex justify-center overflow-visible pb-1">
-                    {initialStickerStyle ? (
+                    {selectedTeamCrest ?? (initialStickerStyle ? (
                       <button
                         type="button"
                         aria-label={`${displayedOutcome} sticker: ${outcomeStickerStyleName(displayedOutcome, stickerStyle)}. Switch to ${outcomeStickerStyleName(displayedOutcome, nextStickerStyle)}.`}
@@ -993,7 +1005,7 @@ export default function TradeFlowModal({
                       </button>
                     ) : (
                       <OutcomeSticker label={displayedOutcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} renderIn3D={false} />
-                    )}
+                    ))}
                   </div>
                 </div>
 
@@ -1188,7 +1200,7 @@ export default function TradeFlowModal({
                 shareNote="Share and earn 30% of trading fees"
                 scrollRef={sheetScrollRef}
               >
-                  {outcomeImage ? (
+                  {!soccerMatch && outcomeImage && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={outcomeImage}
@@ -1201,21 +1213,21 @@ export default function TradeFlowModal({
                             : "rounded-full object-cover"
                       }`}
                     />
-                  ) : null}
+                  )}
                   <p
                     className={`mt-2.5 max-w-[280px] text-[16px] font-semibold leading-[1.25] line-clamp-2 ${ink}`}
                   >
                     {outcomeTitle}
                   </p>
                   <div className="mt-3 flex justify-center overflow-visible pb-1">
-                    <OutcomeSticker
+                    {selectedTeamCrest ?? <OutcomeSticker
                       label={displayedOutcome}
                       tone={outcomeStickerTone}
                       tilt={outcomeStickerTilt}
                       stickerStyle={stickerStyle}
                       renderIn3D={Boolean(initialStickerStyle)}
                       size="lg"
-                    />
+                    />}
                   </div>
 
                   {completed.trade.userCaption?.trim() ||
