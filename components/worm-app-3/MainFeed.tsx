@@ -1256,7 +1256,6 @@ const storyDollars = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-const VIEWED_STORIES_KEY = "worm-app-3:completed-prediction-stories";
 const FOLLOWED_PROFILES_KEY = "worm-app-3:followed-story-profiles";
 
 function storyId(avatar: string, marketId: string) {
@@ -1309,20 +1308,23 @@ function PredictionStories({
   followedProfiles,
   onOpenMarket,
   onPredict,
+  onStoryViewed,
   onToggleFollow,
   onViewingChange,
   paused,
   positions,
+  viewed,
 }: {
   followedProfiles: readonly string[];
   onOpenMarket: (market: Market, storyDialog: HTMLDialogElement) => void;
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
+  onStoryViewed: (id: string) => void;
   onToggleFollow: (avatar: string) => void;
   onViewingChange: (viewing: boolean) => void;
   paused: boolean;
   positions: Readonly<Partial<Record<string, PlacedPosition>>>;
+  viewed: readonly string[];
 }) {
-  const [viewed, setViewed] = useState<string[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [manuallyPaused, setManuallyPaused] = useState(false);
   const [profilePage, setProfilePage] = useState<"story" | "profile" | "returning">("story");
@@ -1356,17 +1358,6 @@ function PredictionStories({
   const profileCoveringStory = profilePage !== "story";
   const playbackPaused = paused || manuallyPaused || profileCoveringStory || storyGestureActive;
   const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
-
-  useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(VIEWED_STORIES_KEY) ?? "[]");
-      if (Array.isArray(saved)) {
-        setViewed(saved.filter((id): id is string => typeof id === "string"));
-      }
-    } catch {
-      // The viewer still works when browser storage is unavailable.
-    }
-  }, []);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -1443,18 +1434,6 @@ function PredictionStories({
     }
   }
 
-  function markStoryViewed(id: string) {
-    if (viewed.includes(id)) return;
-
-    const next = [...viewed, id];
-    setViewed(next);
-    try {
-      localStorage.setItem(VIEWED_STORIES_KEY, JSON.stringify(next));
-    } catch {
-      // Keep the viewed state for the current session.
-    }
-  }
-
   return (
     <>
       <div
@@ -1487,16 +1466,16 @@ function PredictionStories({
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-xl text-center active:scale-95"
             >
               <span
-                className={`relative rounded-full border-2 p-0.5 transition-colors motion-reduce:transition-none ${seen ? "border-black/25" : "border-black"}`}
+                className={`relative rounded-full border-[3px] p-0.5 transition-colors motion-reduce:transition-none ${seen ? "border-black/25" : "border-black"}`}
                 style={kind === "featured" ? { borderColor: MARKET_COLORS.gain.accent } : undefined}
               >
                 <Image
                   src={user.avatarSrc ?? `/worm-app-3/stories/${user.avatar}.webp`}
                   alt=""
-                  width={64}
-                  height={64}
+                  width={62}
+                  height={62}
                   unoptimized
-                  className="size-16 rounded-full object-cover"
+                  className="size-[62px] rounded-full object-cover"
                 />
                 {kind === "featured" && (
                   <svg
@@ -1618,7 +1597,7 @@ function PredictionStories({
                       }}
                       onAnimationEnd={() => {
                         if (playbackPaused || !dialogRef.current?.open) return;
-                        markStoryViewed(storyId(activeUser.avatar, active.prediction.marketId));
+                        onStoryViewed(storyId(activeUser.avatar, active.prediction.marketId));
                         if (!isLastStory) {
                           openStory(activeIndex + 1, true);
                         } else {
@@ -2338,6 +2317,10 @@ export default function MainFeed({
   };
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [storiesOpen, setStoriesOpen] = useState(false);
+  const [viewedStories, setViewedStories] = useState<string[]>([]);
+  const markStoryViewed = useCallback((id: string) => {
+    setViewedStories((current) => current.includes(id) ? current : [...current, id]);
+  }, []);
   const [profileDepositOpen, setProfileDepositOpen] = useState(false);
   const [sendWalletOpen, setSendWalletOpen] = useState(false);
   const [profileFollowList, setProfileFollowList] = useState<FollowListKind | null>(null);
@@ -2927,10 +2910,12 @@ export default function MainFeed({
                     followedProfiles={followedProfiles ?? []}
                     onOpenMarket={openMarketPage}
                     onPredict={openTrade}
+                    onStoryViewed={markStoryViewed}
                     onToggleFollow={toggleFollow}
                     onViewingChange={setStoriesOpen}
                     paused={Boolean(tradeFlow?.storyDialog || marketStoryDialog)}
                     positions={positions}
+                    viewed={viewedStories}
                   />
                 </div>
               )}
