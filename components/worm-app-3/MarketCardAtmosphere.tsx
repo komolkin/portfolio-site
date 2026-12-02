@@ -17,7 +17,7 @@ type Particle = {
   phase: number;
 };
 
-/** Ember glow/edge (portfolio card effect) + drifting triangle particles. */
+/** Ember glow and drifting dots behind active positions. */
 export function MarketCardAtmosphere({
   variant,
 }: {
@@ -52,26 +52,9 @@ export function MarketCardAtmosphere({
     if (prefersReducedMotion) return;
 
     const direction = variant === "green" ? -1 : 1;
-    const pointDown = direction === 1;
-
-    const CORNER_RADIUS = 1;
     const tracePath = (cx: number, cy: number, radius: number) => {
-      const apex = pointDown ? radius : -radius;
-      const baseY = pointDown ? -radius / 2 : radius / 2;
-      const halfBase = radius * (Math.sqrt(3) / 2);
-      const v0x = cx;
-      const v0y = cy + apex;
-      const v1x = cx + halfBase;
-      const v1y = cy + baseY;
-      const v2x = cx - halfBase;
-      const v2y = cy + baseY;
-      const r = Math.min(CORNER_RADIUS, radius * 0.9);
       ctx.beginPath();
-      ctx.moveTo((v0x + v1x) / 2, (v0y + v1y) / 2);
-      ctx.arcTo(v1x, v1y, v2x, v2y, r);
-      ctx.arcTo(v2x, v2y, v0x, v0y, r);
-      ctx.arcTo(v0x, v0y, v1x, v1y, r);
-      ctx.closePath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     };
 
     let particles: Particle[] = [];
@@ -152,12 +135,12 @@ export function MarketCardAtmosphere({
         const alpha =
           particle.opacity * Math.max(0, Math.min(topFade, bottomFade));
 
-        tracePath(particle.x, particle.y, particle.size * 2.6);
-        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
+        tracePath(particle.x, particle.y, particle.size * 2);
+        ctx.fillStyle = `rgba(${rgb}, ${alpha * 0.18})`;
         ctx.fill();
 
-        tracePath(particle.x, particle.y, particle.size * 4.8);
-        ctx.fillStyle = `rgba(${rgb}, ${alpha * 0.18})`;
+        tracePath(particle.x, particle.y, particle.size);
+        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
         ctx.fill();
       }
 

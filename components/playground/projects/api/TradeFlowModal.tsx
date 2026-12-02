@@ -29,6 +29,7 @@ import {
   OutcomeSticker,
   OUTCOME_STICKER_STYLES,
   type OutcomeStickerStyle,
+  outcomeStickerStyleName,
   outcomeStickerToneFromLabel,
 } from "@/components/worm-app-3/OutcomeSticker";
 import {
@@ -981,8 +982,8 @@ export default function TradeFlowModal({
                     {initialStickerStyle ? (
                       <button
                         type="button"
-                        aria-label={`${displayedOutcome} sticker: ${stickerStyle}. Switch to ${nextStickerStyle}.`}
-                        title="Change sticker font"
+                        aria-label={`${displayedOutcome} sticker: ${outcomeStickerStyleName(displayedOutcome, stickerStyle)}. Switch to ${outcomeStickerStyleName(displayedOutcome, nextStickerStyle)}.`}
+                        title="Change sticker style"
                         onClick={() => {
                           hapticTap();
                           setStickerStyle(nextStickerStyle);
@@ -992,7 +993,7 @@ export default function TradeFlowModal({
                         <OutcomeSticker label={displayedOutcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} stickerStyle={stickerStyle} />
                       </button>
                     ) : (
-                      <OutcomeSticker label={displayedOutcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} />
+                      <OutcomeSticker label={displayedOutcome} tone={outcomeStickerTone} tilt={outcomeStickerTilt} renderIn3D={false} />
                     )}
                   </div>
                 </div>
@@ -1214,6 +1215,7 @@ export default function TradeFlowModal({
                       tone={outcomeStickerTone}
                       tilt={outcomeStickerTilt}
                       stickerStyle={stickerStyle}
+                      renderIn3D={Boolean(initialStickerStyle)}
                       size="lg"
                     />
                   </div>

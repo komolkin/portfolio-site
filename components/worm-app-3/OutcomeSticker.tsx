@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Image from "next/image";
 import localFont from "next/font/local";
 import { instrumentSans } from "@/lib/fonts";
 
@@ -9,6 +10,24 @@ const glitch = localFont({ src: "../../fonts/RubikGlitch-Regular.ttf", preload: 
 
 export const OUTCOME_STICKER_STYLES = ["Bubbly", "Pixelated", "Serif", "Sans", "Weird"] as const;
 export type OutcomeStickerStyle = (typeof OUTCOME_STICKER_STYLES)[number];
+
+// Keep the stored style IDs stable for positions opened before the material update.
+const STICKER_MATERIALS = {
+  Bubbly: { slug: "vinyl", name: "Glossy Vinyl" },
+  Pixelated: { slug: "silver", name: "Glossy Silver" },
+  Serif: { slug: "fluffy", name: "Fluffy" },
+  Sans: { slug: "leather", name: "Leather" },
+  Weird: { slug: "glass", name: "Glass" },
+} satisfies Record<OutcomeStickerStyle, { slug: string; name: string }>;
+
+function rasterStickerWord(label: string) {
+  const word = label.trim().toLowerCase();
+  return word === "yes" || word === "no" ? word : null;
+}
+
+export function outcomeStickerStyleName(label: string, style: OutcomeStickerStyle) {
+  return rasterStickerWord(label) ? STICKER_MATERIALS[style].name : style;
+}
 
 const STICKER_FONTS = {
   Bubbly: undefined,
@@ -42,18 +61,21 @@ const STICKER_TONES = {
 const SIZE = {
   md: {
     fontSize: 24,
+    imageHeight: 28,
     className: "text-[24px] tracking-[-0.04em]",
     outerStroke: 8,
     midStroke: 4,
   },
   lg: {
     fontSize: 42,
+    imageHeight: 47,
     className: "text-[42px] tracking-[-0.06em]",
     outerStroke: 11,
     midStroke: 5.5,
   },
   xl: {
     fontSize: 72,
+    imageHeight: 78,
     className: "text-[72px] tracking-[-0.07em]",
     outerStroke: 16,
     midStroke: 8,
@@ -80,6 +102,7 @@ export function OutcomeSticker({
   tilt = 5,
   size = "lg",
   stickerStyle = "Bubbly",
+  renderIn3D = true,
   animated = false,
   className = "",
 }: {
@@ -88,17 +111,22 @@ export function OutcomeSticker({
   tilt?: number;
   size?: keyof typeof SIZE;
   stickerStyle?: OutcomeStickerStyle;
+  renderIn3D?: boolean;
   /** Pop-in spring used when the sticker lands after trade success. */
   animated?: boolean;
   className?: string;
 }) {
   const tone = STICKER_TONES[toneProp ?? outcomeStickerToneFromLabel(label)];
   const scale = SIZE[size];
+  const word = renderIn3D ? rasterStickerWord(label) : null;
+  const imageWidth = Math.round(scale.imageHeight * (word === "yes" ? 1.94 : 1.65));
   const pixelated = stickerStyle === "Pixelated";
   const fineOutline = pixelated || stickerStyle === "Weird";
   const outlineScale = fineOutline ? 0.55 : 1;
-  const sharedClass = `relative inline-block select-none font-extrabold leading-none ${scale.className} ${className}`;
-  const sharedStyle = {
+  const sharedClass = word
+    ? `relative inline-block shrink-0 select-none align-middle ${className}`
+    : `relative inline-block select-none font-extrabold leading-none ${scale.className} ${className}`;
+  const sharedStyle = word ? { width: imageWidth, height: scale.imageHeight } : {
     fontFamily: STICKER_FONTS[stickerStyle],
     fontSize: pixelated ? scale.fontSize * 0.64 : undefined,
     letterSpacing: pixelated ? "0.04em" : undefined,
@@ -106,7 +134,16 @@ export function OutcomeSticker({
     fontVariationSettings: stickerStyle === "Bubbly" ? '"ROND" 85, "wght" 850' : undefined,
   } as const;
 
-  const layers = (
+  const layers = word ? (
+    <Image
+      src={`/worm-app-3/stickers/${word}-${STICKER_MATERIALS[stickerStyle].slug}.png`}
+      alt=""
+      fill
+      sizes={`${imageWidth}px`}
+      className="pointer-events-none object-contain"
+      draggable={false}
+    />
+  ) : (
     <>
       <span
         aria-hidden
@@ -140,6 +177,7 @@ export function OutcomeSticker({
     return (
       <span
         aria-label={label}
+        role={word ? "img" : undefined}
         data-outcome-sticker
         className={`${sharedClass} origin-center`}
         style={{ ...sharedStyle, transform: `rotate(${tilt}deg)` }}
@@ -152,6 +190,7 @@ export function OutcomeSticker({
   return (
     <motion.span
       aria-label={label}
+      role={word ? "img" : undefined}
       data-outcome-sticker
       initial={{ scale: 1.72, opacity: 0, rotate: tilt - 4 }}
       animate={{ scale: 1, opacity: 1, rotate: tilt }}
