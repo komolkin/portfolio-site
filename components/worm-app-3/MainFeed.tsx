@@ -2125,7 +2125,7 @@ function BottomNav({
   return (
     <nav
       aria-label="Main sections"
-      className="isolate mx-auto flex h-[56px] w-full max-w-[360px] items-center rounded-full bg-white/75 px-1 py-1 shadow-[0_10px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] backdrop-blur-[22px]"
+      className="isolate mx-auto flex h-[62px] w-full max-w-[360px] items-center rounded-full bg-white/75 px-1 py-1 shadow-[0_10px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] backdrop-blur-[22px]"
     >
       <button
         type="button"
