@@ -42,7 +42,7 @@ export type ClosedPositionRow = {
   at: number;
 };
 
-const positionTabs = ["Active", "Resolved"] as const;
+const positionTabs = ["Active", "Past"] as const;
 const DISMISS_OFFSET_PX = 52;
 const DISMISS_VELOCITY = 360;
 const SHEET_DRAG_EXCLUDED = "button:not([data-position-row]), a, input, textarea, select";
@@ -498,7 +498,7 @@ export default function PositionsSheet({
                           </ul>
                         ) : (
                           <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-                            <h3 className="text-[18px] font-semibold tracking-tight">No resolved predictions yet</h3>
+                            <h3 className="text-[18px] font-semibold tracking-tight">No past predictions yet</h3>
                             <p className="mt-1.5 max-w-[240px] text-sm text-black/55">Positions will appear here after you cash out.</p>
                           </div>
                         )}
