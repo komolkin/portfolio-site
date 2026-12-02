@@ -74,11 +74,6 @@ export default function ProfileActivity({ entries, onOpenMarket }: {
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{activityLabels[entry.kind]}</span>
-                    {entry.kind === "send" && (
-                      <span className="mt-0.5 block text-[13px] text-black/65">
-                        To <span title={entry.wallet} className="font-mono">{entry.wallet.slice(0, 6)}…{entry.wallet.slice(-4)}</span>
-                      </span>
-                    )}
                     <time dateTime={date.toISOString()} className="mt-0.5 block text-xs text-black/55">{dateTime.format(date)}</time>
                   </span>
                   <span className="max-w-[50%] shrink-0 text-right">

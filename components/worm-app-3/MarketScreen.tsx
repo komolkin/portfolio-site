@@ -465,6 +465,7 @@ export type MarketScreenOption = {
   percent: number;
   color: string;
   logo?: string;
+  portrait?: string;
   mark?: string;
 };
 
@@ -476,6 +477,8 @@ export type MarketScreenPick = {
   /** Live games use ¢ trade pills; upcoming uses circle + combo buttons. */
   live?: boolean;
   match?: FootballMatch;
+  rules?: string;
+  moreMarketsUrl?: string;
   context?: MarketContextItem[];
   options: MarketScreenOption[];
   crypto?: {
@@ -883,6 +886,7 @@ export default function MarketScreen({
   const hasBinaryNoPosition = activePositions.some(({ position }) => position.marketId === pick.id && position.outcome === "No");
   const homeOption = pick.match && pick.options.find(({ label }) => label === pick.match?.home.name);
   const awayOption = pick.match && pick.options.find(({ label }) => label === pick.match?.away.name);
+  const moreMarketsUrl = pick.moreMarketsUrl ?? (pick.match && pick.options.length > 2 ? "https://www.worm.wtf/sports" : undefined);
   const atmosphereVariant =
     primaryPosition &&
     cashOutValue(primaryPosition.position, primaryPosition.currentPercent) >= primaryPosition.position.stake
@@ -1280,7 +1284,7 @@ export default function MarketScreen({
             }
           />
         ))}
-        {hasPosition && !pick.match ? null : isLive ? (
+        {hasPosition && !pick.match && pick.options.length <= 2 ? null : isLive ? (
           <div className="mt-6 flex flex-col gap-2">
             {pick.options.map((option) => (
               <div key={option.id} className="flex items-center gap-3">
@@ -1341,7 +1345,9 @@ export default function MarketScreen({
                 className="flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] bg-black/[0.06] px-4 py-2 text-left transition-transform duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40"
               >
                 <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-                  {option.logo || option.mark ? (
+                  {option.portrait ? (
+                    <Image src={option.portrait} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full object-cover" />
+                  ) : option.logo || option.mark ? (
                     <Emblem
                       logo={option.logo}
                       mark={option.mark}
@@ -1357,6 +1363,17 @@ export default function MarketScreen({
               </button>
             ))}
           </div>
+        )}
+
+        {moreMarketsUrl && (
+          <a
+            href={moreMarketsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 flex min-h-11 w-full items-center justify-center rounded-[18px] px-4 text-center text-sm font-semibold text-black/65 hover:bg-black/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-black motion-safe:transition motion-safe:active:scale-[0.97]"
+          >
+            More markets on worm.wtf
+          </a>
         )}
 
         <div className="mt-6 flex items-end border-b border-black/10">
@@ -1415,13 +1432,13 @@ export default function MarketScreen({
           <div className="mt-2">{topPredictions}</div>
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
-            {pick.match
+            {pick.rules ?? (pick.match
               ? "The match result is based on regulation time, including stoppage time. Pick the team that wins, or Draw if the score is level at full time."
               : market.kind === "sports"
               ? `This market resolves to the side that wins. ${pick.title}. Overtime and series maps count.`
               : market.kind === "topic"
                 ? `This market resolves to the listed date if the event occurs by then, otherwise later outcomes.`
-                : `This market resolves to Yes if the target is met at the listed deadline, otherwise No.`}
+                : `This market resolves to Yes if the target is met at the listed deadline, otherwise No.`)}
           </p>
         )}
           </motion.div>

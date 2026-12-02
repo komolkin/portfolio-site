@@ -93,6 +93,7 @@ export function getFeaturedActivityPosition(market: Market): ActivityPosition | 
 }
 
 export function getMarketActivityPositions(market: Market): readonly ActivityPosition[] {
+  if (market.alternatives?.length) return [];
   const { social } = market;
 
   const seeded = seededPositions[market.id];

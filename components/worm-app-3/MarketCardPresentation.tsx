@@ -60,16 +60,22 @@ export function MarketCardHeader({
   );
 }
 
-export function MarketMediaScrim() {
+type MarketMediaScrimStyle = "standard" | "soft-bottom";
+
+export function MarketMediaScrim({ style = "standard" }: { style?: MarketMediaScrimStyle }) {
+  const softBottom = style === "soft-bottom";
+  const bottomHeight = softBottom ? "h-[64%]" : "h-[48%]";
   return (
     <>
+      {!softBottom && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[42%] bg-gradient-to-b from-black/55 via-black/20 to-transparent"
+        />
+      )}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[42%] bg-gradient-to-b from-black/55 via-black/20 to-transparent"
-      />
-      <div
-        aria-hidden
-        className="api-progressive-blur z-[1] h-[48%] overflow-hidden rounded-b-[28px]"
+        className={`api-progressive-blur z-[1] overflow-hidden rounded-b-[28px] ${bottomHeight}`}
         data-edge="bottom"
       >
         <i />
@@ -79,13 +85,13 @@ export function MarketMediaScrim() {
       </div>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[48%] rounded-b-[28px] bg-gradient-to-t from-black/55 via-black/20 to-transparent"
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-[1] rounded-b-[28px] bg-gradient-to-t to-transparent ${bottomHeight} ${softBottom ? "from-black/45 via-black/20" : "from-black/55 via-black/20"}`}
       />
     </>
   );
 }
 
-export function MarketImageBg({ src, objectPosition }: { src: string; objectPosition?: string }) {
+export function MarketImageBg({ src, objectPosition, scrim }: { src: string; objectPosition?: string; scrim?: MarketMediaScrimStyle }) {
   const [ready, setReady] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -128,7 +134,7 @@ export function MarketImageBg({ src, objectPosition }: { src: string; objectPosi
           ready ? "opacity-100" : "opacity-0"
         }`}
       >
-        <MarketMediaScrim />
+        <MarketMediaScrim style={scrim} />
       </div>
     </div>
   );
@@ -171,10 +177,14 @@ export function MarketVideoBg({
   src,
   poster,
   active = true,
+  showSoundControl = true,
+  scrim,
 }: {
   src: string;
   poster: string;
   active?: boolean;
+  showSoundControl?: boolean;
+  scrim?: MarketMediaScrimStyle;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -272,9 +282,9 @@ export function MarketVideoBg({
           disableRemotePlayback
           onLoadedData={() => setReady(true)}
         />
-        <MarketMediaScrim />
+        <MarketMediaScrim style={scrim} />
       </div>
-      <button
+      {showSoundControl && <button
         type="button"
         disabled={!active}
         aria-label={muted ? "Unmute video" : "Mute video"}
@@ -287,7 +297,7 @@ export function MarketVideoBg({
         className="pointer-events-auto absolute right-4 top-1/2 z-[3] grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/[0.06] text-white backdrop-blur-md transition-transform duration-150 ease-out active:scale-[0.94]"
       >
         <VolumeIcon muted={muted} />
-      </button>
+      </button>}
     </>
   );
 }

@@ -20,7 +20,11 @@ export type Market = {
     previousYesPercent: number;
   };
   affirmativeLabel?: string;
-  parentMatchId?: string;
+  outcomePortrait?: string;
+  parentMarketId?: string;
+  alternatives?: readonly { id: string; label: string; percent: number; portrait?: string }[];
+  rules?: string;
+  moreMarketsUrl?: string;
   /** Featured predictor and count for feed cards. */
   social?: { name: string; others: number; outcome: "Yes" | "No" };
 };
@@ -86,6 +90,24 @@ export const MARKETS: readonly Market[] = [
       previousYesPercent: 8,
     },
     social: { name: "Nass", others: 22, outcome: "Yes" },
+  },
+  {
+    id: "next-general-secretary-of-the-chinese-communist-party",
+    category: "Politics",
+    topic: "politics",
+    question: "Next General Secretary of the Chinese Communist Party?",
+    thumb: "/worm-app-3/bg/ccp-general-secretary.png",
+    backdrop: "/worm-app-3/bg/ccp-general-secretary.png",
+    affirmativeLabel: "Xi Jinping",
+    outcomePortrait: "/worm-app-3/portraits/xi-jinping.jpg",
+    yesPercent: 94,
+    alternatives: [
+      { id: "li-qiang", label: "Li Qiang", percent: 5, portrait: "/worm-app-3/portraits/li-qiang.jpg" },
+      { id: "ding-xuexiang", label: "Ding Xuexiang", percent: 1, portrait: "/worm-app-3/portraits/ding-xuexiang.jpg" },
+      { id: "none-by-2027", label: "None by December 31, 2027", percent: 1 },
+    ],
+    rules: "This market resolves to the next person elected General Secretary of the Chinese Communist Party. Re-election of the incumbent counts. If no one is elected by December 31, 2027, the deadline outcome wins.",
+    moreMarketsUrl: "https://www.worm.wtf/event/next-general-secretary-of-the-chinese-communist-party",
   },
   {
     id: "gta-vi-nov19",
@@ -394,7 +416,7 @@ export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: 
     const { match } = market;
     if (!match) return [];
 
-    const shared = { category: market.category, topic: market.topic, parentMatchId: market.id };
+    const shared = { category: market.category, topic: market.topic, parentMarketId: market.id };
     return [[market.id, {
       draw: {
         ...shared,
@@ -416,9 +438,27 @@ export const MATCH_RESULT_MARKETS: Partial<Record<string, { draw: Market; away: 
   }),
 );
 
+export const EVENT_OUTCOME_MARKETS: Partial<Record<string, readonly Market[]>> = Object.fromEntries(
+  MARKETS.flatMap((market) => {
+    if (!market.alternatives?.length) return [];
+    return [[market.id, [market, ...market.alternatives.map(({ id, label, percent, portrait }) => ({
+      id: `${market.id}-${id}`,
+      category: market.category,
+      topic: market.topic,
+      question: market.question,
+      thumb: market.thumb,
+      yesPercent: percent,
+      affirmativeLabel: label,
+      outcomePortrait: portrait,
+      parentMarketId: market.id,
+    }))]]];
+  }),
+);
+
 export const POSITION_MARKETS = [
   ...MARKETS,
   ...Object.values(MATCH_RESULT_MARKETS).flatMap((result) => result ? [result.draw, result.away] : []),
+  ...Object.values(EVENT_OUTCOME_MARKETS).flatMap((outcomes) => outcomes?.slice(1) ?? []),
 ];
 
 export function marketOutcomeLabel(market: Market | undefined, outcome: "Yes" | "No") {

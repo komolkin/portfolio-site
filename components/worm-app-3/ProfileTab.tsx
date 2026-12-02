@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
-import { SheetBackIcon } from "@/components/playground/projects/api/ui";
+import { CopyIcon, SheetBackIcon } from "@/components/playground/projects/api/ui";
 import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
 import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import type { FollowListKind } from "./ProfileFollowSheet";
 import ProfileActivity, { type ProfileActivityEntry } from "./ProfileActivity";
+import TopToast, { useTopToast } from "./TopToast";
 
 type Page = "profile" | "settings" | "edit";
 
@@ -22,6 +23,92 @@ const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center
 const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
 const PROFILE_HEADER_EXPANDED = 194;
 const PROFILE_HEADER_COMPACT = 62;
+const BALANCE_ACTION_RADIUS = 80;
+const BALANCE_ACTION_DIAGONAL = BALANCE_ACTION_RADIUS / Math.SQRT2;
+
+function BalanceActions({ onDeposit, onSend, onCopy }: { onDeposit: () => void; onSend: () => void; onCopy: () => void }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const actionsId = useId();
+  const reducedMotion = useReducedMotion();
+  const actions = [
+    { label: "Add money", path: "M12 5v14m-5-5 5 5 5-5", x: -BALANCE_ACTION_RADIUS, y: 0, onSelect: onDeposit, opensDialog: true, primary: true },
+    { label: "Send", path: "M12 19V5m-5 5 5-5 5 5", x: -BALANCE_ACTION_DIAGONAL, y: -BALANCE_ACTION_DIAGONAL, onSelect: onSend, opensDialog: true },
+    { label: "Copy demo wallet address", x: 0, y: -BALANCE_ACTION_RADIUS, onSelect: onCopy },
+  ];
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, [open]);
+
+  function closeActions() {
+    toggleRef.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative size-12 shrink-0 self-end"
+      onKeyDown={(event) => {
+        if (!open || event.key !== "Escape") return;
+        event.stopPropagation();
+        closeActions();
+      }}
+    >
+      <button
+        ref={toggleRef}
+        type="button"
+        aria-label={open ? "Close balance actions" : "Open balance actions"}
+        aria-expanded={open}
+        aria-controls={actionsId}
+        onClick={() => setOpen(!open)}
+        className={`relative z-[1] grid size-12 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black motion-safe:transition-[transform,background-color,color] motion-safe:active:scale-95 ${open ? "bg-black/[0.06] text-black" : "bg-black text-white"}`}
+      >
+        <motion.span className="grid place-items-center" initial={false} animate={{ rotate: open ? 45 : 0 }} transition={{ duration: reducedMotion ? 0 : 0.24, ease: SHEET_EXIT_EASE }}>
+          <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </motion.span>
+      </button>
+      <div id={actionsId} role="group" aria-label="Balance actions" aria-hidden={!open || undefined}>
+        {actions.map(({ label, path, x, y, onSelect, opensDialog, primary }, index) => (
+          <motion.button
+            key={label}
+            type="button"
+            aria-label={label}
+            aria-haspopup={opensDialog ? "dialog" : undefined}
+            disabled={!open}
+            onClick={() => {
+              closeActions();
+              onSelect();
+            }}
+            initial={false}
+            animate={open ? { x, y, opacity: 1, scale: 1 } : { x: 0, y: 0, opacity: 0, scale: 0.65 }}
+            transition={{ duration: reducedMotion ? 0 : open ? 0.32 : 0.2, delay: reducedMotion || !open ? 0 : index * 0.035, ease: SHEET_EXIT_EASE }}
+            className={`absolute left-0.5 top-0.5 grid size-11 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:pointer-events-none ${primary ? "bg-black text-white" : "bg-black/[0.06] text-black"}`}
+          >
+            {path ? (
+              <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={path} />
+              </svg>
+            ) : <CopyIcon className="size-5" />}
+          </motion.button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function ProfilePage({
   page,
@@ -113,6 +200,7 @@ export default function ProfileTab({
   const [draftName, setDraftName] = useState(initialName);
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
+  const { message: copyStatus, showToast: showCopyToast } = useTopToast();
   const profileDetailsRef = useRef<HTMLDivElement>(null);
   const [showCompactIdentity, setShowCompactIdentity] = useState(false);
 
@@ -172,6 +260,15 @@ export default function ProfileTab({
     }
   }
 
+  async function copyWalletAddress() {
+    try {
+      await navigator.clipboard.writeText(DEMO_WALLET_ADDRESS);
+      showCopyToast("Demo wallet address copied");
+    } catch {
+      showCopyToast("Couldn’t copy wallet address");
+    }
+  }
+
   return (
     <div className="relative isolate -mx-4 grid h-full grid-rows-1 overflow-clip bg-[#E8E8E8]">
       <ProfilePage page="profile" {...pageProps}>
@@ -224,31 +321,14 @@ export default function ProfileTab({
             </div>
           </div>
 
-          <section aria-labelledby="profile-balance-title" className="mt-2 flex aspect-[1.586] flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
+          <section aria-labelledby="profile-balance-title" className="mt-2 flex aspect-[1.586] min-h-[240px] w-full flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
             <div className="min-w-0">
               <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Cash balance</h2>
               <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
                 <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} className="[&::part(fraction)]:text-black/45" />
               </p>
             </div>
-            <div className="grid shrink-0 grid-cols-2 gap-3 self-end">
-              <button type="button" onClick={onDeposit} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
-                <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
-                  <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                </span>
-                Add money
-              </button>
-              <button type="button" aria-haspopup="dialog" onClick={onSend} className="flex flex-col items-center gap-1.5 whitespace-nowrap text-xs font-semibold transition-transform motion-safe:active:scale-95">
-                <span className="grid size-[42px] place-items-center rounded-full bg-black/[0.06]">
-                  <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" />
-                  </svg>
-                </span>
-                Send
-              </button>
-            </div>
+            <BalanceActions onDeposit={onDeposit} onSend={onSend} onCopy={copyWalletAddress} />
           </section>
           <ProfileActivity entries={activity} onOpenMarket={onOpenActivityMarket} />
         </div>
@@ -314,6 +394,7 @@ export default function ProfileTab({
           </button>
         </form>
       </ProfilePage>
+      <TopToast message={copyStatus} />
     </div>
   );
 }

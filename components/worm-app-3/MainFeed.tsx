@@ -58,6 +58,7 @@ import {
   comboMultiplier,
   type ComboSheetPick,
 } from "./ComboSheet";
+import ComboFeedCard, { type ComboFeedPick } from "./ComboFeedCard";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
   type MarketScreenMarket,
@@ -83,7 +84,7 @@ import {
 } from "./MarketCardPresentation";
 import MatchScoreboard from "./MatchScoreboard";
 import MarketFactsSlideshow, { type MarketFactSlide } from "./MarketFactsSlideshow";
-import { MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
+import { EVENT_OUTCOME_MARKETS, MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   cashOutValue,
@@ -168,6 +169,13 @@ function toMarketScreenData(market: Market): {
   pick: MarketScreenPick;
 } {
   const results = MATCH_RESULT_MARKETS[market.id];
+  const eventOptions = EVENT_OUTCOME_MARKETS[market.id]?.map((contract) => ({
+    id: `${contract.id}-Yes`,
+    label: contract.affirmativeLabel ?? "Yes",
+    portrait: contract.outcomePortrait,
+    percent: contract.yesPercent,
+    color: MARKET_COLORS.gain.accent,
+  }));
   const yesOption = {
     id: `${market.id}-Yes`,
     label: "Yes",
@@ -192,16 +200,20 @@ function toMarketScreenData(market: Market): {
       background: market.match ? undefined : market.backdrop ?? market.thumb,
       video: market.video,
       match: market.match,
-      options: results && market.match ? [
+      rules: market.rules,
+      moreMarketsUrl: market.moreMarketsUrl,
+      options: eventOptions ?? (results && market.match ? [
         { ...yesOption, label: market.match.home.name },
         { id: `${results.draw.id}-Yes`, label: "Draw", percent: results.draw.yesPercent, color: "#737373" },
         { ...noOption, id: `${results.away.id}-Yes`, label: market.match.away.name, percent: results.away.yesPercent },
-      ] : [yesOption, noOption],
+      ] : [yesOption, noOption]),
     },
   };
 }
 
 function resolveMarketOption(market: Market, option: MarketScreenOption): { market: Market; outcome: Outcome } {
+  const contract = EVENT_OUTCOME_MARKETS[market.id]?.find(({ id }) => option.id === `${id}-Yes`);
+  if (contract) return { market: contract, outcome: "Yes" };
   const results = MATCH_RESULT_MARKETS[market.id];
   if (results && option.id === `${results.draw.id}-Yes`) return { market: results.draw, outcome: "Yes" };
   if (results && option.id === `${results.away.id}-Yes`) return { market: results.away, outcome: "Yes" };
@@ -209,13 +221,13 @@ function resolveMarketOption(market: Market, option: MarketScreenOption): { mark
 }
 
 function resolveFeedOutcome(market: Market, outcome: Outcome): { market: Market; outcome: Outcome } {
-  const away = MATCH_RESULT_MARKETS[market.id]?.away;
-  return outcome === "No" && away ? { market: away, outcome: "Yes" } : { market, outcome };
+  const alternative = EVENT_OUTCOME_MARKETS[market.id]?.[1] ?? MATCH_RESULT_MARKETS[market.id]?.away;
+  return outcome === "No" && alternative ? { market: alternative, outcome: "Yes" } : { market, outcome };
 }
 
 function soccerTradePresentation(market: Market, outcome: Outcome) {
-  const parent = market.parentMatchId
-    ? MARKETS.find(({ id }) => id === market.parentMatchId)
+  const parent = market.parentMarketId
+    ? MARKETS.find(({ id }) => id === market.parentMarketId)
     : market;
   if (!parent?.match) return undefined;
 
@@ -267,16 +279,25 @@ function isComboZone(offsetX: number) {
 function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
   const percent =
     outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent;
-  const match = (MARKETS.find(({ id }) => id === market.parentMatchId) ?? market).match;
+  const match = (MARKETS.find(({ id }) => id === market.parentMarketId) ?? market).match;
   return {
     id: `${market.id}-${outcome}`,
-    groupId: market.parentMatchId ?? market.id,
+    groupId: market.parentMarketId ?? market.id,
     label: `${marketOutcomeLabel(market, outcome) ?? outcome} · ${percent}%`,
     subtitle: match?.title ?? market.question,
     logo: market.thumb,
     percent,
   };
 }
+
+const sportsComboPicks: ComboFeedPick[] = [
+  { marketId: "barca-madrid", title: "Barcelona to win", logo: "/worm-app-3/logos/barcelona.png" },
+  { marketId: "man-city-leeds", title: "Manchester City to win" },
+  { marketId: "coventry-ipswich", title: "Coventry City to win" },
+].flatMap(({ marketId, title, logo }) => {
+  const market = MARKETS.find(({ id }) => id === marketId);
+  return market ? [{ ...toComboPick(market, "Yes"), title, percent: market.yesPercent, logo: logo ?? market.thumb }] : [];
+});
 
 const BREAKING_GAUGE_COLOR = "#F74657";
 
@@ -1076,7 +1097,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {`${market.match?.home.shortName ?? "Yes"} ${market.yesPercent}%`}
+                  {`${market.match?.home.shortName ?? market.affirmativeLabel ?? "Yes"} ${market.yesPercent}%`}
                 </button>
                 <button
                   type="button"
@@ -1099,7 +1120,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {`${market.match?.away.shortName ?? "No"} ${rightPercent}%`}
+                  {`${market.match?.away.shortName ?? rightMarket.affirmativeLabel ?? "No"} ${rightPercent}%`}
                 </button>
               </div>
             </motion.div>
@@ -2334,7 +2355,7 @@ export default function MainFeed({
   const profileFollowing = PUBLIC_PROFILES.filter(({ avatar }) => followedProfiles?.includes(avatar));
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
-  const { message: bookmarkToast, showToast: showBookmarkToast } = useTopToast();
+  const { message: feedToast, showToast: showFeedToast } = useTopToast();
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
@@ -2551,7 +2572,7 @@ export default function MainFeed({
   function openPositionMarket(marketId: string) {
     const market = POSITION_MARKETS.find(({ id }) => id === marketId);
     if (!market) return false;
-    openMarketPage(MARKETS.find(({ id }) => id === market.parentMatchId) ?? market);
+    openMarketPage(MARKETS.find(({ id }) => id === market.parentMarketId) ?? market);
     return true;
   }
 
@@ -2564,7 +2585,7 @@ export default function MainFeed({
       const ids = current ?? [];
       return ids.includes(marketId) ? ids : [marketId, ...ids];
     });
-    if (!bookmarkedIds?.includes(marketId)) showBookmarkToast("Market added to Bookmarks");
+    if (!bookmarkedIds?.includes(marketId)) showFeedToast("Market added to Bookmarks");
   };
 
   const toggleBookmark = (marketId: string) => {
@@ -2710,6 +2731,22 @@ export default function MainFeed({
     return map;
   }, [comboPicks]);
 
+  const addComboPicks = useCallback((picks: readonly ComboSheetPick[]) => {
+    const prev = comboPicksRef.current;
+    const groups = new Set(picks.map(({ groupId }) => groupId));
+    const updated = [...prev.filter(({ groupId }) => !groups.has(groupId)), ...picks];
+    if (updated.length > MAX_COMBO_PICKS) {
+      playComboFull();
+      hapticNudge();
+      setComboShakeKey((key) => key + 1);
+      return false;
+    }
+    comboPicksRef.current = updated;
+    setComboPicks(updated);
+    playComboAdd(updated.length);
+    return true;
+  }, []);
+
   const toggleCombo = useCallback((market: Market, outcome: Outcome) => {
     const pick = toComboPick(market, outcome);
     const prev = comboPicksRef.current;
@@ -2722,24 +2759,13 @@ export default function MainFeed({
       return false;
     }
     const alreadyInGroup = prev.some((item) => item.groupId === pick.groupId);
-    const withoutGroup = prev.filter((item) => item.groupId !== pick.groupId);
-    if (withoutGroup.length >= MAX_COMBO_PICKS) {
-      playComboFull();
-      hapticNudge();
-      setComboShakeKey((key) => key + 1);
-      return false;
-    }
-    const updated = [...withoutGroup, pick];
-    comboPicksRef.current = updated;
-    setComboPicks(updated);
-    playComboAdd(updated.length);
     // Only advance when a new market joins the combo (not Yes↔No swap).
-    return !alreadyInGroup;
-  }, []);
+    return addComboPicks([pick]) && !alreadyInGroup;
+  }, [addComboPicks]);
 
   function getActivePositions(market: Market): ActivePosition[] {
     const results = MATCH_RESULT_MARKETS[market.id];
-    const contracts = results ? [market, results.draw, results.away] : [market];
+    const contracts = EVENT_OUTCOME_MARKETS[market.id] ?? (results ? [market, results.draw, results.away] : [market]);
     return contracts.flatMap((contract) => {
       const position = positions[contract.id];
       if (!position) return [];
@@ -2858,6 +2884,21 @@ export default function MainFeed({
     </div>
   ) : null;
 
+  const sportsComboCard = activeTab === "home" && (activeCategory === "trending" || activeCategory === "sports") && sportsComboPicks.length >= 3 ? (
+    <ComboFeedCard
+      key="sports-combo"
+      category="Sports"
+      image="/worm-app-3/bg/sevilla-valencia.jpg"
+      video="/worm-app-3/bg/sevilla-valencia.mp4"
+      picks={sportsComboPicks}
+      added={sportsComboPicks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
+      onAdd={() => {
+        if (addComboPicks(sportsComboPicks)) hapticSuccess();
+        else showFeedToast(`Remove picks to fit the ${MAX_COMBO_PICKS}-pick limit`);
+      }}
+    />
+  ) : null;
+
   return (
     <div
       className={`relative h-full w-full overflow-x-clip overflow-y-hidden text-black ${allo.className}`}
@@ -2931,8 +2972,8 @@ export default function MainFeed({
                 />
               )}
               {feedMarkets.length > 0 ? (
-                feedMarkets.map((market, index) => (
-                  <motion.div
+                feedMarkets.flatMap((market, index) => {
+                  const marketCard = <motion.div
                     key={`${activeTab}-${feedMotionKey}-${market.id}`}
                     data-market-wrap
                     layout="position"
@@ -2961,8 +3002,9 @@ export default function MainFeed({
                       onCashOut={cashOutPosition}
                       onAdjustPosition={adjustPosition}
                     />
-                  </motion.div>
-                ))
+                  </motion.div>;
+                  return index === 0 && sportsComboCard ? [marketCard, sportsComboCard] : [marketCard];
+                })
               ) : showingSearch && query ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
                   No markets match your search.
@@ -3140,13 +3182,13 @@ export default function MainFeed({
           <AnimatePresence onExitComplete={() => setMarketStoryDialog(null)}>
             {marketSheet}
           </AnimatePresence>
-          <TopToast message={isSignedIn ? bookmarkToast : null} />
+          <TopToast message={feedToast} />
         </>,
         marketStoryDialog,
       )}
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
-      {!marketStoryDialog && <TopToast message={isSignedIn ? bookmarkToast : null} />}
+      {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
   );
 }
