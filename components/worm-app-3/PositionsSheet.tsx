@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import { profitTextColor } from "./marketColors";
 import DepositModal from "@/components/playground/projects/api/DepositModal";
 import { SheetPager } from "@/components/playground/projects/api/ui";
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import { ComboPickEmblem, type ComboSheetPick } from "./ComboSheet";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CloseIcon from "./CloseIcon";
@@ -43,6 +43,9 @@ export type ClosedPositionRow = {
 };
 
 const positionTabs = ["Active", "Resolved"] as const;
+const DISMISS_OFFSET_PX = 52;
+const DISMISS_VELOCITY = 360;
+const SHEET_DRAG_EXCLUDED = "button:not([data-position-row]), a, input, textarea, select";
 const positionPanelClass = "flex min-h-0 w-full shrink-0 snap-start flex-col overflow-y-auto overscroll-y-contain scroll-pt-6 px-5 pb-[max(20px,env(safe-area-inset-bottom))]";
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const dollars = new Intl.NumberFormat("en-US", { ...dollarFormat, minimumFractionDigits: 0 });
@@ -131,7 +134,7 @@ export function OpenPositionList({
     <ul className="shrink-0 space-y-2">
       {positions.map(({ position, title, image, currentPercent }) => (
         <li key={position.marketId}>
-          <button type="button" onClick={() => onOpenPosition(position.marketId)} className={`grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] p-3 text-left transition-[transform,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] ${surface === "white" ? "bg-white hover:bg-neutral-50" : "bg-black/[0.04] hover:bg-black/[0.07]"}`}>
+          <button data-position-row type="button" onClick={() => onOpenPosition(position.marketId)} className={`grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[18px] p-3 text-left transition-[transform,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] ${surface === "white" ? "bg-white hover:bg-neutral-50" : "bg-black/[0.04] hover:bg-black/[0.07]"}`}>
             <Image src={image} alt="" width={56} height={56} className="row-span-2 size-14 rounded-lg object-cover" />
             <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
             <span className="self-start pl-1 pr-1 pt-0.5">
@@ -185,10 +188,13 @@ export default function PositionsSheet({
   const [showDeposit, setShowDeposit] = useState(false);
   const [selectedTab, setSelectedTab] = useState(0);
   const tabsId = useId();
+  const sheetRef = useRef<HTMLElement>(null);
   const pagerRef = useRef<HTMLDivElement>(null);
   const activePanelRef = useRef<HTMLDivElement>(null);
   const closedPanelRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  const dragControls = useDragControls();
+  const didDrag = useRef(false);
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const listScrollTop = useMotionValue(0);
   const topFadeOpacity = useTransform(listScrollTop, [0, 24], [0, 1]);
@@ -213,6 +219,63 @@ export default function PositionsSheet({
     if (activePanelRef.current) activePanelRef.current.inert = isSignedIn && selectedTab !== 0;
     if (closedPanelRef.current) closedPanelRef.current.inert = selectedTab !== 1;
   }, [open, isSignedIn, selectedTab, showDeposit]);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet || !open || showDeposit) return;
+    let start: { x: number; y: number } | null = null;
+    let draggingDown = false;
+
+    // At the top of a list, reserve downward pulls for the sheet.
+    // Leave horizontal paging and upward scrolling with the browser.
+    function onTouchStart(event: TouchEvent) {
+      start = null;
+      draggingDown = false;
+      const target = event.target;
+      if (event.touches.length !== 1 || !(target instanceof Element) || target.closest(SHEET_DRAG_EXCLUDED)) return;
+      const panel = target.closest("[data-predictions-panel]");
+      if (panel && panel.scrollTop > 1) return;
+      const touch = event.touches[0];
+      start = { x: touch.clientX, y: touch.clientY };
+    }
+
+    function onTouchMove(event: TouchEvent) {
+      if (!start || event.touches.length !== 1 || !event.cancelable) return;
+      const touch = event.touches[0];
+      const dx = Math.abs(touch.clientX - start.x);
+      const dy = touch.clientY - start.y;
+      if (!draggingDown) {
+        if ((dx > 4 && dx >= Math.abs(dy)) || dy < -4) {
+          start = null;
+          return;
+        }
+        draggingDown = dy > 4 && dy > dx;
+      }
+      if (draggingDown) event.preventDefault();
+    }
+
+    sheet.addEventListener("touchstart", onTouchStart, { passive: true });
+    sheet.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      sheet.removeEventListener("touchstart", onTouchStart);
+      sheet.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [open, showDeposit]);
+
+  function startSheetDrag(event: ReactPointerEvent<HTMLElement>) {
+    didDrag.current = false;
+    const target = event.target;
+    if (showDeposit || !event.isPrimary || event.button !== 0 || !(target instanceof Element) || target.closest(SHEET_DRAG_EXCLUDED)) return;
+    const panel = target.closest("[data-predictions-panel]");
+    if (panel && panel.scrollTop > 1) return;
+    dragControls.start(event);
+  }
+
+  function finishSheetDrag(event: MouseEvent | TouchEvent | PointerEvent, { offset, velocity }: PanInfo) {
+    if (event.type === "pointercancel" || event.type === "touchcancel") return;
+    const down = offset.y > Math.abs(offset.x);
+    if (down && (offset.y > DISMISS_OFFSET_PX || (offset.y > 14 && velocity.y > DISMISS_VELOCITY))) onClose();
+  }
 
   function scrollToTab(index: number) {
     const pager = pagerRef.current;
@@ -244,6 +307,7 @@ export default function PositionsSheet({
             disabled={showDeposit}
           />
           <motion.section
+            ref={sheetRef}
             role="dialog"
             aria-modal="true"
             aria-label={showDeposit ? "Deposit" : undefined}
@@ -253,6 +317,21 @@ export default function PositionsSheet({
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: exitTransition }}
             transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
+            drag={showDeposit ? false : "y"}
+            dragControls={dragControls}
+            dragListener={false}
+            dragDirectionLock
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.7 }}
+            dragMomentum={false}
+            onPointerDown={startSheetDrag}
+            onDragStart={() => { didDrag.current = true; }}
+            onDragEnd={finishSheetDrag}
+            onClickCapture={(event) => {
+              if (!didDrag.current || event.detail === 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
           >
             <SheetPager step={showDeposit ? "deposit" : "positions"} direction={showDeposit ? 1 : -1} fill>
               {showDeposit ? (
@@ -270,7 +349,7 @@ export default function PositionsSheet({
                 </>
               ) : (
                 <>
-                  <header className="relative z-10 shrink-0 px-5 pb-5 pt-2 text-center">
+                  <header className="relative z-10 shrink-0 touch-none px-5 pb-5 pt-2 text-center">
                     <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
                     <button ref={closeButtonRef} type="button" aria-label="Close predictions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                       <CloseIcon />
@@ -346,6 +425,7 @@ export default function PositionsSheet({
                   >
                     <div
                       ref={activePanelRef}
+                      data-predictions-panel
                       id={`${tabsId}-panel-0`}
                       role={isSignedIn ? "tabpanel" : undefined}
                       aria-labelledby={isSignedIn ? `${tabsId}-tab-0` : undefined}
@@ -353,7 +433,7 @@ export default function PositionsSheet({
                       onScroll={(event) => {
                         if (selectedTab === 0) listScrollTop.set(event.currentTarget.scrollTop);
                       }}
-                      className={positionPanelClass}
+                      className={`${positionPanelClass} ${hasPositions ? "" : "touch-pan-x"}`}
                     >
                       {hasPositions ? (
                         <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
@@ -379,6 +459,7 @@ export default function PositionsSheet({
                     {isSignedIn && (
                       <div
                         ref={closedPanelRef}
+                        data-predictions-panel
                         id={`${tabsId}-panel-1`}
                         role="tabpanel"
                         aria-labelledby={`${tabsId}-tab-1`}
@@ -386,13 +467,14 @@ export default function PositionsSheet({
                         onScroll={(event) => {
                           if (selectedTab === 1) listScrollTop.set(event.currentTarget.scrollTop);
                         }}
-                        className={positionPanelClass}
+                        className={`${positionPanelClass} ${closedPositions.length > 0 ? "" : "touch-pan-x"}`}
                       >
                         {closedPositions.length > 0 ? (
                           <ul className="space-y-2">
                             {closedPositions.map(({ id, position, title, image, payout }) => (
                               <li key={id}>
                                 <button
+                                  data-position-row
                                   type="button"
                                   onClick={() => onOpenPosition(position.marketId)}
                                   className="flex w-full items-center gap-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]"
