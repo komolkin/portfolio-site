@@ -58,6 +58,7 @@ export function CardSwap<T extends { id: string }>({
   cards,
   renderCard,
   renderControls,
+  cardAction,
   /* off by default: a stack that reshuffles itself on a timer is a
      thing that keeps moving while you are reading the page */
   auto = false,
@@ -67,6 +68,7 @@ export function CardSwap<T extends { id: string }>({
   cards: readonly T[];
   renderCard: (card: T, front: boolean) => ReactNode;
   renderControls?: (swap: () => void) => ReactNode;
+  cardAction?: { label: (card: T) => string; open: (card: T) => void };
   auto?: boolean;
   every?: number;
 }) {
@@ -99,13 +101,13 @@ export function CardSwap<T extends { id: string }>({
      a long drag cannot carry it out of the block. */
   const unhook = useRef(() => {});
   useEffect(() => () => unhook.current(), []);
-  const grab = (e: ReactPointerEvent<HTMLDivElement>, id: string, front: boolean) => {
-    if (e.target instanceof Element && e.target.closest("button, a")) return;
+  const grab = (e: ReactPointerEvent<HTMLDivElement>, card: T, front: boolean) => {
+    if (e.target instanceof Element && e.target.closest("button:not([data-csw-action]), a")) return;
     const s = st.current;
     if (s.drag && e.nativeEvent.isTrusted && !s.drag.real) { unhook.current(); s.drag = null; settle(); }
     if (!front || s.drag || e.button !== 0) return;
     const el = e.currentTarget;
-    s.drag = { id, real: e.nativeEvent.isTrusted, pid: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now() };
+    s.drag = { id: card.id, real: e.nativeEvent.isTrusted, pid: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now() };
     el.style.transition = "none";
     const rub = (d: number) => 160 * Math.tanh(d / 160);
     const mine = (ev: PointerEvent) => !!s.drag && ev.pointerId === s.drag.pid && ev.isTrusted === s.drag.real;
@@ -124,6 +126,11 @@ export function CardSwap<T extends { id: string }>({
       unhook.current();
       const far = Math.hypot(d.dx, d.dy);
       const quick = far / Math.max(1, performance.now() - d.t) > 0.6;
+      if (ev.type !== "pointercancel" && far < 6 && cardAction) {
+        settle();
+        cardAction.open(card);
+        return;
+      }
       /* a press, or a drag far or quick enough: to the back */
       if (ev.type !== "pointercancel" && (far < 6 || far > 70 || (quick && far > 24))) {
         swap();
@@ -175,9 +182,21 @@ export function CardSwap<T extends { id: string }>({
                    transform; the drag writes the transform itself, which
                    wins until it is cleared */
                 style={{ zIndex: cards.length - k, "--t": slot(k) } as CSSProperties}
-                onPointerDown={(e) => grab(e, card.id, front)}
+                onPointerDown={(e) => grab(e, card, front)}
               >
                 {renderCard(card, front)}
+                {front && cardAction && (
+                  <button
+                    type="button"
+                    data-csw-action
+                    aria-label={cardAction.label(card)}
+                    className="absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black active:cursor-grabbing"
+                    onClick={(event) => {
+                      // Pointer releases are handled by the drag gesture.
+                      if (event.detail === 0) cardAction.open(card);
+                    }}
+                  />
+                )}
               </div>
             );
           })}

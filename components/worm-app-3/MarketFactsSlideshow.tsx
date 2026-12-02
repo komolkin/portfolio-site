@@ -66,9 +66,11 @@ function SlideVideo({ src, playing, objectPosition }: { src: string; playing: bo
 export default function MarketFactsSlideshow({
   slides,
   covered,
+  onOpenMarket,
 }: {
   slides: readonly MarketFactSlide[];
   covered: boolean;
+  onOpenMarket: (market: Market) => void;
 }) {
   const rootRef = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
@@ -113,6 +115,10 @@ export default function MarketFactsSlideshow({
         cards={slides.map((slide) => ({ ...slide, id: slide.market.id }))}
         auto={playing}
         every={SLIDE_DURATION}
+        cardAction={{
+          label: ({ market, title }) => `Open market: ${title}, ${market.yesPercent}% chance`,
+          open: ({ market }) => onOpenMarket(market),
+        }}
         renderCard={({ market, title, image, video }, front) => {
           const words: StreamingWord[] = [];
           if (front) pushTextWords(words, market.id, title, { current: 0 });
@@ -142,7 +148,6 @@ export default function MarketFactsSlideshow({
                   </p>
                 </div>
               </div>
-              {front && <span className="sr-only">{market.yesPercent}% chance. {title}</span>}
             </>
           );
         }}

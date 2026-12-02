@@ -2866,6 +2866,7 @@ export default function MainFeed({
                 <MarketFactsSlideshow
                   slides={marketFactSlides}
                   covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen)}
+                  onOpenMarket={openMarketPage}
                 />
               )}
               {feedMarkets.length > 0 ? (
