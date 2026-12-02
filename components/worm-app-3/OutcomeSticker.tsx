@@ -27,6 +27,10 @@ function rasterStickerWord(label: string) {
   return word === "yes" || word === "no" ? word : null;
 }
 
+export function outcomeStickerImageSrc(word: "yes" | "no", style: OutcomeStickerStyle = "Bubbly") {
+  return `/worm-app-3/stickers/${word}-${STICKER_MATERIALS[style].slug}.png`;
+}
+
 export function outcomeStickerStyleName(label: string, style: OutcomeStickerStyle) {
   return rasterStickerWord(label) ? STICKER_MATERIALS[style].name : style;
 }
@@ -153,7 +157,7 @@ export function OutcomeSticker({
 
   const layers = word ? (
     <Image
-      src={`/worm-app-3/stickers/${word}-${STICKER_MATERIALS[stickerStyle].slug}.png`}
+      src={outcomeStickerImageSrc(word, stickerStyle)}
       alt=""
       fill
       sizes={`${imageWidth}px`}

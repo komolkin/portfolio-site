@@ -31,7 +31,7 @@ import {
   type Phrases,
 } from './params';
 
-type Word = {text: string; pen: number; baseline: number; cx: number; cy: number; top: number; ascent: number; descent: number; left: number; right: number; order: number; sprite?: Sprite};
+type Word = {text: string; image?: HTMLImageElement; pen: number; baseline: number; cx: number; cy: number; top: number; ascent: number; descent: number; left: number; right: number; order: number; sprite?: Sprite};
 type Sprite = {canvas: HTMLCanvasElement | OffscreenCanvas; k: number; ink: string};
 type Layout = {words: Word[]; ground: string; ink: string; fringe: readonly [string, string]};
 type Pose = {w: number; h: number; lean: number; x: number; y: number; tx: number; ty: number; top: number; bottom: number};
@@ -41,12 +41,23 @@ export interface RollTypeOptions {
   phrases?: Phrases;
   weight?: number;
   speed?: number;
+  images?: ReadonlyMap<string, HTMLImageElement>;
 }
 
 const ENTER_KEYS = ENTER.e.length - 1;
 const EXIT_KEYS = EXIT.d.length - 1;
 const MID = SCENE_W / 2;
 const PAD = 6;
+const IMAGE_HEIGHT = CAP * 1.3;
+const IMAGE_DESCENT = CAP * 0.2;
+
+function drawWord(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, word: Word, x: number, baseline: number) {
+  if (word.image) {
+    ctx.drawImage(word.image, x, baseline - word.ascent, word.right - word.left, word.ascent + word.descent);
+  } else {
+    ctx.fillText(word.text, x, baseline);
+  }
+}
 
 export class RollType {
   private ctx: CanvasRenderingContext2D | null;
@@ -61,6 +72,7 @@ export class RollType {
   private readonly family: string;
   private readonly speed: number;
   private readonly loop: number;
+  private readonly images?: ReadonlyMap<string, HTMLImageElement>;
 
   readonly ok: boolean;
 
@@ -71,6 +83,7 @@ export class RollType {
     this.phrases = opts.phrases?.length ? opts.phrases : DEFAULT_PHRASES;
     this.weight = opts.weight ?? FONT_WEIGHT;
     this.speed = opts.speed ?? 1;
+    this.images = opts.images;
     this.loop = loopMs(this.phrases);
     if (this.ok) {
       this.measure();
@@ -108,17 +121,22 @@ export class RollType {
       const words: Word[] = [];
       let order = 0;
       phrase.lines.slice(0, BASELINES.length).forEach((line, row) => {
-        const widths = line.map(word => ctx.measureText(word).width);
-        const total = widths.reduce((a, b) => a + b, 0) + space * Math.max(0, line.length - 1);
+        const metrics = line.map(text => {
+          const image = this.images?.get(text);
+          if (image) {
+            const width = IMAGE_HEIGHT * image.naturalWidth / image.naturalHeight;
+            return { text, image, width, ascent: IMAGE_HEIGHT - IMAGE_DESCENT, descent: IMAGE_DESCENT, left: 0, right: width };
+          }
+          const m = ctx.measureText(text);
+          return { text, width: m.width, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent, left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight };
+        });
+        const total = metrics.reduce((sum, word) => sum + word.width, 0) + space * Math.max(0, line.length - 1);
         let pen = MID - total / 2;
         const baseline = BASELINES[row];
-        line.forEach((text, i) => {
-          const m = ctx.measureText(text);
-          const ascent = m.actualBoundingBoxAscent;
-          const descent = m.actualBoundingBoxDescent;
-          const cx = pen + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
-          words.push({text, pen, baseline, cx, cy: baseline - (ascent - descent) / 2, top: baseline - ascent, ascent, descent, left: pen - m.actualBoundingBoxLeft, right: pen + m.actualBoundingBoxRight, order: order++});
-          pen += widths[i] + space;
+        metrics.forEach(({ text, image, width, ascent, descent, left, right }) => {
+          const cx = pen + (right - left) / 2;
+          words.push({text, image, pen, baseline, cx, cy: baseline - (ascent - descent) / 2, top: baseline - ascent, ascent, descent, left: pen - left, right: pen + right, order: order++});
+          pen += width + space;
         });
       });
       return {words, ground: phrase.ground, ink: phrase.ink, fringe: phrase.fringe ?? FRINGE_HUES};
@@ -192,7 +210,7 @@ export class RollType {
     this.applyFont(c);
     c.textBaseline = 'alphabetic';
     c.fillStyle = ink;
-    c.fillText(word.text, PAD + word.pen - word.left, PAD + word.ascent);
+    drawWord(c, word, PAD + word.pen - word.left, PAD + word.ascent);
     word.sprite = {canvas, k, ink};
     return word.sprite;
   }
@@ -200,7 +218,7 @@ export class RollType {
   private lensed(word: Word, ink: string, pose: Pose, k: number, m: number) {
     const ctx = this.ctx!;
     const sprite = this.sprite(word, ink, k);
-    if (!sprite) { this.place(pose, k); ctx.fillStyle = ink; ctx.fillText(word.text, pose.tx, pose.ty); return; }
+    if (!sprite) { this.place(pose, k); ctx.fillStyle = ink; drawWord(ctx, word, pose.tx, pose.ty); return; }
     this.place(pose, k);
     const sw = sprite.canvas.width, sh = sprite.canvas.height;
     const W = sw / k, H = sh / k;
@@ -260,10 +278,10 @@ export class RollType {
         ctx.globalAlpha = FRINGE_ALPHA * m;
         this.place(pose, k, split);
         ctx.fillStyle = layout.fringe[0];
-        ctx.fillText(word.text, pose.tx, pose.ty);
+        drawWord(ctx, word, pose.tx, pose.ty);
         this.place(pose, k, -split);
         ctx.fillStyle = layout.fringe[1];
-        ctx.fillText(word.text, pose.tx, pose.ty);
+        drawWord(ctx, word, pose.tx, pose.ty);
         ctx.globalAlpha = 1;
         this.lensed(word, layout.ink, pose, k, m);
       }

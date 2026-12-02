@@ -10,6 +10,7 @@ import { DEFAULT_PHRASES, FONT_VAR, FONT_WEIGHT, type Phrases } from "./params";
 
 export type RollTypeProps = {
   phrases?: Phrases;
+  wordImages?: Readonly<Record<string, string>>;
   weight?: number;
   speed?: number;
   fontVar?: string;
@@ -18,6 +19,7 @@ export type RollTypeProps = {
 
 export default function RollTypeCard({
   phrases = DEFAULT_PHRASES,
+  wordImages,
   weight = FONT_WEIGHT,
   speed = 1,
   fontVar = FONT_VAR,
@@ -44,9 +46,9 @@ export default function RollTypeCard({
     probe.remove();
     const family = allo.style.fontFamily || probed || "Allo, sans-serif";
 
-    const build = () => {
+    const build = (images: ReadonlyMap<string, HTMLImageElement>) => {
       if (cancelled) return;
-      const next = new RollType(element, { family, phrases, weight, speed });
+      const next = new RollType(element, { family, phrases, weight, speed, images });
       engine.current = next;
       if (!next.ok) return;
       if (prefersReducedMotion()) next.renderStill();
@@ -54,10 +56,21 @@ export default function RollTypeCard({
     };
     const first = family.split(",")[0].replace(/["']/g, "").trim();
     const loadFace = document.fonts?.load
-      ? document.fonts.load(`${weight} 1em "${first}"`)
+      ? document.fonts.load(`${weight} 1em "${first}"`).catch(() => undefined)
       : Promise.resolve();
     const ready = document.fonts?.ready ?? Promise.resolve();
-    void Promise.all([loadFace, ready]).then(build, build);
+    const images = new Map<string, HTMLImageElement>();
+    const loadImages = Object.entries(wordImages ?? {}).map(async ([word, src]) => {
+      const image = new Image();
+      image.src = src;
+      try {
+        await image.decode();
+        images.set(word, image);
+      } catch {
+        // Fall back to the original word if the sticker fails to load.
+      }
+    });
+    void Promise.all([loadFace, ready, ...loadImages]).then(() => build(images));
 
     let timer = 0;
     const onResize = () => {
@@ -72,7 +85,7 @@ export default function RollTypeCard({
       engine.current?.destroy();
       engine.current = null;
     };
-  }, [phrases, weight, speed, fontVar, running]);
+  }, [phrases, wordImages, weight, speed, fontVar, running]);
 
   return (
     <div

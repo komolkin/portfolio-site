@@ -2,9 +2,11 @@
 
 import { motion } from "framer-motion";
 import { hapticTap } from "@/lib/haptics";
+import { outcomeStickerImageSrc } from "./OutcomeSticker";
 import RollTypeCard from "./roll-type/RollTypeCard";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const WORD_IMAGES = { Yes: outcomeStickerImageSrc("yes"), no: outcomeStickerImageSrc("no") };
 
 export default function GetStarted({
   onStart,
@@ -21,7 +23,7 @@ export default function GetStarted({
       aria-label="Get started"
     >
       <div className="absolute inset-0 z-0">
-        <RollTypeCard className="h-full w-full" />
+        <RollTypeCard className="h-full w-full" wordImages={WORD_IMAGES} />
       </div>
 
       <div className="pointer-events-none relative z-[3] mt-auto mx-auto flex w-full max-w-[430px] shrink-0 flex-col gap-3.5 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
