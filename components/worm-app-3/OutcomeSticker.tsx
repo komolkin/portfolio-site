@@ -104,13 +104,22 @@ export function outcomeStickerToneFromLabel(label: string): OutcomeStickerTone {
   return outcome === "no" || outcome === "draw" ? outcome : "yes";
 }
 
-/** Stable slight sticker tilt from an id key (−7°…7°). */
-export function outcomeStickerTilt(seed: string) {
+function stickerSeedHash(seed: string) {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
     hash = (hash * 33 + seed.charCodeAt(i)) | 0;
   }
-  return (Math.abs(hash) % 15) - 7;
+  return Math.abs(hash);
+}
+
+export function outcomeStickerStyleForSeed(label: string, seed: string): OutcomeStickerStyle {
+  const styles = outcomeStickerStylesForLabel(label);
+  return styles[stickerSeedHash(seed) % styles.length];
+}
+
+/** Stable slight sticker tilt from an id key (−7°…7°). */
+export function outcomeStickerTilt(seed: string) {
+  return (stickerSeedHash(seed) % 15) - 7;
 }
 
 export function OutcomeSticker({
@@ -162,6 +171,7 @@ export function OutcomeSticker({
       fill
       sizes={`${imageWidth}px`}
       className="pointer-events-none object-contain"
+      style={stickerStyle === "Heavy Metal" ? { filter: "brightness(1.3) saturate(1.35)" } : undefined}
       draggable={false}
     />
   ) : (

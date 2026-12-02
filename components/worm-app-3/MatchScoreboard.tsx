@@ -18,7 +18,33 @@ export type FootballMatch = {
   previewScore?: { home: number; away: number };
 };
 
-export default function MatchScoreboard({ match }: { match: FootballMatch }) {
+function TeamLogo({ team, onSelect, disabled }: { team: Team; onSelect?: () => void; disabled?: boolean }) {
+  const image = (
+    <Image src={team.logo} alt={onSelect ? "" : team.name} width={64} height={64} className="size-16 justify-self-center object-contain" draggable={false} />
+  );
+
+  if (!onSelect) return image;
+
+  return (
+    <button
+      type="button"
+      aria-label={`Trade ${team.name} to win`}
+      aria-haspopup="dialog"
+      disabled={disabled}
+      onClick={onSelect}
+      className="size-16 touch-manipulation justify-self-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black motion-safe:transition-transform motion-safe:enabled:active:scale-95"
+    >
+      {image}
+    </button>
+  );
+}
+
+export default function MatchScoreboard({ match, onHomeSelect, onAwaySelect, homeDisabled }: {
+  match: FootballMatch;
+  onHomeSelect?: () => void;
+  onAwaySelect?: () => void;
+  homeDisabled?: boolean;
+}) {
   const [score, setScore] = useState<FootballMatchScore | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -67,7 +93,7 @@ export default function MatchScoreboard({ match }: { match: FootballMatch }) {
   return (
     <div className="mx-auto flex w-full max-w-[290px] flex-col items-center gap-2" role="group" aria-label={match.title}>
       <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-4">
-        <Image src={match.home.logo} alt={match.home.name} width={64} height={64} className="size-16 justify-self-center object-contain" draggable={false} />
+        <TeamLogo team={match.home} onSelect={onHomeSelect} disabled={homeDisabled} />
         <p aria-live="polite" className="whitespace-nowrap text-[44px] font-semibold leading-none tracking-tight tabular-nums">
           {displayScore ? (
             <>
@@ -75,7 +101,7 @@ export default function MatchScoreboard({ match }: { match: FootballMatch }) {
             </>
           ) : <span className="text-black/35">–</span>}
         </p>
-        <Image src={match.away.logo} alt={match.away.name} width={64} height={64} className="size-16 justify-self-center object-contain" draggable={false} />
+        <TeamLogo team={match.away} onSelect={onAwaySelect} />
       </div>
       <p className="flex items-center gap-1.5 text-[13px] font-semibold text-black/50" style={showLiveMark ? { color: MARKET_COLORS.loss.text } : undefined}>
         {showLiveMark && <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />}

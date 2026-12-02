@@ -8,6 +8,13 @@ type ActivityPosition = {
   entryPercent: number;
 };
 
+export const predictionDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
 const seededPositions: Partial<Record<string, readonly ActivityPosition[]>> = {
   "coventry-ipswich": [
     { name: "Tanya", avatar: "6", outcome: "Yes", stake: 15, entryPercent: 40 },
@@ -64,6 +71,27 @@ const demoPredictors = [
   "Reese", "Remy", "Riley", "Robin", "Rowan", "Sage", "Sky", "Taylor", "Val",
 ];
 
+function demoSeed(id: string) {
+  return Array.from(id).reduce((total, character) => total + character.charCodeAt(0), 0);
+}
+
+function demoActivityPosition(name: string, outcome: ActivityPosition["outcome"], yesPercent: number, seed: number, index: number): ActivityPosition {
+  const percent = outcome === "Yes" ? yesPercent : 100 - yesPercent;
+  return {
+    name,
+    outcome,
+    stake: 5 + (seed * 3 + index * 7) % 46,
+    entryPercent: Math.min(99, Math.max(1, percent + (seed + index * 11) % 17 - 8)),
+  };
+}
+
+export function getFeaturedActivityPosition(market: Market): ActivityPosition | undefined {
+  const { social } = market;
+  if (!social) return undefined;
+  return seededPositions[market.id]?.find(({ name, outcome }) => name === social.name && outcome === social.outcome)
+    ?? demoActivityPosition(social.name, social.outcome, market.yesPercent, demoSeed(`${market.id}:${social.name}`), 0);
+}
+
 export function getMarketActivityPositions(market: Market): readonly ActivityPosition[] {
   const { social } = market;
 
@@ -71,19 +99,13 @@ export function getMarketActivityPositions(market: Market): readonly ActivityPos
   if (seeded) return seeded;
 
   const names = demoPredictors.filter((name) => name !== social?.name);
-  const seed = Array.from(market.id).reduce((total, character) => total + character.charCodeAt(0), 0);
+  const seed = demoSeed(market.id);
 
   return Array.from({ length: social?.others ?? 6 }, (_, index) => {
     const name = names[(seed + index) % names.length];
     const round = Math.floor(index / names.length);
     const outcome = (seed + index * 17) % 100 < market.yesPercent ? "Yes" : "No";
-    const percent = outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent;
-    return {
-      name: round ? `${name} ${String.fromCharCode(64 + round)}.` : name,
-      outcome,
-      stake: 5 + (seed * 3 + index * 7) % 46,
-      entryPercent: Math.min(99, Math.max(1, percent + (seed + index * 11) % 17 - 8)),
-    };
+    return demoActivityPosition(round ? `${name} ${String.fromCharCode(64 + round)}.` : name, outcome, market.yesPercent, seed, index);
   });
 }
 

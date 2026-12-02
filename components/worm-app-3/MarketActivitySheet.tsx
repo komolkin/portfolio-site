@@ -1,13 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { OutcomeSticker } from "./OutcomeSticker";
+import { OutcomeSticker, outcomeStickerStyleForSeed } from "./OutcomeSticker";
 import { cashOutValue } from "./PositionFooter";
 import { ProfileListSheet } from "./ProfileFollowSheet";
-import { getMarketActivityPositions } from "./marketActivity";
+import { getMarketActivityPositions, predictionDollars } from "./marketActivity";
 import type { Market } from "./markets";
 
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0 });
 const podium = [
   "bg-[#FFE6A5] text-[#62410D]",
   "bg-[#DFE5ED] text-[#38485C]",
@@ -20,7 +19,7 @@ export default function MarketActivitySheet({ market, onClose, onOpenProfile }: 
   onOpenProfile: (name: string) => void;
 }) {
   return (
-    <ProfileListSheet open={Boolean(market?.social)} title="Top positions" onClose={onClose} fadeOnScroll swipeToDismiss>
+    <ProfileListSheet open={Boolean(market?.social)} title="Top predictors" onClose={onClose} fadeOnScroll swipeToDismiss>
       {market && (
         <>
           <p className="mx-auto mb-2 max-w-72 text-center text-sm text-black/55">{market.question}</p>
@@ -54,7 +53,7 @@ export function RankedMarketPositions({ market, onOpenProfile }: {
           <li key={name} className="border-b border-black/[0.06] last:border-0">
             <button
               type="button"
-              aria-label={`View ${name}’s public profile, rank ${index + 1}, ${outcome}, ${dollars.format(stake)} to ${dollars.format(value)}`}
+              aria-label={`View ${name}’s public profile, rank ${index + 1}, ${outcome}, ${predictionDollars.format(stake)} to ${predictionDollars.format(value)}`}
               aria-haspopup="dialog"
               onClick={(event) => {
                 event.currentTarget.focus({ preventScroll: true });
@@ -72,9 +71,9 @@ export function RankedMarketPositions({ market, onOpenProfile }: {
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{name.toLowerCase()}</span>
-                <span className="block text-xs tabular-nums text-black/55">{dollars.format(stake)} → {dollars.format(value)}</span>
+                <span className="block text-xs tabular-nums text-black/55">{predictionDollars.format(stake)} → {predictionDollars.format(value)}</span>
               </span>
-              <OutcomeSticker label={outcome} size="md" />
+              <OutcomeSticker label={outcome} size="md" stickerStyle={outcomeStickerStyleForSeed(outcome, `${market.id}:${name}`)} />
             </button>
           </li>
         );

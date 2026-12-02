@@ -130,7 +130,7 @@ export default function MarketFactsSlideshow({
                   alt=""
                   fill
                   loading="eager"
-                  sizes="208px"
+                  sizes="262px"
                   className="csw-photo"
                   style={{ objectPosition: market.imagePosition }}
                   draggable={false}
@@ -151,27 +151,20 @@ export default function MarketFactsSlideshow({
             </>
           );
         }}
-        renderControls={(swap) => (
-          <div className="csw-controls absolute bottom-5 right-0 flex gap-1">
-            <button
-              type="button"
-              aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
-              onClick={() => {
-                setPaused(!userPaused);
-                setFocused(false);
-              }}
-              className={CONTROL_CLASS}
-            >
-              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 fill-current">
-                {userPaused ? <path d="M5 3l8 5-8 5V3Z" /> : <path d="M4.5 3h2.25v10H4.5V3Zm4.75 0h2.25v10H9.25V3Z" />}
-              </svg>
-            </button>
-            <button type="button" aria-label="Next spotlight card" onClick={swap} className={CONTROL_CLASS}>
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-5">
-                <path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          </div>
+        controls={(
+          <button
+            type="button"
+            aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
+            onClick={() => {
+              setPaused(!userPaused);
+              setFocused(false);
+            }}
+            className={`csw-controls absolute bottom-5 right-0 ${CONTROL_CLASS}`}
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 fill-current">
+              {userPaused ? <path d="M5 3l8 5-8 5V3Z" /> : <path d="M4.5 3h2.25v10H4.5V3Zm4.75 0h2.25v10H9.25V3Z" />}
+            </svg>
+          </button>
         )}
       />
     </section>

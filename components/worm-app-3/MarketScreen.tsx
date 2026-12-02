@@ -881,6 +881,8 @@ export default function MarketScreen({
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
   const hasBinaryNoPosition = activePositions.some(({ position }) => position.marketId === pick.id && position.outcome === "No");
+  const homeOption = pick.match && pick.options.find(({ label }) => label === pick.match?.home.name);
+  const awayOption = pick.match && pick.options.find(({ label }) => label === pick.match?.away.name);
   const atmosphereVariant =
     primaryPosition &&
     cashOutValue(primaryPosition.position, primaryPosition.currentPercent) >= primaryPosition.position.stake
@@ -1235,7 +1237,12 @@ export default function MarketScreen({
             </p>
             {pick.match && (
               <div className="mt-7">
-                <MatchScoreboard match={pick.match} />
+                <MatchScoreboard
+                  match={pick.match}
+                  onHomeSelect={onTrade && homeOption ? () => onTrade(homeOption) : undefined}
+                  onAwaySelect={onTrade && awayOption ? () => onTrade(awayOption) : undefined}
+                  homeDisabled={hasBinaryNoPosition}
+                />
               </div>
             )}
             {pick.crypto ? (
@@ -1358,7 +1365,7 @@ export default function MarketScreen({
               {(
                 [
                   ["context", "Context"],
-                  ["predictions", "Top positions"],
+                  ["predictions", "Top predictors"],
                   ["rules", "Rules"],
                 ] as const
               ).map(([id, label]) => {

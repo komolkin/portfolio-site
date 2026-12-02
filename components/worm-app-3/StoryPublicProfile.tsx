@@ -6,6 +6,7 @@ import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import { OutcomeSticker } from "./OutcomeSticker";
 import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
 import TopToast, { useTopToast } from "./TopToast";
+import { predictionDollars } from "./marketActivity";
 
 const counts = new Intl.NumberFormat("en-US");
 
@@ -14,6 +15,8 @@ export type PublicPrediction = {
   question: string;
   image: string;
   outcome: "Yes" | "No";
+  stake: number;
+  value: number;
 };
 
 export default function StoryPublicProfile({
@@ -95,7 +98,12 @@ export default function StoryPublicProfile({
             {predictions.map((prediction) => (
               <li key={prediction.id} className="flex items-center gap-3 rounded-[18px] bg-white/75 p-3">
                 <Image src={prediction.image} alt="" width={52} height={52} className="size-[52px] shrink-0 rounded-lg object-cover" />
-                <p className="min-w-0 flex-1 text-sm font-semibold leading-tight">{prediction.question}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-semibold leading-tight">{prediction.question}</p>
+                  <p className="mt-1 text-xs tabular-nums text-black/55">
+                    {predictionDollars.format(prediction.stake)} → {predictionDollars.format(prediction.value)}
+                  </p>
+                </div>
                 <OutcomeSticker label={prediction.outcome} size="md" />
               </li>
             ))}

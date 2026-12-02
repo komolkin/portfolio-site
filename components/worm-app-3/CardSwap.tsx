@@ -43,9 +43,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
    block's middle as it was when it sat on .csw. */
 
 const W = 360;
-const H = 365;
-const CW = 208;
-const CH = 261;
+const H = 425;
+const CW = 262;
+const CH = 328;
 const STEP_X = 34;
 const STEP_Y = 26;
 const STEP_Z = 70;
@@ -57,7 +57,7 @@ const slot = (k: number) =>
 export function CardSwap<T extends { id: string }>({
   cards,
   renderCard,
-  renderControls,
+  controls,
   cardAction,
   /* off by default: a stack that reshuffles itself on a timer is a
      thing that keeps moving while you are reading the page */
@@ -67,7 +67,7 @@ export function CardSwap<T extends { id: string }>({
 }: {
   cards: readonly T[];
   renderCard: (card: T, front: boolean) => ReactNode;
-  renderControls?: (swap: () => void) => ReactNode;
+  controls?: ReactNode;
   cardAction?: { label: (card: T) => string; open: (card: T) => void };
   auto?: boolean;
   every?: number;
@@ -204,7 +204,7 @@ export function CardSwap<T extends { id: string }>({
             );
           })}
         </div>
-        {renderControls?.(swap)}
+        {controls}
       </div>
     </div>
   );

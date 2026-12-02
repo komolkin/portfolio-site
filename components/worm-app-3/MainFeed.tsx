@@ -46,7 +46,7 @@ import SendWalletSheet from "./SendWalletSheet";
 import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
 import StoryPublicProfile from "./StoryPublicProfile";
 import MarketActivitySheet, { RankedMarketPositions } from "./MarketActivitySheet";
-import { getMarketActivityPositions } from "./marketActivity";
+import { getFeaturedActivityPosition, getMarketActivityPositions, predictionDollars } from "./marketActivity";
 import TopToast, { useTopToast } from "./TopToast";
 import { SHEET_ENTER_SPRING, SHEET_EXIT_EASE, SHEET_EXIT_TRANSITION } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
@@ -1155,7 +1155,7 @@ const STORY_USERS = [
 
 type PublicProfile = FollowListPerson & {
   follows: readonly string[];
-  predictions: readonly { marketId: string; outcome: Outcome }[];
+  predictions: readonly StoryPosition[];
 };
 
 type StoryMarket = { marketId: string; image?: string };
@@ -1209,13 +1209,13 @@ const marketFactSlides = WORM_STORY_GROUP.predictions.flatMap((prediction): Mark
   return [{ market, image, video: slideMedia?.video ?? market.video, title: prediction.title }];
 });
 
-const activityPredictions = new Map<string, { marketId: string; outcome: Outcome }[]>();
+const activityPredictions = new Map<string, StoryPosition[]>();
 const predictorNames = new Set<string>();
 for (const market of POSITION_MARKETS) {
   if (market.social) predictorNames.add(market.social.name);
-  for (const { name, outcome } of getMarketActivityPositions(market)) {
+  for (const { name, outcome, stake, entryPercent } of getMarketActivityPositions(market)) {
     predictorNames.add(name);
-    const prediction = { marketId: market.id, outcome };
+    const prediction = { marketId: market.id, outcome, stake, entryPercent };
     const previous = activityPredictions.get(name);
     if (previous) previous.push(prediction);
     else activityPredictions.set(name, [prediction]);
@@ -1249,13 +1249,6 @@ const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
   group.predictions.map((prediction, cardIndex) => ({ group, prediction, cardIndex })),
 );
 const STORY_DURATION_SECONDS = 8;
-const storyDollars = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
-
 const FOLLOWED_PROFILES_KEY = "worm-app-3:followed-story-profiles";
 
 function storyId(avatar: string, marketId: string) {
@@ -1273,9 +1266,11 @@ function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, bac
   const isFollowing = followedProfiles.includes(user.avatar);
   const storyMarkets = new Set(user.predictions.map(({ marketId }) => marketId));
   const predictions = [
-    ...MARKETS.flatMap(({ id, social }) => social?.name === user.name && !storyMarkets.has(id)
-      ? [{ marketId: id, outcome: social.outcome }]
-      : []),
+    ...MARKETS.flatMap((market) => {
+      if (market.social?.name !== user.name || storyMarkets.has(market.id)) return [];
+      const position = getFeaturedActivityPosition(market);
+      return position ? [{ ...position, marketId: market.id }] : [];
+    }),
     ...user.predictions,
   ];
   const knownMarkets = new Set(predictions.map(({ marketId }) => marketId));
@@ -1294,9 +1289,12 @@ function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, bac
         : user.follows.some((id) => id === avatar))}
       isFollowing={isFollowing}
       onToggleFollow={() => onToggleFollow(user.avatar)}
-      predictions={predictions.flatMap(({ marketId, outcome }) => {
-        const market = POSITION_MARKETS.find(({ id }) => id === marketId);
-        return market ? [{ id: market.id, question: market.question, image: market.thumb, outcome }] : [];
+      predictions={predictions.flatMap((position) => {
+        const market = POSITION_MARKETS.find(({ id }) => id === position.marketId);
+        if (!market) return [];
+        const { outcome, stake } = position;
+        const value = cashOutValue(position, outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent);
+        return [{ id: market.id, question: market.question, image: market.thumb, outcome, stake, value }];
       })}
       onBack={onBack}
       backLabel={backLabel}
@@ -1678,7 +1676,7 @@ function PredictionStories({
                           <span className="block truncate text-[16px] font-semibold">{activeUser.name}{isFeatured ? "" : " predicted"}</span>
                           {storyPosition && storyValue !== null && (
                             <span id={`worm-story-value-${activeIndex}`} className="mt-0.5 block whitespace-nowrap text-xs font-medium tabular-nums text-white/75">
-                              {storyDollars.format(storyPosition.stake)} → {storyDollars.format(storyValue)}
+                              {predictionDollars.format(storyPosition.stake)} → {predictionDollars.format(storyValue)}
                             </span>
                           )}
                         </span>
@@ -3079,7 +3077,7 @@ export default function MainFeed({
                 followedProfiles={followedProfiles ?? []}
                 onToggleFollow={toggleFollow}
                 onBack={() => setPublicProfile(null)}
-                backLabel={profileFollowList ? `Back to ${profileFollowList}` : activityMarket ? "Back to top positions" : openMarket ? "Back to market" : "Back to feed"}
+                backLabel={profileFollowList ? `Back to ${profileFollowList}` : activityMarket ? "Back to top predictors" : openMarket ? "Back to market" : "Back to feed"}
                 featuredMarketId={activityMarket?.id ?? openMarket?.id}
               />
             </motion.div>

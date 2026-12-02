@@ -40,7 +40,7 @@
 
 .csw-stage {
   position: absolute;
-  left: calc(30 * var(--csw-unit));
+  left: calc(8 * var(--csw-unit));
   bottom: calc(24 * var(--csw-unit));
   /* flat, so paint order is the z-index: a card sent back goes behind
      at once. The origin is the block's middle, where it was on .csw */
