@@ -285,9 +285,10 @@ export default function PositionsSheet({
 
   const { openPositionsValue, profit } = getPositionTotals(positions, combos, realizedProfit);
   const hasPositions = positions.length > 0 || combos.length > 0;
+  const needsFunds = isSignedIn && balance <= 0;
   const emptyState = !isSignedIn
     ? { title: "Sign in to see your positions", action: "Sign in", onAction: onSignIn }
-    : balance <= 0
+    : needsFunds
       ? { title: "Add funds to get started", text: "Make a deposit to place your first prediction.", action: "Deposit", onAction: () => setShowDeposit(true) }
       : { title: "No open positions yet", text: "Your positions will appear here after you place a prediction." };
 
@@ -439,6 +440,9 @@ export default function PositionsSheet({
                         <OpenPositionList positions={positions} combos={combos} onOpenPosition={onOpenPosition} />
                       ) : (
                         <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+                          {needsFunds && (
+                            <Image src="/worm-app-3/categories/cash.png" alt="" width={124} height={100} className="mb-4 h-auto w-[124px] shrink-0" draggable={false} />
+                          )}
                           <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>
                           {emptyState.text && (
                             <p className="mt-1.5 max-w-[240px] text-sm text-black/55">{emptyState.text}</p>
