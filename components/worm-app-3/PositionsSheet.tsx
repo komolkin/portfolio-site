@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent 
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import { profitTextColor } from "./marketColors";
-import DepositModal from "@/components/playground/projects/api/DepositModal";
+import DepositModal, { WORM_DEPOSIT_METHODS } from "@/components/playground/projects/api/DepositModal";
 import { SheetPager } from "@/components/playground/projects/api/ui";
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import { ComboPickEmblem, type ComboSheetPick } from "./ComboSheet";
@@ -341,6 +341,7 @@ export default function PositionsSheet({
                   <DepositModal
                     embedded
                     theme="light"
+                    paymentMethods={WORM_DEPOSIT_METHODS}
                     wallet=""
                     balance={balance}
                     backLabel="Back to predictions"

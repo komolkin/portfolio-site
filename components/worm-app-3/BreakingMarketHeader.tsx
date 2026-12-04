@@ -1,11 +1,32 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
 import type { Market } from "./markets";
 
-export default function BreakingMarketHeader({ market, signal, children }: {
+const CHART_WIDTH = 400;
+const CHART_HEIGHT = 128;
+
+function BreakingOddsChart({ previous, percent }: { previous: readonly number[]; percent: number }) {
+  const series = [...(previous.length ? previous : [percent]), percent];
+  const low = Math.min(...series) - 4;
+  const high = Math.max(...series) + 4;
+  const y = (value: number) => CHART_HEIGHT * (high - value) / (high - low);
+  const line = series.map((value, index) => {
+    const x = CHART_WIDTH * index / (series.length - 1);
+    return `${index === 0 ? "M" : "L"} ${x} ${y(value)}`;
+  }).join(" ");
+
+  return (
+    <figure className="-mx-5 flex flex-1 flex-col justify-center" aria-label={`Simulated odds chart, ending at ${percent}% chance`}>
+      <svg aria-hidden="true" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none" className="block h-[128px] w-full">
+        <path d={line} fill="none" stroke="#FF586D" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </figure>
+  );
+}
+
+export default function BreakingMarketHeader({ market, signal, showChart }: {
   market: Market;
   signal: NonNullable<Market["breakingNews"]>;
-  children: ReactNode;
+  showChart: boolean;
 }) {
   return (
     <>
@@ -25,13 +46,13 @@ export default function BreakingMarketHeader({ market, signal, children }: {
         <div className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#F74657]/45" />
       </div>
 
-      <div className="relative z-[2] mb-4 flex min-h-[320px] flex-col select-none">
+      <div className={`relative z-[2] mb-4 flex min-h-[320px] select-none flex-col ${showChart ? "flex-1" : ""}`}>
         <p className="mb-1 text-center text-[15px] font-extrabold uppercase leading-tight tracking-[0.12em] text-[#F74657]">
           Breaking
         </p>
 
         <h2 className="mb-2 text-center text-[25px] font-semibold leading-[1.13] tracking-[-0.03em] text-white">{market.question}</h2>
-        <div className="flex flex-1 items-center justify-center">{children}</div>
+        {showChart && <BreakingOddsChart previous={signal.simulatedHistory} percent={market.yesPercent} />}
       </div>
     </>
   );

@@ -31,7 +31,7 @@ import {
 } from "./sheetMotion";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "@/components/playground/projects/api/PositionSuccess";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "@/components/playground/projects/api/SheetButtonLoader";
-import DepositModal from "@/components/playground/projects/api/DepositModal";
+import DepositModal, { WORM_DEPOSIT_METHODS } from "@/components/playground/projects/api/DepositModal";
 import {
   AmountKeypad,
   AmountSheetHeader,
@@ -386,6 +386,7 @@ export function ComboSheet({
               <DepositModal
                 embedded
                 theme="light"
+                paymentMethods={WORM_DEPOSIT_METHODS}
                 wallet=""
                 balance={balance}
                 backLabel="Back to bundle amount"

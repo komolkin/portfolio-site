@@ -52,7 +52,7 @@ import { SHEET_ENTER_SPRING, SHEET_EXIT_EASE, SHEET_EXIT_TRANSITION, SHEET_INSTA
 import BookmarkIcon from "./BookmarkIcon";
 import { MARKET_COLORS } from "./marketColors";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
-import DepositModal from "@/components/playground/projects/api/DepositModal";
+import DepositModal, { WORM_DEPOSIT_METHODS } from "@/components/playground/projects/api/DepositModal";
 import {
   ComboSheet,
   comboMultiplier,
@@ -213,6 +213,7 @@ function toMarketScreenData(market: Market): {
       video: market.video,
       match: market.match,
       rules: market.rules,
+      context: market.context,
       moreMarketsUrl: market.moreMarketsUrl,
       options: eventOptions ?? (results && market.match ? [
         { ...yesOption, label: market.match.home.name },
@@ -1035,7 +1036,7 @@ function MarketCard({
         }}
         className={`relative touch-pan-y overflow-hidden will-change-transform ${MARKET_CARD_RADIUS} ${
           chrome
-            ? breakingNews ? MARKET_MEDIA_CARD : `${MARKET_MEDIA_CARD_MIN_HEIGHT} ${MARKET_MEDIA_CARD}`
+            ? `${MARKET_MEDIA_CARD_MIN_HEIGHT} ${MARKET_MEDIA_CARD}`
             : hasPosition
               ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
               : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
@@ -1071,14 +1072,7 @@ function MarketCard({
         </AnimatePresence>
 
         {breakingNews ? (
-          <BreakingMarketHeader market={market} signal={breakingNews}>
-            {!hasPosition && (
-              <ChanceGauge
-                percent={market.yesPercent}
-                breaking
-              />
-            )}
-          </BreakingMarketHeader>
+          <BreakingMarketHeader market={market} signal={breakingNews} showChart={!hasPosition} />
         ) : (
           <MarketCardHeader
             category={market.category}
@@ -1119,7 +1113,7 @@ function MarketCard({
                 cashingOut={false}
                 stickerReady={stickerReady}
                 onCashOut={() => onCashOut(position)}
-                onAdjust={market.match ? undefined : (delta) => onAdjustPosition(position.marketId, delta)}
+                onAdjust={market.match || breakingNews ? undefined : (delta) => onAdjustPosition(position.marketId, delta)}
                 className="mt-0"
               />
             </motion.div>
@@ -1254,7 +1248,7 @@ const WORM_STORY_GROUP = {
   kind: "featured",
   user: { name: "Worm", avatar: "worm", avatarSrc: "/worm-app-3/stories/worm.png" },
   predictions: [
-    { marketId: "nvidia-ceo", previousYesPercent: 8 },
+    { marketId: "nvidia-ceo", previousYesPercent: 8, image: "/worm-app-3/bg/jensen-huang.jpg" },
     { marketId: "btc-100k", previousYesPercent: 47, image: "/worm-app-3/bg/bitcoin-coins.jpg" },
     { marketId: "barca-madrid", previousYesPercent: 38, image: "/worm-app-3/bg/barcelona-clasico-highlight.jpg" },
     { marketId: "charli-xcx-album", previousYesPercent: 29 },
@@ -1293,8 +1287,9 @@ function storyFollowers(avatar: string) {
 const PROFILE_AVATAR = STORY_USERS[0].avatar;
 const PROFILE_FOLLOWERS = storyFollowers(PROFILE_AVATAR);
 const VIEWER = { name: "You", avatar: PROFILE_AVATAR };
+const SHOW_WORM_STORIES = false;
 const STORY_GROUPS: readonly StoryGroup[] = [
-  WORM_STORY_GROUP,
+  ...(SHOW_WORM_STORIES ? [WORM_STORY_GROUP] : []),
   ...STORY_USERS.map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
 ];
 const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
@@ -1738,7 +1733,7 @@ function PredictionStories({
                         {featuredPrediction ? (
                           <ChanceGauge
                             percent={market.yesPercent}
-                            caption={oddsSpikeCaption(market.breakingNews?.previousYesPercent ?? featuredPrediction.previousYesPercent, market.yesPercent)}
+                            caption={oddsSpikeCaption(featuredPrediction.previousYesPercent, market.yesPercent)}
                             breaking
                             paused={playbackPaused}
                           />
@@ -3129,6 +3124,7 @@ export default function MainFeed({
         <div className="absolute inset-0 z-50">
           <DepositModal
             theme="light"
+            paymentMethods={WORM_DEPOSIT_METHODS}
             wallet=""
             balance={balance}
             sheetHeight={MARKET_SHEET_HEIGHT}

@@ -43,6 +43,7 @@ const WIN_SPARKLES = [
 
 type Step = "amount" | "method" | "pay" | "processing" | "success";
 type Method = "apple" | "card" | "bank" | "crypto";
+export const WORM_DEPOSIT_METHODS = ["apple", "crypto"] as const;
 
 const METHODS: {
   id: Method;
@@ -259,6 +260,7 @@ export default function DepositModal({
   sheetHeight,
   embedded = false,
   backLabel,
+  paymentMethods,
   onClose,
   onComplete,
 }: {
@@ -268,6 +270,7 @@ export default function DepositModal({
   sheetHeight?: string;
   embedded?: boolean;
   backLabel?: string;
+  paymentMethods?: readonly Method[];
   onClose: () => void;
   onComplete: (amountUsd: number) => void;
 }) {
@@ -555,7 +558,7 @@ export default function DepositModal({
               </div>
             </div>
             <div className={`overflow-hidden rounded-[20px] ${surface}`}>
-              {METHODS.map((item, index) => (
+              {METHODS.filter(({ id }) => !paymentMethods || paymentMethods.includes(id)).map((item, index) => (
                 <button
                   key={item.id}
                   type="button"

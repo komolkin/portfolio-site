@@ -1,6 +1,9 @@
 import type { FootballMatch } from "./MatchScoreboard";
+import type { MarketContextItem } from "./MarketScreen";
 
 export type Topic = "sports" | "crypto" | "culture" | "tech" | "politics";
+
+const DARIO_AMODEI_PHOTO = "/worm-app-3/bg/dario-amodei.webp?v=2";
 
 export type Market = {
   id: string;
@@ -18,19 +21,41 @@ export type Market = {
   yesPercent: number;
   breakingNews?: {
     image: string;
-    previousYesPercent: number;
+    simulatedHistory: readonly number[];
   };
   affirmativeLabel?: string;
   outcomePortrait?: string;
   parentMarketId?: string;
   alternatives?: readonly { id: string; label: string; percent: number; portrait?: string }[];
   rules?: string;
+  context?: MarketContextItem[];
   moreMarketsUrl?: string;
   /** Featured predictor and count for feed cards. */
   social?: { name: string; others: number; outcome: "Yes" | "No" };
 };
 
 export const MARKETS: readonly Market[] = [
+  {
+    id: "anthropic-post-quantum-research",
+    category: "Tech",
+    topic: "tech",
+    question: "Will Anthropic publish more post-quantum security research by March 31, 2027?",
+    thumb: DARIO_AMODEI_PHOTO,
+    yesPercent: 50,
+    breakingNews: {
+      image: DARIO_AMODEI_PHOTO,
+      simulatedHistory: [31, 32, 31, 33, 32, 32, 30, 31, 33, 34, 33, 35, 36, 34, 35, 37, 45, 49, 47, 51, 53, 52, 50, 51, 49, 48, 50, 51],
+    },
+    rules: "Resolves Yes if Anthropic publishes a new paper, technical report, or research post on post-quantum cryptography after December 4, 2026 and by 11:59 p.m. UTC on March 31, 2027. Policy statements and updates to existing publications do not count. Otherwise resolves No.",
+    context: [{
+      id: "anthropic-post-quantum-statement",
+      image: DARIO_AMODEI_PHOTO,
+      source: "Anthropic",
+      headline: "Anthropic backs a faster transition to post-quantum cryptography",
+      time: "Dec 2, 2026",
+      url: "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+    }],
+  },
   {
     id: "coventry-ipswich",
     category: "English Premier League",
@@ -86,10 +111,6 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/bg/jensen-huang-cover.jpg",
     video: "/worm-app-3/bg/alexes-nakamoto.mp4?v=2",
     yesPercent: 18,
-    breakingNews: {
-      image: "/worm-app-3/bg/jensen-huang.jpg",
-      previousYesPercent: 8,
-    },
     social: { name: "Nass", others: 22, outcome: "Yes" },
   },
   {

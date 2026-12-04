@@ -23,7 +23,7 @@ import type { PolymarketWalletPosition } from "@/lib/polymarketscan";
 import type { SharePositionPayload } from "./SharePositionModal";
 import { GifThumb, TakeComposer } from "./richMessage";
 import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
-import DepositModal from "./DepositModal";
+import DepositModal, { WORM_DEPOSIT_METHODS } from "./DepositModal";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
 import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "./PositionSuccess";
@@ -951,6 +951,7 @@ export default function TradeFlowModal({
               <DepositModal
                 embedded
                 theme={theme}
+                paymentMethods={useMarketSheetMotion ? WORM_DEPOSIT_METHODS : undefined}
                 balance={depositBalance ?? 0}
                 wallet=""
                 onClose={() => goTo("amount", -1)}
