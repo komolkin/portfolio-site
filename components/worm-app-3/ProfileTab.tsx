@@ -4,13 +4,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MutableRefObj
 import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
-import { CopyIcon, SheetBackIcon } from "@/components/playground/projects/api/ui";
+import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import SettingsScreen from "@/components/playground/projects/api/SettingsScreen";
 import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import type { FollowListKind } from "./ProfileFollowSheet";
 import ProfileActivity, { type ProfileActivityEntry } from "./ProfileActivity";
-import TopToast, { useTopToast } from "./TopToast";
 
 type Page = "profile" | "settings" | "edit";
 
@@ -23,19 +22,15 @@ const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center
 const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
 const PROFILE_HEADER_EXPANDED = 194;
 const PROFILE_HEADER_COMPACT = 62;
-const BALANCE_ACTION_RADIUS = 80;
-const BALANCE_ACTION_DIAGONAL = BALANCE_ACTION_RADIUS / Math.SQRT2;
-
-function BalanceActions({ onDeposit, onSend, onCopy }: { onDeposit: () => void; onSend: () => void; onCopy: () => void }) {
+function BalanceActions({ onDeposit, onSend }: { onDeposit: () => void; onSend: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const actionsId = useId();
   const reducedMotion = useReducedMotion();
   const actions = [
-    { label: "Add money", path: "M12 5v14m-5-5 5 5 5-5", x: -BALANCE_ACTION_RADIUS, y: 0, onSelect: onDeposit, opensDialog: true, primary: true },
-    { label: "Send", path: "M12 19V5m-5 5 5-5 5 5", x: -BALANCE_ACTION_DIAGONAL, y: -BALANCE_ACTION_DIAGONAL, onSelect: onSend, opensDialog: true },
-    { label: "Copy demo wallet address", x: 0, y: -BALANCE_ACTION_RADIUS, onSelect: onCopy },
+    { label: "Add money", onSelect: onDeposit, primary: true },
+    { label: "Send", onSelect: onSend, primary: false },
   ];
 
   useEffect(() => {
@@ -59,7 +54,7 @@ function BalanceActions({ onDeposit, onSend, onCopy }: { onDeposit: () => void; 
   return (
     <div
       ref={rootRef}
-      className="relative size-12 shrink-0 self-end"
+      className="grid w-full shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
       onKeyDown={(event) => {
         if (!open || event.key !== "Escape") return;
         event.stopPropagation();
@@ -73,7 +68,7 @@ function BalanceActions({ onDeposit, onSend, onCopy }: { onDeposit: () => void; 
         aria-expanded={open}
         aria-controls={actionsId}
         onClick={() => setOpen(!open)}
-        className={`relative z-[1] grid size-12 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black motion-safe:transition-[transform,background-color,color] motion-safe:active:scale-95 ${open ? "bg-black/[0.06] text-black" : "bg-black text-white"}`}
+        className={`relative z-[1] col-start-2 row-start-1 grid size-12 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black motion-safe:transition-[transform,background-color,color] motion-safe:active:scale-95 ${open ? "bg-black/[0.06] text-black" : "bg-black text-white"}`}
       >
         <motion.span className="grid place-items-center" initial={false} animate={{ rotate: open ? 45 : 0 }} transition={{ duration: reducedMotion ? 0 : 0.24, ease: SHEET_EXIT_EASE }}>
           <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
@@ -81,31 +76,32 @@ function BalanceActions({ onDeposit, onSend, onCopy }: { onDeposit: () => void; 
           </svg>
         </motion.span>
       </button>
-      <div id={actionsId} role="group" aria-label="Balance actions" aria-hidden={!open || undefined}>
-        {actions.map(({ label, path, x, y, onSelect, opensDialog, primary }, index) => (
-          <motion.button
+      <motion.div
+        id={actionsId}
+        role="group"
+        aria-label="Balance actions"
+        aria-hidden={!open || undefined}
+        initial={false}
+        animate={{ opacity: open ? 1 : 0, x: open || reducedMotion ? 0 : 10 }}
+        transition={{ duration: reducedMotion ? 0 : open ? 0.28 : 0.18, ease: SHEET_EXIT_EASE }}
+        className="col-start-1 row-start-1 grid min-w-0 grid-cols-2 gap-2"
+      >
+        {actions.map(({ label, onSelect, primary }) => (
+          <button
             key={label}
             type="button"
-            aria-label={label}
-            aria-haspopup={opensDialog ? "dialog" : undefined}
+            aria-haspopup="dialog"
             disabled={!open}
             onClick={() => {
               closeActions();
               onSelect();
             }}
-            initial={false}
-            animate={open ? { x, y, opacity: 1, scale: 1 } : { x: 0, y: 0, opacity: 0, scale: 0.65 }}
-            transition={{ duration: reducedMotion ? 0 : open ? 0.32 : 0.2, delay: reducedMotion || !open ? 0 : index * 0.035, ease: SHEET_EXIT_EASE }}
-            className={`absolute left-0.5 top-0.5 grid size-11 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:pointer-events-none ${primary ? "bg-black text-white" : "bg-black/[0.06] text-black"}`}
+            className={`flex h-12 min-w-0 items-center justify-center whitespace-nowrap rounded-[16px] px-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:pointer-events-none motion-safe:transition-transform motion-safe:active:scale-95 ${primary ? "bg-black text-white" : "bg-black/[0.06] text-black"}`}
           >
-            {path ? (
-              <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d={path} />
-              </svg>
-            ) : <CopyIcon className="size-5" />}
-          </motion.button>
+            {label}
+          </button>
         ))}
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -200,7 +196,6 @@ export default function ProfileTab({
   const [draftName, setDraftName] = useState(initialName);
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
-  const { message: copyStatus, showToast: showCopyToast } = useTopToast();
   const profileDetailsRef = useRef<HTMLDivElement>(null);
   const [showCompactIdentity, setShowCompactIdentity] = useState(false);
 
@@ -257,15 +252,6 @@ export default function ProfileTab({
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setInviteStatus("Couldn’t share the invite link.");
       }
-    }
-  }
-
-  async function copyWalletAddress() {
-    try {
-      await navigator.clipboard.writeText(DEMO_WALLET_ADDRESS);
-      showCopyToast("Demo wallet address copied");
-    } catch {
-      showCopyToast("Couldn’t copy wallet address");
     }
   }
 
@@ -328,7 +314,7 @@ export default function ProfileTab({
                 <NumberFlow value={balance} locales="en-US" format={dollarFormat} trend={0} className="[&::part(fraction)]:text-black/45" />
               </p>
             </div>
-            <BalanceActions onDeposit={onDeposit} onSend={onSend} onCopy={copyWalletAddress} />
+            <BalanceActions onDeposit={onDeposit} onSend={onSend} />
           </section>
           <ProfileActivity entries={activity} onOpenMarket={onOpenActivityMarket} />
         </div>
@@ -394,7 +380,6 @@ export default function ProfileTab({
           </button>
         </form>
       </ProfilePage>
-      <TopToast message={copyStatus} />
     </div>
   );
 }
