@@ -48,7 +48,7 @@ import StoryPublicProfile from "./StoryPublicProfile";
 import MarketActivitySheet, { RankedMarketPositions } from "./MarketActivitySheet";
 import { getFeaturedActivityPosition, getMarketActivityPositions, predictionDollars } from "./marketActivity";
 import TopToast, { useTopToast } from "./TopToast";
-import { SHEET_ENTER_SPRING, SHEET_EXIT_EASE, SHEET_EXIT_TRANSITION } from "./sheetMotion";
+import { SHEET_ENTER_SPRING, SHEET_EXIT_EASE, SHEET_EXIT_TRANSITION, SHEET_INSTANT_TRANSITION } from "./sheetMotion";
 import BookmarkIcon from "./BookmarkIcon";
 import { MARKET_COLORS } from "./marketColors";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
@@ -58,7 +58,8 @@ import {
   comboMultiplier,
   type ComboSheetPick,
 } from "./ComboSheet";
-import ComboFeedCard, { type ComboFeedPick } from "./ComboFeedCard";
+import type { ComboFeedPick } from "./ComboFeedCard";
+import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
   type MarketScreenMarket,
@@ -83,17 +84,19 @@ import {
   outcomeFromOffset,
 } from "./MarketCardPresentation";
 import MatchScoreboard from "./MatchScoreboard";
-import MarketFactsSlideshow, { type MarketFactSlide } from "./MarketFactsSlideshow";
 import { EVENT_OUTCOME_MARKETS, MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   BROWSE_CATEGORIES,
+  CATEGORY_TRANSITION,
   SearchBar,
   SearchBrowse,
-  SearchCategoryHeader,
+  SearchCategoryPage,
   marketBrowseCategory,
+  popularBundles,
   type BrowseCategory,
 } from "./SearchDiscovery";
+import { SPORTS, marketSport, type Sport } from "./sports";
 import {
   cashOutValue,
   MIN_POSITION_STAKE,
@@ -288,11 +291,15 @@ function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
   const percent =
     outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent;
   const match = (MARKETS.find(({ id }) => id === market.parentMarketId) ?? market).match;
+  const matchup = match ?? market.bundleMatch;
+  const label = marketOutcomeLabel(market, outcome) ?? (outcome === "Yes"
+    ? matchup?.home.name ?? "Happens"
+    : matchup ? `${matchup.home.name} doesn’t win` : "Doesn’t happen");
   return {
     id: `${market.id}-${outcome}`,
     groupId: market.parentMarketId ?? market.id,
-    label: `${marketOutcomeLabel(market, outcome) ?? outcome} · ${percent}%`,
-    subtitle: match?.title ?? market.question,
+    label: `${label} · ${percent}%`,
+    subtitle: matchup?.title ?? market.question.replace(/^Will /, "").replace(/\?$/, ""),
     logo: market.thumb,
     percent,
   };
@@ -306,6 +313,46 @@ const sportsComboPicks: ComboFeedPick[] = [
   const market = MARKETS.find(({ id }) => id === marketId);
   return market ? [{ ...toComboPick(market, "Yes"), title, percent: market.yesPercent, logo: logo ?? market.thumb }] : [];
 });
+
+const comboPickTitles: Partial<Record<string, string>> = {
+  "margaret-qualley-bond": "Margaret Qualley as Bond girl",
+  "charli-xcx-album": "New Charli XCX album in 2027",
+  "met-gala-theme": "Met Gala theme leaks early",
+  "oscars-best-picture": "Non-English film wins Best Picture",
+  "nvidia-ceo": "Jensen Huang leaves NVIDIA",
+  "apple-foldable": "Foldable iPhone announced in 2027",
+  "openai-ipo": "OpenAI files for an IPO before 2028",
+  "scotus-ai": "Supreme Court takes up AI copyright",
+  "gta-vi-nov19": "GTA VI comes to PC in 2026",
+  "grammys-album": "Hip-hop wins Album of the Year",
+  "netflix-top-title": "Non-English series tops Netflix",
+  "stranger-things-finale": "Stranger Things finale tops 50M views",
+};
+
+const comboSpotlightCards: readonly ComboSpotlightCard[] = [
+  {
+    id: "sports",
+    title: "Sports Combo",
+    image: "/worm-app-3/bg/sevilla-valencia.jpg",
+    video: "/worm-app-3/bg/sevilla-valencia.mp4",
+    picks: sportsComboPicks,
+  },
+  ...popularBundles.flatMap(({ title, markets }) => {
+    const cover = markets[0];
+    if (!cover) return [];
+    return [{
+      id: cover.id,
+      title,
+      image: cover.backdrop ?? cover.thumb,
+      video: cover.video,
+      picks: markets.map((market) => ({
+        ...toComboPick(market, "Yes"),
+        title: comboPickTitles[market.id] ?? market.question,
+        percent: market.yesPercent,
+      })),
+    }];
+  }),
+].filter(({ picks }) => picks.length >= 2);
 
 const BREAKING_GAUGE_COLOR = "#F74657";
 
@@ -692,7 +739,7 @@ function BetReveal({
                 </svg>
               </span>
               <p className="mt-2.5 text-center text-[13px] font-bold text-black">
-                {comboRemove ? "Remove from combo" : "Add to combo"}
+                {comboRemove ? "Remove from bundle" : "Add to bundle"}
               </p>
             </motion.div>
           ) : showAmount ? (
@@ -1062,7 +1109,7 @@ function MarketCard({
                 cashingOut={false}
                 stickerReady={stickerReady}
                 onCashOut={() => onCashOut(position)}
-                onAdjust={(delta) => onAdjustPosition(position.marketId, delta)}
+                onAdjust={market.match ? undefined : (delta) => onAdjustPosition(position.marketId, delta)}
                 className="mt-0"
               />
             </motion.div>
@@ -1088,7 +1135,7 @@ function MarketCard({
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("Yes")}
-                  className={`${MARKET_CARD_ACTION} ${market.match ? "px-2 text-center leading-tight" : ""} ${
+                  className={`${MARKET_CARD_ACTION} ${market.match ? "flex-col px-2 text-center leading-tight" : ""} ${
                     dragOutcome === "No"
                       ? chrome
                         ? MARKET_MEDIA_ACTION_MUTED
@@ -1105,13 +1152,13 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {`${market.match?.home.shortName ?? market.affirmativeLabel ?? "Yes"} ${market.yesPercent}%`}
+                  {market.match ? <><span>{market.match.home.shortName}</span><span>{market.yesPercent}%</span></> : `${market.affirmativeLabel ?? "Yes"} ${market.yesPercent}%`}
                 </button>
                 <button
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("No")}
-                  className={`${MARKET_CARD_ACTION} ${market.match ? "px-2 text-center leading-tight" : ""} ${
+                  className={`${MARKET_CARD_ACTION} ${market.match ? "flex-col px-2 text-center leading-tight" : ""} ${
                     dragOutcome === "Yes"
                       ? chrome
                         ? MARKET_MEDIA_ACTION_MUTED
@@ -1128,7 +1175,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {`${market.match?.away.shortName ?? rightMarket.affirmativeLabel ?? "No"} ${rightPercent}%`}
+                  {market.match ? <><span>{market.match.away.shortName}</span><span>{rightPercent}%</span></> : `${rightMarket.affirmativeLabel ?? "No"} ${rightPercent}%`}
                 </button>
               </div>
             </motion.div>
@@ -1141,7 +1188,7 @@ function MarketCard({
             }`}
           >
             <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={() => socialActions.onOpenProfile(featuredPredictor)}>{featuredPredictor.name}</button>
-            {" and "}
+            {" & "}
             <button type="button" aria-haspopup="dialog" className={`font-semibold ${chrome ? "text-white" : "text-black"}`} onPointerDown={(event) => event.stopPropagation()} onClick={socialActions.onOpenPositions}>{activity.others} others</button>
             {" predicted"}
           </p>
@@ -1190,53 +1237,20 @@ type PublicProfile = FollowListPerson & {
 type StoryMarket = { marketId: string; image?: string };
 type StoryPosition = StoryMarket & Pick<PlacedPosition, "stake" | "outcome" | "entryPercent">;
 type StoryGroup =
-  | { kind: "featured"; user: FollowListPerson; predictions: readonly (StoryMarket & { previousYesPercent: number; title: string; slideMarketId?: string; slideMedia?: { image: string; video: string } })[] }
+  | { kind: "featured"; user: FollowListPerson; predictions: readonly (StoryMarket & { previousYesPercent: number })[] }
   | { kind: "user"; user: PublicProfile; predictions: readonly StoryPosition[] };
 
 const WORM_STORY_GROUP = {
   kind: "featured",
   user: { name: "Worm", avatar: "worm", avatarSrc: "/worm-app-3/stories/worm.png" },
   predictions: [
-    { marketId: "nvidia-ceo", previousYesPercent: 8, title: "Jensen Huang out as NVIDIA CEO by the end of 2026" },
-    { marketId: "btc-100k", previousYesPercent: 47, image: "/worm-app-3/bg/bitcoin-coins.jpg", title: "Bitcoin closes above $100,000 this month" },
-    {
-      marketId: "barca-madrid",
-      previousYesPercent: 38,
-      title: "Barcelona beats Real Madrid this weekend",
-      // LaLiga highlights from the October 25, 2026 match: https://www.youtube.com/watch?v=VzRr1zWFl8U
-      slideMedia: {
-        image: "/worm-app-3/bg/barcelona-clasico-highlight.jpg",
-        video: "/worm-app-3/bg/barcelona-clasico-highlight.mp4",
-      },
-    },
-    {
-      marketId: "taylor-swift-album",
-      previousYesPercent: 29,
-      slideMarketId: "charli-xcx-album",
-      title: "Charli XCX releases a new studio album in 2027",
-    },
-    {
-      marketId: "gta-vi-nov19",
-      previousYesPercent: 40,
-      title: "Grand Theft Auto VI comes to PC by the end of 2026",
-      // Excerpt from Trailer 2: https://www.rockstargames.com/VI/media/videos
-      slideMedia: {
-        image: "/worm-app-3/bg/gta-vi-trailer-2.jpg",
-        video: "/worm-app-3/bg/gta-vi-trailer-2.mp4",
-      },
-    },
+    { marketId: "nvidia-ceo", previousYesPercent: 8 },
+    { marketId: "btc-100k", previousYesPercent: 47, image: "/worm-app-3/bg/bitcoin-coins.jpg" },
+    { marketId: "barca-madrid", previousYesPercent: 38, image: "/worm-app-3/bg/barcelona-clasico-highlight.jpg" },
+    { marketId: "charli-xcx-album", previousYesPercent: 29 },
+    { marketId: "gta-vi-nov19", previousYesPercent: 40, image: "/worm-app-3/bg/gta-vi-trailer-2.jpg" },
   ],
 } as const satisfies StoryGroup;
-
-const marketFactSlides = WORM_STORY_GROUP.predictions.flatMap((prediction): MarketFactSlide[] => {
-  const marketId = "slideMarketId" in prediction ? prediction.slideMarketId : prediction.marketId;
-  const market = MARKETS.find(({ id }) => id === marketId);
-  if (!market) return [];
-  const slideMedia = "slideMedia" in prediction ? prediction.slideMedia : undefined;
-  const image = slideMedia?.image ?? ("image" in prediction ? prediction.image : undefined)
-    ?? market.breakingNews?.image ?? market.backdrop ?? market.thumb;
-  return [{ market, image, video: slideMedia?.video ?? market.video, title: prediction.title }];
-});
 
 const activityPredictions = new Map<string, StoryPosition[]>();
 const predictorNames = new Set<string>();
@@ -1269,9 +1283,8 @@ function storyFollowers(avatar: string) {
 const PROFILE_AVATAR = STORY_USERS[0].avatar;
 const PROFILE_FOLLOWERS = storyFollowers(PROFILE_AVATAR);
 const VIEWER = { name: "You", avatar: PROFILE_AVATAR };
-const SHOW_WORM_STORIES = false;
 const STORY_GROUPS: readonly StoryGroup[] = [
-  ...(SHOW_WORM_STORIES ? [WORM_STORY_GROUP] : []),
+  WORM_STORY_GROUP,
   ...STORY_USERS.map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
 ];
 const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
@@ -2429,6 +2442,7 @@ export default function MainFeed({
     useState<FeedCategory["id"]>("trending");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchCategory, setSearchCategory] = useState<BrowseCategory | null>(null);
+  const [selectedSport, setSelectedSport] = useState<Sport | null>(null);
   const [comboPicks, setComboPicks] = useState<ComboSheetPick[]>([]);
   const [comboOpen, setComboOpen] = useState(false);
   const [comboShakeKey, setComboShakeKey] = useState(0);
@@ -2444,7 +2458,9 @@ export default function MainFeed({
   tradeFlowRef.current = tradeFlow;
   const feedRef = useRef<HTMLDivElement>(null);
   const searchCategoryTitleRef = useRef<HTMLHeadingElement>(null);
-  const searchBrowseReturn = useRef<{ category: BrowseCategory; scrollTop: number } | null>(null);
+  const searchCategoryScrollRef = useRef<HTMLDivElement>(null);
+  const searchCategoryScrollTop = useRef(0);
+  const searchBrowseReturn = useRef<BrowseCategory | null>(null);
   const profileScrollRef = useRef<HTMLElement>(null);
   const tabScrollPositions = useRef<Record<FeedTab, number>>({ home: 0, search: 0, bookmarks: 0, profile: 0 });
   const [feedMotionKey, setFeedMotionKey] = useState(0);
@@ -2467,7 +2483,6 @@ export default function MainFeed({
   }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(() => {
-    if (searchCategory) return MARKETS.filter((market) => marketBrowseCategory(market) === searchCategory);
     if (!query) return [];
     return MARKETS.filter((market) => {
       const browseCategory = marketBrowseCategory(market);
@@ -2480,8 +2495,19 @@ export default function MainFeed({
         ...(market.alternatives?.map(({ label }) => label) ?? []),
       ].some((label) => label?.toLowerCase().includes(query));
     });
-  }, [query, searchCategory]);
+  }, [query]);
+  const categoryMarkets = useMemo(() => {
+    if (!searchCategory) return [];
+    if (searchCategory === "sports") {
+      return MARKETS.filter((market) => {
+        const sport = marketSport(market);
+        return selectedSport ? sport === selectedSport : market.topic === "sports" || Boolean(sport);
+      });
+    }
+    return MARKETS.filter((market) => marketBrowseCategory(market) === searchCategory);
+  }, [searchCategory, selectedSport]);
   const showingSearch = activeTab === "search";
+  const categoryOpen = showingSearch && searchCategory !== null;
   const showingBookmarks = activeTab === "bookmarks";
   const showingProfile = activeTab === "profile";
   const feedMarkets = showingSearch
@@ -2496,19 +2522,23 @@ export default function MainFeed({
   useLayoutEffect(() => {
     const scroller = feedRef.current;
     if (!scroller) return;
-    if (searchCategory) {
-      scroller.scrollTop = 0;
+    scroller.inert = categoryOpen;
+    if (categoryOpen) {
+      if (searchCategoryScrollRef.current) {
+        searchCategoryScrollRef.current.scrollTop = searchCategoryScrollTop.current;
+      }
       searchCategoryTitleRef.current?.focus({ preventScroll: true });
-    } else if (searchBrowseReturn.current) {
-      const { category, scrollTop } = searchBrowseReturn.current;
+    } else if (showingSearch && searchBrowseReturn.current) {
+      const category = searchBrowseReturn.current;
       searchBrowseReturn.current = null;
-      scroller.scrollTop = scrollTop;
       scroller.querySelector<HTMLElement>(`#worm-browse-${category}`)?.focus({ preventScroll: true });
     }
-  }, [searchCategory]);
+  }, [categoryOpen, showingSearch]);
 
   const openSearchCategory = (category: BrowseCategory) => {
-    searchBrowseReturn.current = { category, scrollTop: feedRef.current?.scrollTop ?? 0 };
+    searchBrowseReturn.current = category;
+    searchCategoryScrollTop.current = 0;
+    setSelectedSport(null);
     hapticTap();
     setSearchCategory(category);
   };
@@ -2521,9 +2551,11 @@ export default function MainFeed({
   const switchFeedTab = (tab: FeedTab) => {
     const scroller = activeTab === "profile" ? profileScrollRef.current : feedRef.current;
     if (tab === activeTab) {
-      scroller?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      const activeScroller = categoryOpen ? searchCategoryScrollRef.current : scroller;
+      activeScroller?.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
       return;
     }
+    if (categoryOpen) searchCategoryScrollTop.current = searchCategoryScrollRef.current?.scrollTop ?? 0;
     tabScrollPositions.current[activeTab] = scroller?.scrollTop ?? 0;
     setActiveTab(tab);
   };
@@ -2666,7 +2698,7 @@ export default function MainFeed({
     const combo = { id: nextComboId.current++, picks: [...picks], stake, payout };
     setBalance((current) => current - stake);
     setPlacedCombos((current) => [combo, ...current]);
-    recordActivity({ kind: "open", title: `${picks.length}-pick combo`, amount: stake });
+    recordActivity({ kind: "open", title: `${picks.length}-pick bundle`, amount: stake });
     return true;
   }, [recordActivity]);
 
@@ -2888,20 +2920,41 @@ export default function MainFeed({
     </div>
   ) : null;
 
-  const sportsComboCard = activeTab === "home" && (activeCategory === "trending" || activeCategory === "sports") && sportsComboPicks.length >= 3 ? (
-    <ComboFeedCard
-      key="sports-combo"
-      category="Sports"
-      image="/worm-app-3/bg/sevilla-valencia.jpg"
-      video="/worm-app-3/bg/sevilla-valencia.mp4"
-      picks={sportsComboPicks}
-      added={sportsComboPicks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
-      onAdd={() => {
-        if (addComboPicks(sportsComboPicks)) hapticSuccess();
-        else showFeedToast(`Remove picks to fit the ${MAX_COMBO_PICKS}-pick limit`);
+  const renderMarketCard = (market: Market, index: number) => (
+    <motion.div
+      key={`${activeTab}-${feedMotionKey}-${market.id}`}
+      data-market-wrap
+      layout="position"
+      layoutDependency={positions}
+      className="relative min-w-0 overflow-visible"
+      initial={showingSearch || reducedMotion || tabScrollPositions.current[activeTab] > 0 ? false : { opacity: 0, y: 22 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.4,
+        delay: 0.05 + index * 0.055,
+        ease: [0.22, 1, 0.36, 1],
       }}
-    />
-  ) : null;
+    >
+      <MarketCard
+        market={market}
+        comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
+        activePositions={getActivePositions(market)}
+        balance={balance}
+        onOpenMarket={openMarketPage}
+        socialActions={{
+          onOpenProfile: setPublicProfile,
+          onOpenPositions: () => setActivityMarket(market),
+        }}
+        onCommitTrade={openTrade}
+        onToggleCombo={toggleCombo}
+        onCashOut={cashOutPosition}
+        onAdjustPosition={adjustPosition}
+      />
+    </motion.div>
+  );
+  const feedOffset = reducedMotion ? "0%"
+    : publicProfile && !activityMarket && !openMarket && !profileFollowList ? "-24%"
+    : categoryOpen ? "-16%" : "0%";
 
   return (
     <div
@@ -2912,8 +2965,9 @@ export default function MainFeed({
         ref={feedRef}
         layoutScroll
         initial={false}
-        animate={{ x: publicProfile && !activityMarket && !openMarket && !profileFollowList && !reducedMotion ? "-24%" : "0%" }}
-        transition={PUBLIC_PROFILE_PUSH}
+        animate={{ x: feedOffset }}
+        transition={reducedMotion ? SHEET_INSTANT_TRANSITION : showingSearch ? CATEGORY_TRANSITION : PUBLIC_PROFILE_PUSH}
+        aria-hidden={categoryOpen || undefined}
         className="h-full overflow-x-clip overflow-y-auto overscroll-y-contain [overscroll-behavior-x:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={showingProfile ? undefined : {
           paddingTop: "max(16px, env(safe-area-inset-top, 0px))",
@@ -2949,19 +3003,11 @@ export default function MainFeed({
               {showingBookmarks ? (
                 <h1 className="px-1 py-1 text-[24px] font-semibold tracking-tight">Bookmarks</h1>
               ) : showingSearch ? (
-                searchCategory ? (
-                  <SearchCategoryHeader
-                    category={searchCategory}
-                    titleRef={searchCategoryTitleRef}
-                    onBack={closeSearchCategory}
-                  />
-                ) : (
-                  <>
-                    <h1 className="sr-only">Search</h1>
-                    <SearchBar value={searchQuery} onChange={setSearchQuery} />
-                    {!query && <SearchBrowse onCategory={openSearchCategory} onBundle={openSearchBundle} />}
-                  </>
-                )
+                <>
+                  <h1 className="sr-only">Search</h1>
+                  <SearchBar value={searchQuery} onChange={setSearchQuery} />
+                  {!query && <SearchBrowse onCategory={openSearchCategory} onBundle={openSearchBundle} />}
+                </>
               ) : (
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
@@ -2977,50 +3023,22 @@ export default function MainFeed({
                   />
                 </div>
               )}
-              {activeTab === "home" && activeCategory === "trending" && marketFactSlides.length >= 2 && (
-                <MarketFactsSlideshow
-                  slides={marketFactSlides}
+              {activeTab === "home" && activeCategory === "trending" && comboSpotlightCards.length > 0 && (
+                <ComboSpotlight
+                  cards={comboSpotlightCards}
                   covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen)}
-                  onOpenMarket={openMarketPage}
+                  isAdded={({ picks }) => picks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
+                  onAdd={({ picks }) => {
+                    if (addComboPicks(picks)) hapticSuccess();
+                    else showFeedToast(`Remove picks to fit the ${MAX_COMBO_PICKS}-pick limit`);
+                  }}
                 />
               )}
               {feedMarkets.length > 0 ? (
-                feedMarkets.flatMap((market, index) => {
-                  const marketCard = <motion.div
-                    key={`${activeTab}-${feedMotionKey}-${market.id}`}
-                    data-market-wrap
-                    layout="position"
-                    layoutDependency={positions}
-                    className="relative min-w-0 overflow-visible"
-                    initial={showingSearch || reducedMotion || tabScrollPositions.current[activeTab] > 0 ? false : { opacity: 0, y: 22 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.4,
-                      delay: 0.05 + index * 0.055,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                  >
-                    <MarketCard
-                      market={market}
-                      comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
-                      activePositions={getActivePositions(market)}
-                      balance={balance}
-                      onOpenMarket={openMarketPage}
-                      socialActions={{
-                        onOpenProfile: setPublicProfile,
-                        onOpenPositions: () => setActivityMarket(market),
-                      }}
-                      onCommitTrade={openTrade}
-                      onToggleCombo={toggleCombo}
-                      onCashOut={cashOutPosition}
-                      onAdjustPosition={adjustPosition}
-                    />
-                  </motion.div>;
-                  return index === 0 && sportsComboCard ? [marketCard, sportsComboCard] : [marketCard];
-                })
-              ) : showingSearch && (searchCategory || query) ? (
+                feedMarkets.map(renderMarketCard)
+              ) : showingSearch && query ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
-                  {searchCategory ? `No ${BROWSE_CATEGORIES[searchCategory].toLowerCase()} markets yet.` : "No markets match your search."}
+                  No markets match your search.
                 </p>
               ) : activeTab === "home" ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/40">
@@ -3031,6 +3049,28 @@ export default function MainFeed({
           )}
         </div>
       </motion.div>
+
+      {showingSearch && (
+        <AnimatePresence initial={false}>
+          {searchCategory && (
+            <SearchCategoryPage
+              key={searchCategory}
+              category={searchCategory}
+              titleRef={searchCategoryTitleRef}
+              scrollRef={searchCategoryScrollRef}
+              onBack={closeSearchCategory}
+              sport={selectedSport}
+              onSportChange={setSelectedSport}
+            >
+              {categoryMarkets.length ? categoryMarkets.map(renderMarketCard) : (
+                <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
+                  No {(selectedSport ? SPORTS[selectedSport] : BROWSE_CATEGORIES[searchCategory]).toLowerCase()} markets yet.
+                </p>
+              )}
+            </SearchCategoryPage>
+          )}
+        </AnimatePresence>
+      )}
 
       {showingBookmarks && feedMarkets.length === 0 && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center px-5 text-center">

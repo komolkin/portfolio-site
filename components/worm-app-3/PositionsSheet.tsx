@@ -81,7 +81,7 @@ function ComboPositionCard({ combo, surface }: { combo: PlacedCombo; surface: "w
             </span>
           )}
         </span>
-        <span className="min-w-0 text-sm font-semibold leading-tight">{combo.picks.length}-pick combo</span>
+        <span className="min-w-0 text-sm font-semibold leading-tight">{combo.picks.length}-pick bundle</span>
         <span className="grid size-7 place-items-center self-start rounded-full bg-black/[0.06] text-black/65">
           <svg
             aria-hidden="true"
@@ -289,7 +289,7 @@ export default function PositionsSheet({
   const emptyState = !isSignedIn
     ? { title: "Sign in to see your positions", action: "Sign in", onAction: onSignIn }
     : needsFunds
-      ? { title: "Add funds to get started", text: "Make a deposit to place your first prediction.", action: "Deposit", onAction: () => setShowDeposit(true) }
+      ? { title: "Add funds to get started", text: "Add funds to make your first prediction.", action: "Deposit", onAction: () => setShowDeposit(true) }
       : { title: "No open positions yet", text: "Your positions will appear here after you place a prediction." };
 
   return (
@@ -503,7 +503,7 @@ export default function PositionsSheet({
                         ) : (
                           <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
                             <h3 className="text-[18px] font-semibold tracking-tight">No past predictions yet</h3>
-                            <p className="mt-1.5 max-w-[240px] text-sm text-black/55">Positions will appear here after you cash out.</p>
+                            <p className="mt-1.5 max-w-[240px] text-sm text-black/55">Predictions show up here once a market ends or you sell.</p>
                           </div>
                         )}
                       </div>

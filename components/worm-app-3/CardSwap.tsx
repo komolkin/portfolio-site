@@ -169,6 +169,12 @@ export function CardSwap<T extends { id: string }>({
         style={{ width: length(W), height: length(H) }}
         onPointerEnter={() => { st.current.hover = true; }}
         onPointerLeave={() => { st.current.hover = false; }}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowRight" || order.length < 2) return;
+          event.preventDefault();
+          event.currentTarget.querySelector<HTMLButtonElement>("[data-csw-playback]")?.focus({ preventScroll: true });
+          swap();
+        }}
       >
         <div className="csw-stage" style={{ width: length(CW), height: length(CH) }}>
           {cards.map((card, entryIndex) => {

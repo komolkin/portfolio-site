@@ -178,18 +178,18 @@ export function ComboSheet({
     [picks],
   );
   const stakeCap = Math.max(0, Math.min(STAKE_CAP, Math.floor(balance)));
-  const needsDeposit = stakeCap === 0;
   const depositing = step === "deposit";
   const success = step === "success";
-  const stake = Math.min(Number(amountDigits), stakeCap);
-  const stakeValid = stake >= 1 && picks.length >= MIN_PICKS;
+  const stake = Number(amountDigits);
+  const needsDeposit = stakeCap === 0 || stake > stakeCap;
+  const stakeValid = stake >= 1 && !needsDeposit && picks.length >= MIN_PICKS;
   const payout = stake * multiplier;
   const canStake = picks.length >= MIN_PICKS;
   const heading =
-    picks.length >= 2 ? `${picks.length}-pick combo` : "Build combo";
+    picks.length >= 2 ? `${picks.length}-pick bundle` : "Build bundle";
 
   const pressKey = (key: string) => {
-    if (stakeCap > 0) setAmountDigits((prev) => applyAmountKey(prev, key, stakeCap));
+    setAmountDigits((prev) => applyAmountKey(prev, key, STAKE_CAP));
   };
   const pressKeyRef = useRef(pressKey);
   pressKeyRef.current = pressKey;
@@ -284,12 +284,12 @@ export function ComboSheet({
 
   const share = async () => {
     if (!receipt) return;
-    const title = `${receipt.picks.length}-pick combo`;
+    const title = `${receipt.picks.length}-pick bundle`;
     const text = [
       title,
       ...receipt.picks.map(
         (pick) =>
-          `${pick.label}${pick.percent != null ? ` · ${pick.percent}¢` : ""}`,
+          `${pick.subtitle ? `${pick.subtitle} / ` : ""}${pick.label}`,
       ),
       `${formatUsd(receipt.stake)} to win ${formatUsd(receipt.payout)}`,
     ].join("\n");
@@ -339,7 +339,7 @@ export function ComboSheet({
           <div className="relative flex h-full w-full items-end justify-center">
           <motion.button
             type="button"
-            aria-label="Close combo"
+            aria-label="Close bundle"
             className={`absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -353,7 +353,7 @@ export function ComboSheet({
             role="dialog"
             aria-modal
             aria-busy={confirmOrigin !== null}
-            aria-label={depositing ? "Deposit" : success ? "Combo placed" : "Combo"}
+            aria-label={depositing ? "Deposit" : success ? "Bundle placed" : "Bundle"}
             initial={reducedMotion ? false : { y: "100%" }}
             animate={{ y: 0, height: building ? buildHeight ?? "auto" : sheetHeight }}
             exit={{ y: "100%", transition: exitTransition }}
@@ -388,7 +388,7 @@ export function ComboSheet({
                 theme="light"
                 wallet=""
                 balance={balance}
-                backLabel="Back to combo amount"
+                backLabel="Back to bundle amount"
                 onClose={() => setStep("amount")}
                 onComplete={onDepositComplete}
               />
@@ -415,7 +415,7 @@ export function ComboSheet({
                       <ComboPickEmblem key={pick.id} logo={pick.logo} mark={pick.mark} label={pick.label} size={36} className={index === 0 ? "" : "-ml-2"} />
                     ))}
                   </div>
-                  <p className="mt-2.5 text-[16px] font-semibold leading-[1.25]">{receipt.picks.length}-pick combo</p>
+                  <p className="mt-2.5 text-[16px] font-semibold leading-[1.25]">{receipt.picks.length}-pick bundle</p>
                 </PositionSuccess>
               )}
 
@@ -485,14 +485,12 @@ export function ComboSheet({
                         <button
                           key={value}
                           type="button"
+                          aria-pressed={stake === value}
                           onClick={() => {
                             hapticTap();
-                            setAmountDigits(
-                              String(Math.min(value, stakeCap)),
-                            );
+                            setAmountDigits(String(value));
                           }}
-                          disabled={needsDeposit}
-                          className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:enabled:bg-black/[0.08] disabled:text-black/30"
+                          className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08] aria-pressed:bg-black aria-pressed:text-white"
                         >
                           ${value}
                         </button>
@@ -503,14 +501,12 @@ export function ComboSheet({
                           hapticTap();
                           setAmountDigits(String(stakeCap));
                         }}
-                        disabled={needsDeposit}
                         className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:enabled:bg-black/[0.08] disabled:text-black/30"
                       >
                         Max
                       </button>
                     </div>
                     <AmountKeypad
-                      disabled={needsDeposit}
                       onKey={(key) => {
                         hapticTap();
                         pressKey(key);
@@ -586,13 +582,10 @@ export function ComboSheet({
                             </div>
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs text-black/45">
-                              {pick.subtitle ??
-                                (pick.percent != null
-                                  ? `${pick.percent}¢`
-                                  : "Pick")}
+                            <p className="truncate text-sm font-semibold leading-tight text-black">
+                              {pick.subtitle ?? "Pick"}
                             </p>
-                            <p className="truncate text-base font-semibold leading-tight text-black">
+                            <p className="truncate text-xs text-black/55">
                               {pick.label}
                             </p>
                           </div>
@@ -677,7 +670,7 @@ export function ComboSheet({
             </div>
             )}
             </SheetPager>
-            {confirmOrigin && <SheetButtonLoader origin={confirmOrigin} label="Confirming combo" />}
+            {confirmOrigin && <SheetButtonLoader origin={confirmOrigin} label="Confirming bundle" />}
           </motion.div>
           </div>
           </GlimmScope>

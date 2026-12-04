@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -47,6 +48,7 @@ import { playTradeConfirm, playTradeSuccess } from "@/components/worm-app-3/trad
 const SUCCESS_GLIMM_NO = accentPair(MARKET_COLORS.loss.accent, "#6B4EFF");
 const CLOSE_THRESHOLD_PX = 72;
 const QUICK_AMOUNTS = [5, 25, 100] as const;
+const MAX_UNFUNDED_TRADE_DRAFT = 50_000;
 
 const nfMaskStyle = {
   ["--number-flow-mask-height" as string]: "0em",
@@ -417,6 +419,9 @@ export default function TradeFlowModal({
 }) {
   const light = theme === "light";
   const useMarketSheetMotion = light && sheetHeight !== undefined;
+  const canDraftBeforeDeposit = useMarketSheetMotion && Boolean(onDepositComplete);
+  const amountCap = Math.max(0, Math.floor(maxAmount));
+  const inputCap = canDraftBeforeDeposit ? Math.max(amountCap, MAX_UNFUNDED_TRADE_DRAFT) : amountCap;
   const appFont = light ? allo.className : instrumentSans.className;
   const oddsSides = useMemo(() => getMarketOddsSides(market), [market]);
   const [step, setStep] = useState<"amount" | "confirm" | "success" | "deposit">("amount");
@@ -435,7 +440,7 @@ export default function TradeFlowModal({
     }
     const capped = Math.max(
       0,
-      Math.min(Math.floor(maxAmount), Math.floor(initialAmount)),
+      Math.min(inputCap, Math.floor(initialAmount)),
     );
     return capped > 0 ? String(capped) : fallback > 0 ? String(fallback) : "";
   });
@@ -500,19 +505,18 @@ export default function TradeFlowModal({
   const glowCss = glow.join(", ");
   const shareLink = `https://polymarket.app/r/${referralCode}`;
 
-  const amountCap = Math.max(0, Math.floor(maxAmount));
-  const needsDeposit = amountCap === 0 && Boolean(onDepositComplete);
-  const amount = Math.min(amountCap, Number(amountDigits));
-  const amountValid = amount >= 1;
+  const amount = Math.min(inputCap, Number(amountDigits));
+  const needsDeposit = Boolean(onDepositComplete) && (amountCap === 0 || amount > amountCap);
+  const amountValid = amount >= 1 && amount <= amountCap;
   const shares = entryPrice > 0 ? amount / entryPrice : 0;
   const toWin = shares;
 
   const success = step === "success";
 
-  const goTo = (next: typeof step, dir: 1 | -1 = 1) => {
+  const goTo = useCallback((next: typeof step, dir: 1 | -1 = 1) => {
     setStepDir(dir);
     setStep(next);
-  };
+  }, []);
 
   const closeSheet = () => {
     if (confirmingRef.current) return;
@@ -536,13 +540,13 @@ export default function TradeFlowModal({
   };
 
   const pressKey = (key: string) => {
-    if (amountCap === 0) return;
+    if (inputCap === 0) return;
     const digits = amount ? String(amount) : "";
-    if (key !== "back" && Number(digits + key) > amountCap) {
+    if (key !== "back" && Number(digits + key) > inputCap) {
       shakeAmount();
       return;
     }
-    setAmountDigits(applyAmountKey(digits, key, amountCap));
+    setAmountDigits(applyAmountKey(digits, key, inputCap));
   };
 
   const closeSheetRef = useRef(closeSheet);
@@ -670,7 +674,7 @@ export default function TradeFlowModal({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [step, light]);
+  }, [step, light, goTo]);
 
   const openShare = () => {
     if (!completed) return;
@@ -1012,7 +1016,7 @@ export default function TradeFlowModal({
                 <div className="min-h-0 flex-1" aria-hidden />
                 <motion.div animate={amountFeedback} className="flex shrink-0 flex-col items-center py-1">
                   <p
-                    className={`inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight ${needsDeposit ? muted : ink} ${appFont}`}
+                    className={`inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight ${needsDeposit && amount === 0 ? muted : ink} ${appFont}`}
                     aria-live="polite"
                   >
                     $
@@ -1060,20 +1064,21 @@ export default function TradeFlowModal({
                 <div className="min-h-0 flex-1" aria-hidden />
 
                 <div className="flex shrink-0 flex-col gap-2">
-                  <fieldset disabled={amountCap === 0} className="flex min-w-0 flex-col gap-2 disabled:opacity-40">
+                  <fieldset disabled={inputCap === 0} className="flex min-w-0 flex-col gap-2 disabled:opacity-40">
                     <div className="grid shrink-0 grid-cols-4 gap-2">
                       {QUICK_AMOUNTS.map((value) => (
                         <button
                           key={value}
                           type="button"
+                          aria-pressed={canDraftBeforeDeposit ? amount === value : undefined}
                           onClick={() => {
                             hapticTap();
-                            setAmountDigits(String(Math.min(value, amountCap)));
-                            if (value > amountCap) shakeAmount();
+                            setAmountDigits(String(Math.min(value, inputCap)));
+                            if (value > inputCap) shakeAmount();
                           }}
                           className={`h-10 rounded-full text-[13px] font-semibold transition-colors ${
                             light
-                              ? "bg-black/[0.05] text-black hover:bg-black/[0.08]"
+                              ? "bg-black/[0.05] text-black hover:bg-black/[0.08] aria-pressed:bg-black aria-pressed:text-white"
                               : "bg-white/[0.08] text-white hover:bg-white/[0.12]"
                           }`}
                         >
@@ -1197,7 +1202,7 @@ export default function TradeFlowModal({
                 payout={formatUsdCents(toWin)}
                 onClose={closeSheet}
                 onShare={() => void nativeShare()}
-                shareNote="Share and earn 30% of trading fees"
+                shareNote={useMarketSheetMotion ? undefined : "Share and earn 30% of trading fees"}
                 scrollRef={sheetScrollRef}
               >
                   {!soccerMatch && outcomeImage && (

@@ -327,7 +327,7 @@ export function PositionFooter({
   collapsing?: boolean;
   onCashOut: () => void;
   /** Returns the applied stake delta (0 if none). */
-  onAdjust: (delta: number) => number;
+  onAdjust?: (delta: number) => number;
   className?: string;
 }) {
   const valueLabel = formatCashUsdPrecise(cashOutValue(position, currentPercent));
@@ -400,7 +400,7 @@ export function PositionFooter({
   }, []);
 
   const handleAdjust = (delta: number) => {
-    const applied = onAdjust(delta);
+    const applied = onAdjust?.(delta) ?? 0;
     flashSizeDelta(applied);
   };
 
@@ -496,35 +496,39 @@ export function PositionFooter({
 
       <PositionValueSummary position={position} currentPercent={currentPercent} video={video} />
 
-      <div className="grid grid-cols-4 gap-2.5">
-        <button
-          type="button"
-          aria-label="Remove $1 from position"
-          disabled={!canDecrease || cashingOut}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => {
-            if (!canDecrease || cashingOut) return;
-            hapticStep();
-            handleAdjust(-POSITION_ADJUST_STEP);
-          }}
-          className={`${actionBtn} col-span-1 tabular-nums`}
-        >
-          -$1
-        </button>
-        <button
-          type="button"
-          aria-label="Add $1 to position"
-          disabled={!canIncrease || cashingOut}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => {
-            if (!canIncrease || cashingOut) return;
-            hapticStep();
-            handleAdjust(POSITION_ADJUST_STEP);
-          }}
-          className={`${actionBtn} col-span-1 tabular-nums`}
-        >
-          +$1
-        </button>
+      <div className={`grid gap-2.5 ${onAdjust ? "grid-cols-4" : "grid-cols-1"}`}>
+        {onAdjust && (
+          <>
+            <button
+              type="button"
+              aria-label="Remove $1 from position"
+              disabled={!canDecrease || cashingOut}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => {
+                if (!canDecrease || cashingOut) return;
+                hapticStep();
+                handleAdjust(-POSITION_ADJUST_STEP);
+              }}
+              className={`${actionBtn} col-span-1 tabular-nums`}
+            >
+              -$1
+            </button>
+            <button
+              type="button"
+              aria-label="Add $1 to position"
+              disabled={!canIncrease || cashingOut}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => {
+                if (!canIncrease || cashingOut) return;
+                hapticStep();
+                handleAdjust(POSITION_ADJUST_STEP);
+              }}
+              className={`${actionBtn} col-span-1 tabular-nums`}
+            >
+              +$1
+            </button>
+          </>
+        )}
         <button
           type="button"
           aria-label={`Cash out ${valueLabel}`}
@@ -535,7 +539,7 @@ export function PositionFooter({
             hapticSuccess();
             onCashOut();
           }}
-          className={`${actionBtn} col-span-2 px-3 ${
+          className={`${actionBtn} ${onAdjust ? "col-span-2" : ""} px-3 ${
             cashingOut ? "disabled:!opacity-100" : ""
           }`}
         >

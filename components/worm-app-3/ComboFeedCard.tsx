@@ -1,51 +1,55 @@
 "use client";
 
-import { useReducedMotion } from "framer-motion";
+import Image from "next/image";
+import type { ReactNode } from "react";
 import { ComboPickEmblem, comboMultiplier, type ComboSheetPick } from "./ComboSheet";
-import { MARKET_CARD_ACTION, MARKET_CARD_RADIUS, MARKET_MEDIA_ACTION, MARKET_MEDIA_CARD, MARKET_MEDIA_CARD_MIN_HEIGHT, MarketImageBg, MarketVideoBg } from "./MarketCardPresentation";
 
 export type ComboFeedPick = ComboSheetPick & { title: string; percent: number };
+const addActionClass = "flex h-11 w-full items-center justify-center rounded-xl bg-white/[0.16] text-[14px] font-semibold";
 
-export default function ComboFeedCard({ category, image, video, picks, added, onAdd }: {
-  category: string;
+export default function ComboFeedCard({ title, image, video, picks, added, front, onAdd }: {
+  title: string;
   image: string;
-  video?: string;
+  video: ReactNode;
   picks: readonly ComboFeedPick[];
   added: boolean;
+  front: boolean;
   onAdd: () => void;
 }) {
-  const reducedMotion = useReducedMotion();
   const multiplier = comboMultiplier(picks.map(({ percent }) => percent));
 
   return (
-    <article aria-label={`${category} combo`} className={`relative isolate overflow-hidden ${MARKET_CARD_RADIUS} ${MARKET_MEDIA_CARD_MIN_HEIGHT} ${MARKET_MEDIA_CARD}`}>
-      {video && !reducedMotion ? (
-        <MarketVideoBg src={video} poster={image} showSoundControl={false} scrim="soft-bottom" />
-      ) : (
-        <MarketImageBg src={image} scrim="soft-bottom" />
-      )}
-      <div className="relative z-[2] mt-auto pt-24">
-        <h2 className="text-[15px] font-medium text-white/85">{category}</h2>
-        <p className="mt-1 text-[60px] font-semibold leading-none tracking-tight tabular-nums text-white">
-          {multiplier.toFixed(2)}x
-        </p>
-        <ul className="my-5 space-y-3" aria-label="Combo picks">
-          {picks.map(({ id, title, logo, mark }) => (
-            <li key={id} className="flex items-center gap-3 text-base font-semibold leading-tight">
-              <ComboPickEmblem label={title} logo={logo} mark={mark} size={28} className="!object-contain" />
-              <span>{title}</span>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          disabled={added}
-          onClick={onAdd}
-          className={`${MARKET_CARD_ACTION} ${MARKET_MEDIA_ACTION} w-full disabled:text-white/60 disabled:active:scale-100`}
-        >
-          {added ? "Combo added" : "Add combo"}
-        </button>
+    <article
+      aria-label={title}
+      className="absolute inset-[3px] flex flex-col justify-end overflow-hidden rounded-[17px] bg-neutral-900 p-3 text-white [clip-path:inset(0_round_17px)]"
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <Image src={image} alt="" fill sizes="262px" className="csw-photo" draggable={false} loading="eager" />
+        {video}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/5" />
       </div>
+      {front && (
+        <div className="relative">
+          <h2 className="text-[13px] font-medium leading-tight text-white/85">{title}</h2>
+          <p className="mt-1 text-[calc(40*var(--csw-unit))] font-semibold leading-none tracking-tight tabular-nums">{multiplier.toFixed(2)}x</p>
+          <ul className="my-2.5 space-y-1" aria-label="Combo markets">
+            {picks.map(({ id, title: pickTitle, logo, mark }) => (
+              <li key={id} className="flex items-center gap-2 text-[clamp(11px,3.8cqw,13px)] font-semibold leading-tight">
+                <ComboPickEmblem label={pickTitle} logo={logo} mark={mark} size={19} className="!rounded-[4px] !object-contain" />
+                <span className="min-w-0" title={pickTitle}>{pickTitle}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            aria-disabled={added}
+            onClick={added ? undefined : onAdd}
+            className={`${addActionClass} transition-transform active:scale-[0.97] aria-disabled:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white`}
+          >
+            {added ? "Combo added" : "Add combo"}
+          </button>
+        </div>
+      )}
     </article>
   );
 }

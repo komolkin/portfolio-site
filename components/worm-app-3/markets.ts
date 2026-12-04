@@ -14,6 +14,7 @@ export type Market = {
   backdrop?: string;
   imagePosition?: string;
   match?: FootballMatch;
+  bundleMatch?: { title: string; home: { name: string } };
   yesPercent: number;
   breakingNews?: {
     image: string;
@@ -151,6 +152,7 @@ export const MARKETS: readonly Market[] = [
     category: "La Liga",
     topic: "sports",
     question: "Will Barcelona beat Real Madrid this weekend?",
+    bundleMatch: { title: "Barcelona vs Real Madrid", home: { name: "Barcelona" } },
     // Lass Diarra tackles Lionel Messi. Photo by Addesolen (CC0).
     // https://commons.wikimedia.org/wiki/File:Lass_Messi.jpg
     thumb: "/worm-app-3/bg/real-madrid-clasico.jpg",

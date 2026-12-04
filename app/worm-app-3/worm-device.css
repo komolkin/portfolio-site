@@ -63,7 +63,7 @@
     scale 120ms ease-out;
   backface-visibility: hidden;}
 
-.csw-card[data-front] { cursor: grab; touch-action: none; }
+.csw-card[data-front] { cursor: grab; touch-action: pan-y; }
 
 .csw-card[data-front]:active { cursor: grabbing; }
 
