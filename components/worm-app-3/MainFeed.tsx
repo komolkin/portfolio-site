@@ -87,6 +87,14 @@ import MarketFactsSlideshow, { type MarketFactSlide } from "./MarketFactsSlidesh
 import { EVENT_OUTCOME_MARKETS, MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
+  BROWSE_CATEGORIES,
+  SearchBar,
+  SearchBrowse,
+  SearchCategoryHeader,
+  marketBrowseCategory,
+  type BrowseCategory,
+} from "./SearchDiscovery";
+import {
   cashOutValue,
   MIN_POSITION_STAKE,
   POSITION_ADJUST_STEP,
@@ -1825,54 +1833,6 @@ function PredictionStories({
   );
 }
 
-function SearchBar({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex h-[52px] w-full items-center gap-2.5 rounded-[18px] bg-white px-4 focus-within:ring-1 focus-within:ring-black/30">
-      <svg
-        viewBox="0 0 24 24"
-        width={18}
-        height={18}
-        fill="none"
-        aria-hidden
-        className="shrink-0 text-black/50"
-      >
-        <circle
-          cx="11"
-          cy="11"
-          r="6.5"
-          stroke="currentColor"
-          strokeWidth="2"
-        />
-        <path
-          d="M16.2 16.2 20 20"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-      <input
-        type="search"
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
-        }}
-        aria-label="Search markets and users"
-        className="h-full min-w-0 flex-1 bg-transparent text-base font-medium text-black outline-none placeholder:text-black/50"
-        placeholder="Search markets and users"
-        autoComplete="off"
-        enterKeyHint="search"
-      />
-    </label>
-  );
-}
-
 function CategoryTabs({
   active,
   onChange,
@@ -2468,6 +2428,7 @@ export default function MainFeed({
   const [activeCategory, setActiveCategory] =
     useState<FeedCategory["id"]>("trending");
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchCategory, setSearchCategory] = useState<BrowseCategory | null>(null);
   const [comboPicks, setComboPicks] = useState<ComboSheetPick[]>([]);
   const [comboOpen, setComboOpen] = useState(false);
   const [comboShakeKey, setComboShakeKey] = useState(0);
@@ -2482,6 +2443,8 @@ export default function MainFeed({
   const tradeFlowRef = useRef(tradeFlow);
   tradeFlowRef.current = tradeFlow;
   const feedRef = useRef<HTMLDivElement>(null);
+  const searchCategoryTitleRef = useRef<HTMLHeadingElement>(null);
+  const searchBrowseReturn = useRef<{ category: BrowseCategory; scrollTop: number } | null>(null);
   const profileScrollRef = useRef<HTMLElement>(null);
   const tabScrollPositions = useRef<Record<FeedTab, number>>({ home: 0, search: 0, bookmarks: 0, profile: 0 });
   const [feedMotionKey, setFeedMotionKey] = useState(0);
@@ -2503,14 +2466,21 @@ export default function MainFeed({
     return [...preferred, ...remaining];
   }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
-  const searchResults = useMemo(
-    () => query ? MARKETS.filter((market) =>
-      market.question.toLowerCase().includes(query) ||
-      market.category.toLowerCase().includes(query) ||
-      market.match?.title.toLowerCase().includes(query),
-    ) : [],
-    [query],
-  );
+  const searchResults = useMemo(() => {
+    if (searchCategory) return MARKETS.filter((market) => marketBrowseCategory(market) === searchCategory);
+    if (!query) return [];
+    return MARKETS.filter((market) => {
+      const browseCategory = marketBrowseCategory(market);
+      return [
+        market.question,
+        market.category,
+        market.match?.title,
+        browseCategory && BROWSE_CATEGORIES[browseCategory],
+        market.affirmativeLabel,
+        ...(market.alternatives?.map(({ label }) => label) ?? []),
+      ].some((label) => label?.toLowerCase().includes(query));
+    });
+  }, [query, searchCategory]);
   const showingSearch = activeTab === "search";
   const showingBookmarks = activeTab === "bookmarks";
   const showingProfile = activeTab === "profile";
@@ -2522,6 +2492,31 @@ export default function MainFeed({
     const scroller = activeTab === "profile" ? profileScrollRef.current : feedRef.current;
     if (scroller) scroller.scrollTop = tabScrollPositions.current[activeTab];
   }, [activeTab]);
+
+  useLayoutEffect(() => {
+    const scroller = feedRef.current;
+    if (!scroller) return;
+    if (searchCategory) {
+      scroller.scrollTop = 0;
+      searchCategoryTitleRef.current?.focus({ preventScroll: true });
+    } else if (searchBrowseReturn.current) {
+      const { category, scrollTop } = searchBrowseReturn.current;
+      searchBrowseReturn.current = null;
+      scroller.scrollTop = scrollTop;
+      scroller.querySelector<HTMLElement>(`#worm-browse-${category}`)?.focus({ preventScroll: true });
+    }
+  }, [searchCategory]);
+
+  const openSearchCategory = (category: BrowseCategory) => {
+    searchBrowseReturn.current = { category, scrollTop: feedRef.current?.scrollTop ?? 0 };
+    hapticTap();
+    setSearchCategory(category);
+  };
+
+  const closeSearchCategory = () => {
+    hapticTap();
+    setSearchCategory(null);
+  };
 
   const switchFeedTab = (tab: FeedTab) => {
     const scroller = activeTab === "profile" ? profileScrollRef.current : feedRef.current;
@@ -2747,6 +2742,15 @@ export default function MainFeed({
     return true;
   }, []);
 
+  const openSearchBundle = (markets: readonly Market[]) => {
+    if (addComboPicks(markets.map((market) => toComboPick(market, "Yes")))) {
+      hapticSuccess();
+      setComboOpen(true);
+    } else {
+      showFeedToast(`Remove picks to fit the ${MAX_COMBO_PICKS}-pick limit`);
+    }
+  };
+
   const toggleCombo = useCallback((market: Market, outcome: Outcome) => {
     const pick = toComboPick(market, outcome);
     const prev = comboPicksRef.current;
@@ -2945,10 +2949,19 @@ export default function MainFeed({
               {showingBookmarks ? (
                 <h1 className="px-1 py-1 text-[24px] font-semibold tracking-tight">Bookmarks</h1>
               ) : showingSearch ? (
-                <div className="space-y-3">
-                  <h1 className="px-1 py-1 text-[24px] font-semibold tracking-tight">Search</h1>
-                  <SearchBar value={searchQuery} onChange={setSearchQuery} />
-                </div>
+                searchCategory ? (
+                  <SearchCategoryHeader
+                    category={searchCategory}
+                    titleRef={searchCategoryTitleRef}
+                    onBack={closeSearchCategory}
+                  />
+                ) : (
+                  <>
+                    <h1 className="sr-only">Search</h1>
+                    <SearchBar value={searchQuery} onChange={setSearchQuery} />
+                    {!query && <SearchBrowse onCategory={openSearchCategory} onBundle={openSearchBundle} />}
+                  </>
+                )
               ) : (
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
@@ -3005,9 +3018,9 @@ export default function MainFeed({
                   </motion.div>;
                   return index === 0 && sportsComboCard ? [marketCard, sportsComboCard] : [marketCard];
                 })
-              ) : showingSearch && query ? (
+              ) : showingSearch && (searchCategory || query) ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
-                  No markets match your search.
+                  {searchCategory ? `No ${BROWSE_CATEGORIES[searchCategory].toLowerCase()} markets yet.` : "No markets match your search."}
                 </p>
               ) : activeTab === "home" ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/40">
