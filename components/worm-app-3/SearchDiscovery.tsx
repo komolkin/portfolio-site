@@ -35,17 +35,17 @@ export function marketBrowseCategory(market: Market): BrowseCategory | undefined
 const categoryIcon = (category: BrowseCategory) => `/worm-app-3/categories/browse-${category}.webp`;
 
 const bundlePresets = [
-  { title: "Pop culture", markets: ["margaret-qualley-bond", "charli-xcx-album", "met-gala-theme", "oscars-best-picture"] },
-  { title: "AI & tech", markets: ["nvidia-ceo", "apple-foldable", "openai-ipo", "scotus-ai"] },
-  { title: "Entertainment", markets: ["gta-vi-nov19", "grammys-album", "netflix-top-title", "stranger-things-finale"] },
+  { title: "Pop culture", spotlightColor: "#9E27E4", markets: ["margaret-qualley-bond", "charli-xcx-album", "met-gala-theme", "oscars-best-picture"] },
+  { title: "AI & tech", spotlightColor: "#1755F5", markets: ["nvidia-ceo", "apple-foldable", "openai-ipo", "scotus-ai"] },
+  { title: "Entertainment", spotlightColor: "#DF3024", markets: ["gta-vi-nov19", "grammys-album", "netflix-top-title", "stranger-things-finale"] },
 ] as const;
 
-export const popularBundles = bundlePresets.map(({ title, markets: ids }) => {
+export const popularBundles = bundlePresets.map(({ title, spotlightColor, markets: ids }) => {
   const markets = ids.flatMap((id) => {
     const market = MARKETS.find((item) => item.id === id);
     return market ? [market] : [];
   });
-  return { title, markets, multiplier: comboMultiplier(markets.map((market) => market.yesPercent)) };
+  return { title, spotlightColor, markets, multiplier: comboMultiplier(markets.map((market) => market.yesPercent)) };
 }).filter(({ markets }) => markets.length >= 2);
 
 const headingClass = "text-[22px] font-semibold leading-tight tracking-[-0.035em]";

@@ -60,6 +60,7 @@ import {
 } from "./ComboSheet";
 import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
+import BreakingMarketHeader from "./BreakingMarketHeader";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
   type MarketScreenMarket,
@@ -333,27 +334,23 @@ const comboSpotlightCards: readonly ComboSpotlightCard[] = [
   {
     id: "sports",
     title: "Sports Combo",
-    image: "/worm-app-3/bg/sevilla-valencia.jpg",
-    video: "/worm-app-3/bg/sevilla-valencia.mp4",
+    backgroundColor: "#BDFA45",
+    darkText: true,
     picks: sportsComboPicks,
   },
-  ...popularBundles.flatMap(({ title, markets }) => {
-    const cover = markets[0];
-    if (!cover) return [];
-    return [{
-      id: cover.id,
-      title,
-      image: cover.backdrop ?? cover.thumb,
-      video: cover.video,
-      picks: markets.map((market) => ({
-        ...toComboPick(market, "Yes"),
-        title: comboPickTitles[market.id] ?? market.question,
-        percent: market.yesPercent,
-      })),
-    }];
-  }),
+  ...popularBundles.map(({ title, spotlightColor, markets }) => ({
+    id: title,
+    title,
+    backgroundColor: spotlightColor,
+    picks: markets.map((market) => ({
+      ...toComboPick(market, "Yes"),
+      title: comboPickTitles[market.id] ?? market.question,
+      percent: market.yesPercent,
+    })),
+  })),
 ].filter(({ picks }) => picks.length >= 2);
 
+const BREAKING_MARKET = MARKETS.find(({ breakingNews }) => breakingNews);
 const BREAKING_GAUGE_COLOR = "#F74657";
 
 const gaugeEmbers = [
@@ -492,7 +489,7 @@ function oddsSpikeCaption(previousPercent: number, currentPercent: number) {
   return `${previousPercent}% → ${currentPercent}% in 1h`;
 }
 
-function ChanceGauge({ percent, caption = "Chance", breaking = false, paused = false }: {
+function ChanceGauge({ percent, caption, breaking = false, paused = false }: {
   percent: number;
   caption?: string;
   breaking?: boolean;
@@ -610,8 +607,8 @@ function ChanceGauge({ percent, caption = "Chance", breaking = false, paused = f
           {display}%
         </p>
         <p className={`mt-1 flex items-center gap-1 text-center text-[15px] font-medium ${breaking ? "text-white/75" : "text-black/35"}`}>
-          {caption}
-          {breaking && <OddsSpikeFlame animated={visible && !reducedMotion && !paused} />}
+          {caption ?? "Chance"}
+          {breaking && caption && <OddsSpikeFlame animated={visible && !reducedMotion && !paused} />}
         </p>
       </div>
     </motion.div>
@@ -784,6 +781,7 @@ function BetReveal({
 
 function MarketCard({
   market,
+  breakingNews,
   comboOutcomes,
   activePositions,
   balance,
@@ -795,6 +793,7 @@ function MarketCard({
   onAdjustPosition,
 }: {
   market: Market;
+  breakingNews?: Market["breakingNews"];
   comboOutcomes: Set<string>;
   activePositions: ActivePosition[];
   balance: number;
@@ -817,7 +816,7 @@ function MarketCard({
   const noInCombo = comboOutcomes.has(`${rightMarket.id}-${rightOutcome}`);
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
-  const immersive = Boolean(market.video || market.backdrop);
+  const immersive = Boolean(breakingNews || market.video || market.backdrop);
   // Controller-style wash once a position is open (media + white cards).
   const atmosphereVariant: "green" | "red" =
     primaryPosition &&
@@ -1036,7 +1035,7 @@ function MarketCard({
         }}
         className={`relative touch-pan-y overflow-hidden will-change-transform ${MARKET_CARD_RADIUS} ${
           chrome
-            ? `${MARKET_MEDIA_CARD_MIN_HEIGHT} ${MARKET_MEDIA_CARD}`
+            ? breakingNews ? MARKET_MEDIA_CARD : `${MARKET_MEDIA_CARD_MIN_HEIGHT} ${MARKET_MEDIA_CARD}`
             : hasPosition
               ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
               : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
@@ -1048,7 +1047,7 @@ function MarketCard({
               : "cursor-grab"
         }`}
       >
-        {market.video ? (
+        {breakingNews ? null : market.video ? (
           <MarketVideoBg src={market.video} poster={market.thumb} />
         ) : market.backdrop ? (
           <MarketImageBg src={market.backdrop} objectPosition={market.imagePosition} />
@@ -1071,12 +1070,23 @@ function MarketCard({
           ) : null}
         </AnimatePresence>
 
-        <MarketCardHeader
-          category={market.category}
-          question={market.match?.title ?? market.question}
-          immersive={chrome}
-          thumbnail={!chrome && !market.match ? market.thumb : undefined}
-        />
+        {breakingNews ? (
+          <BreakingMarketHeader market={market} signal={breakingNews}>
+            {!hasPosition && (
+              <ChanceGauge
+                percent={market.yesPercent}
+                breaking
+              />
+            )}
+          </BreakingMarketHeader>
+        ) : (
+          <MarketCardHeader
+            category={market.category}
+            question={market.match?.title ?? market.question}
+            immersive={chrome}
+            thumbnail={!chrome && !market.match ? market.thumb : undefined}
+          />
+        )}
 
         {market.match && (
           <div className="relative z-[2] my-10">
@@ -1084,7 +1094,7 @@ function MarketCard({
           </div>
         )}
 
-        {chrome && !hasPosition ? (
+        {chrome && !breakingNews && !hasPosition ? (
           <div
             className="pointer-events-none relative z-[2] min-h-[180px] flex-1"
             aria-hidden
@@ -2477,9 +2487,10 @@ export default function MainFeed({
     const preferred: Market[] = [];
     const remaining: Market[] = [];
     for (const market of MARKETS) {
+      if (market === BREAKING_MARKET) continue;
       (matchesInterests(market, interests) ? preferred : remaining).push(market);
     }
-    return [...preferred, ...remaining];
+    return BREAKING_MARKET ? [BREAKING_MARKET, ...preferred, ...remaining] : [...preferred, ...remaining];
   }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(() => {
@@ -2510,6 +2521,7 @@ export default function MainFeed({
   const categoryOpen = showingSearch && searchCategory !== null;
   const showingBookmarks = activeTab === "bookmarks";
   const showingProfile = activeTab === "profile";
+  const showingTrendingFeed = activeTab === "home" && activeCategory === "trending";
   const feedMarkets = showingSearch
     ? searchResults
     : showingBookmarks ? (isSignedIn ? bookmarkedMarkets : []) : visibleMarkets;
@@ -2758,8 +2770,8 @@ export default function MainFeed({
     return map;
   }, [comboPicks]);
 
-  const addComboPicks = useCallback((picks: readonly ComboSheetPick[]) => {
-    const prev = comboPicksRef.current;
+  const addComboPicks = useCallback((picks: readonly ComboSheetPick[], { replace = false } = {}) => {
+    const prev = replace ? [] : comboPicksRef.current;
     const groups = new Set(picks.map(({ groupId }) => groupId));
     const updated = [...prev.filter(({ groupId }) => !groups.has(groupId)), ...picks];
     if (updated.length > MAX_COMBO_PICKS) {
@@ -2937,6 +2949,7 @@ export default function MainFeed({
     >
       <MarketCard
         market={market}
+        breakingNews={showingTrendingFeed && market === BREAKING_MARKET ? market.breakingNews : undefined}
         comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
         activePositions={getActivePositions(market)}
         balance={balance}
@@ -2952,6 +2965,17 @@ export default function MainFeed({
       />
     </motion.div>
   );
+  const spotlight = showingTrendingFeed && comboSpotlightCards.length > 0 ? (
+    <ComboSpotlight
+      key="featured-combos"
+      cards={comboSpotlightCards}
+      covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen)}
+      isAdded={({ picks }) => picks.length === comboPicks.length && picks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
+      onAdd={({ picks }) => {
+        if (addComboPicks(picks, { replace: true })) hapticSuccess();
+      }}
+    />
+  ) : null;
   const feedOffset = reducedMotion ? "0%"
     : publicProfile && !activityMarket && !openMarket && !profileFollowList ? "-24%"
     : categoryOpen ? "-16%" : "0%";
@@ -3023,19 +3047,11 @@ export default function MainFeed({
                   />
                 </div>
               )}
-              {activeTab === "home" && activeCategory === "trending" && comboSpotlightCards.length > 0 && (
-                <ComboSpotlight
-                  cards={comboSpotlightCards}
-                  covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen)}
-                  isAdded={({ picks }) => picks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
-                  onAdd={({ picks }) => {
-                    if (addComboPicks(picks)) hapticSuccess();
-                    else showFeedToast(`Remove picks to fit the ${MAX_COMBO_PICKS}-pick limit`);
-                  }}
-                />
-              )}
               {feedMarkets.length > 0 ? (
-                feedMarkets.map(renderMarketCard)
+                feedMarkets.flatMap((market, index) => {
+                  const card = renderMarketCard(market, index);
+                  return spotlight && index === Math.min(1, feedMarkets.length - 1) ? [card, spotlight] : [card];
+                })
               ) : showingSearch && query ? (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
                   No markets match your search.

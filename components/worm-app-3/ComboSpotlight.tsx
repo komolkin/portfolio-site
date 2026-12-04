@@ -11,38 +11,10 @@ const CONTROL_CLASS = "grid size-10 place-items-center rounded-full bg-black/[0.
 export type ComboSpotlightCard = {
   id: string;
   title: string;
-  image: string;
-  video?: string;
+  backgroundColor: string;
+  darkText?: boolean;
   picks: readonly ComboFeedPick[];
 };
-
-function SlideVideo({ src, playing }: { src: string; playing: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [hasPlayed, setHasPlayed] = useState(false);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    if (playing) void video.play().catch(() => {});
-    else video.pause();
-  }, [playing]);
-
-  return (
-    <video
-      ref={ref}
-      src={src}
-      muted
-      loop
-      playsInline
-      disablePictureInPicture
-      disableRemotePlayback
-      preload="metadata"
-      onPlaying={() => setHasPlayed(true)}
-      onError={() => setHasPlayed(false)}
-      className={`absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-150 ${hasPlayed ? "opacity-100" : "opacity-0"}`}
-    />
-  );
-}
 
 export default function ComboSpotlight({
   cards,
@@ -101,9 +73,9 @@ export default function ComboSpotlight({
         renderCard={(card, front) => (
           <ComboFeedCard
             title={card.title}
-            image={card.image}
+            backgroundColor={card.backgroundColor}
+            darkText={card.darkText}
             picks={card.picks}
-            video={front && card.video && !reducedMotion ? <SlideVideo src={card.video} playing={playing} /> : null}
             added={isAdded(card)}
             front={front}
             onAdd={() => onAdd(card)}

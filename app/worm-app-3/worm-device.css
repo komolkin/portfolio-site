@@ -47,8 +47,6 @@
   perspective: calc(1000 * var(--csw-unit));
   perspective-origin: calc(150 * var(--csw-unit)) calc(95 * var(--csw-unit));}
 
-/* a card is a photo in a thin slab frame, its corner concentric
-   with the photo's */
 .csw-card {
   position: absolute;
   inset: 0;
@@ -66,14 +64,6 @@
 .csw-card[data-front] { cursor: grab; touch-action: pan-y; }
 
 .csw-card[data-front]:active { cursor: grabbing; }
-
-.csw-photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 17px;
-  pointer-events: none;}
 
 .csw-card:not([data-front]) { pointer-events: none; }
 
