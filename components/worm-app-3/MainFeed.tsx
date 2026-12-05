@@ -1139,7 +1139,7 @@ function MarketCard({
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("Yes")}
-                  className={`${MARKET_CARD_ACTION} ${market.match ? "flex-col px-2 text-center leading-tight" : ""} ${
+                  className={`${MARKET_CARD_ACTION} ${market.match ? "whitespace-nowrap px-2 text-center leading-tight" : ""} ${
                     dragOutcome === "No"
                       ? chrome
                         ? MARKET_MEDIA_ACTION_MUTED
@@ -1156,13 +1156,13 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {market.match ? <><span>{market.match.home.shortName}</span><span>{market.yesPercent}%</span></> : `${market.affirmativeLabel ?? "Yes"} ${market.yesPercent}%`}
+                  {`${market.match?.home.shortName ?? market.affirmativeLabel ?? "Yes"} ${market.yesPercent}%`}
                 </button>
                 <button
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onOutcomeClick("No")}
-                  className={`${MARKET_CARD_ACTION} ${market.match ? "flex-col px-2 text-center leading-tight" : ""} ${
+                  className={`${MARKET_CARD_ACTION} ${market.match ? "whitespace-nowrap px-2 text-center leading-tight" : ""} ${
                     dragOutcome === "Yes"
                       ? chrome
                         ? MARKET_MEDIA_ACTION_MUTED
@@ -1179,7 +1179,7 @@ function MarketCard({
                       : undefined
                   }
                 >
-                  {market.match ? <><span>{market.match.away.shortName}</span><span>{rightPercent}%</span></> : `${rightMarket.affirmativeLabel ?? "No"} ${rightPercent}%`}
+                  {`${market.match?.away.shortName ?? rightMarket.affirmativeLabel ?? "No"} ${rightPercent}%`}
                 </button>
               </div>
             </motion.div>
