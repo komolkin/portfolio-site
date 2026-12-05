@@ -1,5 +1,5 @@
 export const PROJECTS = [
-  { id: "api", label: "API" },
+  { id: "api", label: "API", hidden: true },
   { id: "mcp", label: "MCP" },
   { id: "positions", label: "Positions" },
   { id: "expandable", label: "Expandable" },
@@ -31,6 +31,8 @@ export function isProjectListed(
   return !("hidden" in project && project.hidden);
 }
 
+const defaultProjectIndex = PROJECTS.findIndex(isProjectListed) + 1;
+
 export function projectIdFromIndex1(index1: number): ProjectId {
   return PROJECTS[index1 - 1].id;
 }
@@ -43,15 +45,14 @@ export function parsePlaygroundPathSegment(segment: string): number | null {
   return n;
 }
 
-/** Resolves which playground project is active from the URL (`/` and `/1` → first). */
+/** The homepage defaults to the first listed project. Numbered links keep their IDs. */
 export function playgroundIndexFromPathname(pathname: string): number {
-  if (pathname === "/") return 1;
   const m = pathname.match(/^\/(\d+)$/);
   if (m) {
     const n = parsePlaygroundPathSegment(m[1]);
     if (n !== null) return n;
   }
-  return 1;
+  return defaultProjectIndex;
 }
 
 /** True for deep links like `/5` (not bare `/`). */

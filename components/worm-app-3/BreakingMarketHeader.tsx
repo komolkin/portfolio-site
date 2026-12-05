@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { Market } from "./markets";
+import styles from "./BreakingMarketHeader.module.css";
 
 export default function BreakingMarketHeader({ market, signal, hasPosition }: {
   market: Market;
@@ -28,7 +29,7 @@ export default function BreakingMarketHeader({ market, signal, hasPosition }: {
           width={640}
           height={208}
           sizes="160px"
-          className="pointer-events-none mx-auto mb-2 h-auto w-40 max-w-full select-none"
+          className={`pointer-events-none mx-auto mb-2 h-auto w-40 max-w-full select-none ${styles.wordmark}`}
           draggable={false}
         />
 

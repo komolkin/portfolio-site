@@ -16,7 +16,7 @@ import {
   splitWords,
   type StreamingWord,
 } from "@/components/StreamingWords";
-import type { ContributionCalendarWeek } from "@/lib/github";
+import type { ContributionCalendarWeek, GitHubYearCommits } from "@/lib/github";
 import { getWeatherCondition } from "@/lib/weather";
 import {
   readLastSpotifyTrack,
@@ -182,7 +182,7 @@ export default function TopSlide() {
   const [parisWeatherCode, setParisWeatherCode] = useState<number | null>(null);
   const [spotifyData, setSpotifyData] = useState<SpotifyData | null>(null);
   const [spotifyResolved, setSpotifyResolved] = useState(false);
-  const [yearCommits, setYearCommits] = useState<number | null>(null);
+  const [commitCount, setCommitCount] = useState<Pick<GitHubYearCommits, "commits" | "source"> | null>(null);
   const [contributionWeeks, setContributionWeeks] = useState<ContributionCalendarWeek[] | null>(
     null
   );
@@ -341,7 +341,7 @@ export default function TopSlide() {
         if (response.ok) {
           const result = await response.json();
           if (typeof result.commits === "number") {
-            setYearCommits(result.commits);
+            setCommitCount({ commits: result.commits, source: result.source });
           }
         }
       } catch (error) {
@@ -514,7 +514,7 @@ export default function TopSlide() {
     });
 
     const showSecondLine =
-      spotifyResolved && Boolean(spotifyData?.track || yearCommits !== null);
+      Boolean(commitCount || (spotifyResolved && spotifyData?.track));
     if (!showSecondLine) return segments;
 
     segments.push({
@@ -523,7 +523,7 @@ export default function TopSlide() {
       words: [{ key: "line-break", delayIndex: delayIndex.current++, content: <br /> }],
     });
 
-    if (spotifyData?.track) {
+    if (spotifyResolved && spotifyData?.track) {
       const listeningLabel = spotifyData.isPlaying
         ? "is listening to"
         : "listened to";
@@ -562,7 +562,7 @@ export default function TopSlide() {
         words: trackWords,
       });
 
-      if (yearCommits !== null) {
+      if (commitCount) {
         segments.push({
           key: "track-comma",
           type: "words",
@@ -577,7 +577,7 @@ export default function TopSlide() {
       }
     }
 
-    if (yearCommits !== null) {
+    if (commitCount) {
       const pushedWords: StreamingWord[] = [];
       pushTextWords(pushedWords, "commits-prefix", "pushed", delayIndex, (word) => (
         <span className="opacity-40">
@@ -594,11 +594,11 @@ export default function TopSlide() {
             <span className="whitespace-nowrap">
               <span className="inline-flex items-baseline font-mono">
                 <NumberFlow
-                  value={yearCommits}
+                  value={commitCount.commits}
                   style={{ ["--number-flow-mask-height" as string]: "0em" }}
                 />
               </span>{" "}
-              commits{" "}
+              {commitCount.source === "public" ? "public commits" : "commits"}{" "}
             </span>
           ),
         },
@@ -707,7 +707,7 @@ export default function TopSlide() {
     }
 
     return segments;
-  }, [spotifyData, spotifyResolved, yearCommits, bpm, parisHours, parisMinutes]);
+  }, [spotifyData, spotifyResolved, commitCount, bpm, parisHours, parisMinutes]);
 
   const animatedTitleSegments = assignFreshWordDelays(
     titleSegments,

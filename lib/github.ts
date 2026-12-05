@@ -6,7 +6,7 @@ export interface GitHubYearCommits {
   from: string;
   to: string;
   username: string;
-  source: "repos" | "contributions";
+  source: "repos" | "contributions" | "public";
 }
 
 export type ContributionLevel =
@@ -353,37 +353,50 @@ export async function getContributionCalendar(): Promise<GitHubContributionCalen
 }
 
 export async function getCurrentYearCommits(): Promise<GitHubYearCommits | null> {
-  const { token, username, rawToken } = getCredentialStatus();
-  if (!token || !rawToken) {
-    console.error("GITHUB_TOKEN is not configured");
-    return null;
+  const { username, rawToken } = getCredentialStatus();
+  const { from, to, fromDate, toDate } = getCurrentYearRange();
+
+  if (rawToken) {
+    try {
+      const repoCount = await countCommitsAcrossRepos(rawToken, username, from);
+      if (repoCount !== null) {
+        return { commits: repoCount, from, to, username, source: "repos" };
+      }
+
+      const commits = await countContributionCommits(rawToken, username, from, to);
+      if (commits !== null) {
+        return { commits, from, to, username, source: "contributions" };
+      }
+    } catch (error) {
+      console.error("Error fetching authenticated GitHub commit count:", error);
+    }
   }
 
-  const { from, to } = getCurrentYearRange();
-
   try {
-    const repoCount = await countCommitsAcrossRepos(rawToken, username, from);
-    if (repoCount !== null) {
-      return { commits: repoCount, from, to, username, source: "repos" };
+    const url = new URL(`${REST_ENDPOINT}/search/commits`);
+    url.searchParams.set("q", `author:${username} committer-date:${fromDate}..${toDate}`);
+    url.searchParams.set("per_page", "1");
+
+    const response = await fetch(url, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      console.error("GitHub public commit search failed:", response.status);
+      return null;
     }
 
-    const contributionCount = await countContributionCommits(
-      rawToken,
-      username,
-      from,
-      to
-    );
-    if (contributionCount === null) return null;
-
-    return {
-      commits: contributionCount,
-      from,
-      to,
-      username,
-      source: "contributions",
+    const { total_count: commits, incomplete_results } = (await response.json()) as {
+      total_count?: number;
+      incomplete_results?: boolean;
     };
+    if (incomplete_results || typeof commits !== "number" || !Number.isSafeInteger(commits) || commits < 0) {
+      return null;
+    }
+
+    return { commits, from, to, username, source: "public" };
   } catch (error) {
-    console.error("Error fetching GitHub commits:", error);
+    console.error("Error fetching public GitHub commit count:", error);
     return null;
   }
 }
