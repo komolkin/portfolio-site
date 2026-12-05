@@ -128,7 +128,7 @@ const MAX_CHIP_LOGOS = 3;
 const PUBLIC_PROFILE_PUSH = { duration: 0.36, ease: SHEET_EXIT_EASE };
 
 type Outcome = "Yes" | "No";
-type FeedTab = "home" | "search" | "bookmarks" | "profile";
+export type FeedTab = "home" | "search" | "bookmarks" | "profile";
 
 type TradeFlowState = {
   market: Market;
@@ -289,7 +289,7 @@ function isComboZone(offsetX: number) {
   return Math.abs(offsetX) >= COMBO_ARM_PX;
 }
 
-function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
+export function toComboPick(market: Market, outcome: Outcome): ComboSheetPick {
   const percent =
     outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent;
   const match = (MARKETS.find(({ id }) => id === market.parentMarketId) ?? market).match;
@@ -331,7 +331,7 @@ const comboPickTitles: Partial<Record<string, string>> = {
   "stranger-things-finale": "Stranger Things finale tops 50M views",
 };
 
-const comboSpotlightCards: readonly ComboSpotlightCard[] = [
+export const comboSpotlightCards: readonly ComboSpotlightCard[] = [
   {
     id: "sports",
     title: "Sports Combo",
@@ -780,7 +780,7 @@ function BetReveal({
   );
 }
 
-function MarketCard({
+export function MarketCard({
   market,
   breakingNews,
   comboOutcomes,
@@ -2216,7 +2216,7 @@ function BottomNav({
   );
 }
 
-function BottomChrome({
+export function BottomChrome({
   activeTab,
   picks,
   positionCount,
