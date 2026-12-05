@@ -4,6 +4,9 @@ import type { MarketContextItem } from "./MarketScreen";
 export type Topic = "sports" | "crypto" | "culture" | "tech" | "politics";
 
 const DARIO_AMODEI_PHOTO = "/worm-app-3/bg/dario-amodei.webp?v=2";
+// Press Service of the President of the Republic of Azerbaijan, CC BY 4.0, converted to WebP.
+// https://commons.wikimedia.org/wiki/File:Xi_Jinping_in_July_2024.jpg
+const XI_JINPING_PHOTO = "/worm-app-3/bg/xi-jinping-2024.webp";
 
 export type Market = {
   id: string;
@@ -116,8 +119,8 @@ export const MARKETS: readonly Market[] = [
     category: "Politics",
     topic: "politics",
     question: "Next General Secretary of the Chinese Communist Party?",
-    thumb: "/worm-app-3/bg/ccp-general-secretary.png",
-    backdrop: "/worm-app-3/bg/ccp-general-secretary.png",
+    thumb: XI_JINPING_PHOTO,
+    backdrop: XI_JINPING_PHOTO,
     affirmativeLabel: "Xi Jinping",
     outcomePortrait: "/worm-app-3/portraits/xi-jinping.jpg",
     yesPercent: 94,

@@ -89,8 +89,7 @@ export function SearchBrowse({ onCategory, onBundle }: {
               key={title}
               type="button"
               onClick={() => onBundle(markets)}
-              aria-label={`Open ${title} bundle, ${multiplier.toFixed(2)} times payout`}
-              aria-haspopup="dialog"
+              aria-label={`Use ${title} bundle in combo, ${multiplier.toFixed(2)} times payout`}
               className={`relative flex h-[162px] w-[144px] shrink-0 snap-start flex-col overflow-hidden rounded-[24px] bg-white px-3.5 pt-2.5 text-left ${pressClass}`}
             >
               <span className="text-[15px] font-medium leading-tight text-black/45">{title}</span>

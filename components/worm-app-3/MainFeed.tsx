@@ -2781,12 +2781,9 @@ export default function MainFeed({
     return true;
   }, []);
 
-  const openSearchBundle = (markets: readonly Market[]) => {
-    if (addComboPicks(markets.map((market) => toComboPick(market, "Yes")))) {
+  const selectSearchBundle = (markets: readonly Market[]) => {
+    if (addComboPicks(markets.map((market) => toComboPick(market, "Yes")), { replace: true })) {
       hapticSuccess();
-      setComboOpen(true);
-    } else {
-      showFeedToast(`Remove picks to fit the ${MAX_COMBO_PICKS}-pick limit`);
     }
   };
 
@@ -3025,7 +3022,7 @@ export default function MainFeed({
                 <>
                   <h1 className="sr-only">Search</h1>
                   <SearchBar value={searchQuery} onChange={setSearchQuery} />
-                  {!query && <SearchBrowse onCategory={openSearchCategory} onBundle={openSearchBundle} />}
+                  {!query && <SearchBrowse onCategory={openSearchCategory} onBundle={selectSearchBundle} />}
                 </>
               ) : (
                 <div className="flex min-w-0 flex-col gap-3.5">
