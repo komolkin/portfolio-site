@@ -48,7 +48,7 @@ export default function BreakingMarketHeader({ market, signal, showChart }: {
 
       <div className={`relative z-[2] mb-4 flex min-h-[320px] select-none flex-col ${showChart ? "flex-1" : ""}`}>
         <Image
-          src="/worm-app-3/stickers/breaking-wordmark.webp"
+          src="/worm-app-3/stickers/breaking-wordmark-metal.webp"
           alt="Breaking"
           width={640}
           height={208}
