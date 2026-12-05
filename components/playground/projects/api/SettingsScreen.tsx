@@ -149,7 +149,7 @@ export default function SettingsScreen({
     onOpenCopytrades: () => void;
   };
   onUsernameChange: (username: string) => void;
-  onResetOnboarding: () => void;
+  onResetOnboarding?: () => void;
   onSignOut?: () => void;
   onEditProfile?: () => void;
   avatarSrc?: string;
@@ -404,14 +404,16 @@ export default function SettingsScreen({
 
       <section aria-label="Account actions">
         <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
-          <button
-            type="button"
-            onClick={onResetOnboarding}
-            className={`flex w-full px-3.5 py-3.5 text-left text-[15px] font-medium transition-colors ${colors.action} ${colors.hover}`}
-          >
-            Reset onboarding
-          </button>
-          <div className={`border-t ${colors.divider}`}>
+          {onResetOnboarding && (
+            <button
+              type="button"
+              onClick={onResetOnboarding}
+              className={`flex w-full px-3.5 py-3.5 text-left text-[15px] font-medium transition-colors ${colors.action} ${colors.hover}`}
+            >
+              Reset onboarding
+            </button>
+          )}
+          <div className={onResetOnboarding ? `border-t ${colors.divider}` : undefined}>
             <button
               type="button"
               data-sfx="press"

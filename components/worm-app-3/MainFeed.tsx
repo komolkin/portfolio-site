@@ -2300,7 +2300,7 @@ export default function MainFeed({
   interests: readonly Interest[];
   onOpenSignIn: (onSuccess?: () => void) => void;
   onSignOut: () => void;
-  onResetOnboarding: () => void;
+  onResetOnboarding?: () => void;
 }) {
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
   const [username, setUsername] = useState("nass");

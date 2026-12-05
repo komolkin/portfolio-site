@@ -47,9 +47,15 @@ export default function BreakingMarketHeader({ market, signal, showChart }: {
       </div>
 
       <div className={`relative z-[2] mb-4 flex min-h-[320px] select-none flex-col ${showChart ? "flex-1" : ""}`}>
-        <p className="mb-1 text-center text-[15px] font-extrabold uppercase leading-tight tracking-[0.12em] text-[#F74657]">
-          Breaking
-        </p>
+        <Image
+          src="/worm-app-3/stickers/breaking-wordmark.webp"
+          alt="Breaking"
+          width={640}
+          height={208}
+          sizes="160px"
+          className="pointer-events-none mx-auto mb-2 h-auto w-40 max-w-full select-none"
+          draggable={false}
+        />
 
         <h2 className="mb-2 text-center text-[25px] font-semibold leading-[1.13] tracking-[-0.03em] text-white">{market.question}</h2>
         {showChart && <BreakingOddsChart previous={signal.simulatedHistory} percent={market.yesPercent} />}

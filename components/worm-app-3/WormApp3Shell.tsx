@@ -14,9 +14,10 @@ import { INTEREST_IDS, type Interest } from "./onboardingTopics";
 const BG = "#E8E8E8";
 const STAGE = "#121214";
 const ONBOARDING_KEY = "worm-app-3:onboarding-interests";
+const SHOW_ONBOARDING = false;
 
 export default function WormApp3Shell() {
-  const [page, setPage] = useState<"welcome" | "onboarding" | "feed" | null>(null);
+  const [page, setPage] = useState<"welcome" | "onboarding" | "feed" | null>(SHOW_ONBOARDING ? null : "feed");
   const [interests, setInterests] = useState<Interest[]>([]);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
@@ -55,11 +56,11 @@ export default function WormApp3Shell() {
   function resetOnboarding() {
     setIsSignedIn(false);
     setInterests([]);
-    setPage("welcome");
+    setPage(SHOW_ONBOARDING ? "welcome" : "feed");
     try {
       localStorage.removeItem(ONBOARDING_KEY);
     } catch {
-      // The welcome screen still opens when storage is unavailable.
+      // Preferences are still cleared for the current session.
     }
   }
 
@@ -72,9 +73,9 @@ export default function WormApp3Shell() {
         return;
       }
     } catch {
-      // A missing or unreadable preference starts at the welcome screen.
+      // Use default interests when preferences are unavailable.
     }
-    setPage("welcome");
+    if (SHOW_ONBOARDING) setPage("welcome");
   }, []);
 
   useEffect(() => {
@@ -124,7 +125,7 @@ export default function WormApp3Shell() {
             interests={interests}
             onOpenSignIn={openSignIn}
             onSignOut={() => setIsSignedIn(false)}
-            onResetOnboarding={resetOnboarding}
+            onResetOnboarding={SHOW_ONBOARDING ? resetOnboarding : undefined}
           />
         ) : page === "onboarding" ? (
           <OnboardingFlow onComplete={completeOnboarding} onBack={() => setPage("welcome")} />

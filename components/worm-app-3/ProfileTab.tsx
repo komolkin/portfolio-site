@@ -186,7 +186,7 @@ export default function ProfileTab({
   onDeposit: () => void;
   onSend: () => void;
   onSignOut: () => void;
-  onResetOnboarding: () => void;
+  onResetOnboarding?: () => void;
 }) {
   const [{ current: page, previous }, setNavigation] = useState<{ current: Page; previous: Page | null }>({
     current: "profile",
