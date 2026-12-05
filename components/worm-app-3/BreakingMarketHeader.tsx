@@ -8,20 +8,17 @@ export default function BreakingMarketHeader({ market, signal, hasPosition }: {
 }) {
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] bg-[#2D0F18]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] bg-black">
         <Image
           src={signal.image}
           alt=""
           fill
           sizes="(max-width: 430px) calc(100vw - 32px), 398px"
-          className="object-cover object-[58%_center] grayscale"
+          className="object-cover object-[58%_center]"
           draggable={false}
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#F74657]/50 via-transparent to-[#410612]/70 mix-blend-multiply" />
-        <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent_0px,transparent_3px,rgba(44,0,9,0.28)_4px)]" />
-        <div className="absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-[#16060A]/85 via-[#16060A]/65 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-[52%] bg-gradient-to-t from-[#10090D]/85 via-[#18080E]/75 to-transparent" />
-        <div className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[#F74657]/45" />
+        <div className="absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-black/75 via-black/60 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-black/60 to-transparent" />
       </div>
 
       <div className={`relative z-[2] mb-4 flex min-h-[320px] select-none flex-col ${hasPosition ? "" : "flex-1"}`}>
