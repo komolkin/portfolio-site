@@ -21,7 +21,6 @@ export type Market = {
   yesPercent: number;
   breakingNews?: {
     image: string;
-    simulatedHistory: readonly number[];
   };
   affirmativeLabel?: string;
   outcomePortrait?: string;
@@ -44,7 +43,6 @@ export const MARKETS: readonly Market[] = [
     yesPercent: 50,
     breakingNews: {
       image: DARIO_AMODEI_PHOTO,
-      simulatedHistory: [31, 32, 31, 33, 32, 32, 30, 31, 33, 34, 33, 35, 36, 34, 35, 37, 45, 49, 47, 51, 53, 52, 50, 51, 49, 48, 50, 51],
     },
     rules: "Resolves Yes if Anthropic publishes a new paper, technical report, or research post on post-quantum cryptography after December 4, 2026 and by 11:59 p.m. UTC on March 31, 2027. Policy statements and updates to existing publications do not count. Otherwise resolves No.",
     context: [{

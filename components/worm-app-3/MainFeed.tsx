@@ -1072,7 +1072,7 @@ function MarketCard({
         </AnimatePresence>
 
         {breakingNews ? (
-          <BreakingMarketHeader market={market} signal={breakingNews} showChart={!hasPosition} />
+          <BreakingMarketHeader market={market} signal={breakingNews} hasPosition={hasPosition} />
         ) : (
           <MarketCardHeader
             category={market.category}
