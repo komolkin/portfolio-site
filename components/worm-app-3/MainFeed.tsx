@@ -61,6 +61,7 @@ import {
 import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
+import type { WormAppIcon } from "./appIcons";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
   type MarketScreenMarket,
@@ -2292,12 +2293,16 @@ export function BottomChrome({
 export default function MainFeed({
   isSignedIn,
   interests,
+  appIcon,
+  onChooseAppIcon,
   onOpenSignIn,
   onSignOut,
   onResetOnboarding,
 }: {
   isSignedIn: boolean;
   interests: readonly Interest[];
+  appIcon: WormAppIcon;
+  onChooseAppIcon: (icon: WormAppIcon) => void;
   onOpenSignIn: (onSuccess?: () => void) => void;
   onSignOut: () => void;
   onResetOnboarding?: () => void;
@@ -2994,6 +2999,8 @@ export default function MainFeed({
           {isSignedIn && (
             <div hidden={!showingProfile} className="h-full">
               <ProfileTab
+                appIcon={appIcon}
+                onChooseAppIcon={onChooseAppIcon}
                 scrollRef={profileScrollRef}
                 username={username}
                 onUsernameChange={setUsername}

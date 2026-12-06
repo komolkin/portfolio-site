@@ -1,0 +1,35 @@
+export const WORM_APP_ICONS = {
+  classic: { label: "Classic", image: "/worm-app-3/w-apple-touch-icon.png?v=6" },
+  blue: { label: "Blue", image: "/worm-app-3/blue-icon-192.png" },
+} as const;
+
+export type WormAppIcon = keyof typeof WORM_APP_ICONS;
+
+export const WORM_APP_ICON_KEY = "worm-app-3:app-icon";
+
+export function applyWormAppIcon(icon: WormAppIcon) {
+  if (icon === "classic") return;
+
+  const links = Array.from(document.head.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]',
+  )).filter((link) => new URL(link.href).pathname.startsWith("/worm-app-3/"));
+  const originalLinks = links.map((link) => ({ href: link.href, sizes: link.getAttribute("sizes") }));
+
+  links.forEach((link) => {
+    if (link.rel === "manifest") {
+      link.href = "/worm-app-3/blue.webmanifest";
+      return;
+    }
+
+    const size = link.sizes.contains("512x512") ? 512 : 192;
+    link.href = `/worm-app-3/blue-icon-${size}.png`;
+    link.sizes.value = `${size}x${size}`;
+  });
+
+  return () => links.forEach((link, index) => {
+    const { href, sizes } = originalLinks[index];
+    link.href = href;
+    if (sizes === null) link.removeAttribute("sizes");
+    else link.sizes.value = sizes;
+  });
+}

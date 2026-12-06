@@ -135,6 +135,8 @@ export default function SettingsScreen({
   onResetOnboarding,
   onSignOut = onResetOnboarding,
   onEditProfile,
+  appIcon,
+  onReportIssue,
   avatarSrc,
   showWalletInHeader = true,
   showUsernamePrefix = true,
@@ -152,6 +154,8 @@ export default function SettingsScreen({
   onResetOnboarding?: () => void;
   onSignOut?: () => void;
   onEditProfile?: () => void;
+  appIcon?: { label: string; onChoose: () => void };
+  onReportIssue?: () => void;
   avatarSrc?: string;
   showWalletInHeader?: boolean;
   showUsernamePrefix?: boolean;
@@ -387,12 +391,26 @@ export default function SettingsScreen({
         </section>
       )}
 
+      {appIcon && (
+        <section aria-label="Appearance">
+          <h3 className="mb-2 text-[17px] font-semibold tracking-[-0.02em]">Appearance</h3>
+          <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
+            <SettingsRow colors={colors} label="Choose App Icon" detail={appIcon.label} onClick={appIcon.onChoose} />
+          </div>
+        </section>
+      )}
+
       <section aria-label="Support">
         <h3 className="mb-2 text-[17px] font-semibold tracking-[-0.02em]">
           Support
         </h3>
         <div className={`overflow-hidden rounded-[20px] ${colors.card}`}>
           <SettingsRow colors={colors} label="Help center" onClick={() => {}} />
+          {onReportIssue && (
+            <div className={`border-t ${colors.divider}`}>
+              <SettingsRow colors={colors} label="Report issue" onClick={onReportIssue} />
+            </div>
+          )}
           <div className={`border-t ${colors.divider}`}>
             <SettingsRow colors={colors} label="Terms of service" onClick={() => {}} />
           </div>

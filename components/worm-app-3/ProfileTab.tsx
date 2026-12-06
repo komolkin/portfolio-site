@@ -10,8 +10,9 @@ import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/Deposi
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import type { FollowListKind } from "./ProfileFollowSheet";
 import ProfileActivity, { type ProfileActivityEntry } from "./ProfileActivity";
+import { WORM_APP_ICONS, type WormAppIcon } from "./appIcons";
 
-type Page = "profile" | "settings" | "edit";
+type Page = "profile" | "settings" | "edit" | "report" | "icon";
 
 const initialName = "Nass";
 const profileAvatar = "/worm-app-3/stories/1.webp";
@@ -19,7 +20,7 @@ const countFormat = new Intl.NumberFormat("en-US");
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94] disabled:bg-black/[0.06] disabled:text-black/30 disabled:active:scale-100";
 
-const pageDepth = { profile: 0, settings: 1, edit: 2 } satisfies Record<Page, number>;
+const pageDepth = { profile: 0, settings: 1, edit: 2, report: 2, icon: 2 } satisfies Record<Page, number>;
 const PROFILE_HEADER_EXPANDED = 194;
 const PROFILE_HEADER_COMPACT = 62;
 function BalanceActions({ onDeposit, onSend }: { onDeposit: () => void; onSend: () => void }) {
@@ -159,8 +160,26 @@ function ProfilePage({
   );
 }
 
+function SettingsHeader({ title, backLabel = "Back to settings", onBack }: { title: string; backLabel?: string; onBack: () => void }) {
+  return (
+    <header className="flex items-center gap-2 px-1 py-1">
+      <button
+        type="button"
+        aria-label={backLabel}
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
+        onClick={onBack}
+      >
+        <SheetBackIcon className="size-4" />
+      </button>
+      <h1 className="text-[24px] font-semibold tracking-tight">{title}</h1>
+    </header>
+  );
+}
+
 export default function ProfileTab({
   scrollRef,
+  appIcon,
+  onChooseAppIcon,
   username,
   onUsernameChange,
   balance,
@@ -175,6 +194,8 @@ export default function ProfileTab({
   onResetOnboarding,
 }: {
   scrollRef: MutableRefObject<HTMLElement | null>;
+  appIcon: WormAppIcon;
+  onChooseAppIcon: (icon: WormAppIcon) => void;
   username: string;
   onUsernameChange: (username: string) => void;
   balance: number;
@@ -194,6 +215,7 @@ export default function ProfileTab({
   });
   const [profileName, setProfileName] = useState(initialName);
   const [draftName, setDraftName] = useState(initialName);
+  const [issueDescription, setIssueDescription] = useState("");
   const reducedMotion = useReducedMotion();
   const [inviteStatus, setInviteStatus] = useState("");
   const profileDetailsRef = useRef<HTMLDivElement>(null);
@@ -321,17 +343,7 @@ export default function ProfileTab({
       </ProfilePage>
 
       <ProfilePage page="settings" {...pageProps}>
-        <header className="flex items-center gap-2 px-1 py-1">
-          <button
-            type="button"
-            aria-label="Back to profile"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
-            onClick={() => navigate("profile")}
-          >
-            <SheetBackIcon className="size-4" />
-          </button>
-          <h1 className="text-[24px] font-semibold tracking-tight">Settings</h1>
-        </header>
+        <SettingsHeader title="Settings" backLabel="Back to profile" onBack={() => navigate("profile")} />
         <div className="mt-4">
           <SettingsScreen
             theme="light"
@@ -343,6 +355,8 @@ export default function ProfileTab({
             showWalletInHeader={false}
             onUsernameChange={onUsernameChange}
             onEditProfile={openEditor}
+            appIcon={{ label: WORM_APP_ICONS[appIcon].label, onChoose: () => navigate("icon") }}
+            onReportIssue={() => navigate("report")}
             onSignOut={onSignOut}
             onResetOnboarding={onResetOnboarding}
           />
@@ -350,17 +364,7 @@ export default function ProfileTab({
       </ProfilePage>
 
       <ProfilePage page="edit" {...pageProps}>
-        <header className="flex items-center gap-2 px-1 py-1">
-          <button
-            type="button"
-            aria-label="Back to settings"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
-            onClick={() => navigate("settings")}
-          >
-            <SheetBackIcon className="size-4" />
-          </button>
-          <h1 className="text-[24px] font-semibold tracking-tight">Edit profile</h1>
-        </header>
+        <SettingsHeader title="Edit profile" onBack={() => navigate("settings")} />
         <form className="mt-6 space-y-4" onSubmit={(event) => {
           event.preventDefault();
           saveProfile();
@@ -379,6 +383,56 @@ export default function ProfileTab({
             Save changes
           </button>
         </form>
+      </ProfilePage>
+
+      <ProfilePage page="report" {...pageProps}>
+        <SettingsHeader title="Report issue" onBack={() => navigate("settings")} />
+        <form className="mt-6 space-y-4" onSubmit={(event) => {
+          event.preventDefault();
+          const description = issueDescription.trim();
+          if (!description) return;
+          window.location.href = `mailto:support@worm.app?subject=Worm%20issue%20report&body=${encodeURIComponent(description)}`;
+        }}>
+          <label className="block text-sm font-semibold">
+            What happened?
+            <textarea
+              value={issueDescription}
+              onChange={(event) => setIssueDescription(event.currentTarget.value)}
+              placeholder="Describe the issue"
+              maxLength={1500}
+              required
+              rows={5}
+              className="mt-1.5 block w-full resize-y rounded-[20px] bg-white p-4 text-base font-normal"
+            />
+          </label>
+          <button type="submit" disabled={!issueDescription.trim()} className={primaryButton}>
+            Open email draft
+          </button>
+        </form>
+      </ProfilePage>
+
+      <ProfilePage page="icon" {...pageProps}>
+        <SettingsHeader title="Choose App Icon" onBack={() => navigate("settings")} />
+        <fieldset className="mt-6 grid grid-cols-2 gap-3">
+          <legend className="sr-only">App icon</legend>
+          {(Object.keys(WORM_APP_ICONS) as WormAppIcon[]).map((icon) => (
+            <label key={icon} className="relative min-w-0 cursor-pointer">
+              <input
+                type="radio"
+                name="worm-app-icon"
+                value={icon}
+                checked={icon === appIcon}
+                onChange={() => onChooseAppIcon(icon)}
+                className="peer sr-only"
+              />
+              <span className="flex flex-col items-center gap-3 rounded-[20px] bg-white p-4 text-sm font-semibold ring-2 ring-transparent peer-checked:ring-black peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
+                <Image src={WORM_APP_ICONS[icon].image} alt="" width={80} height={80} className="size-20 max-w-full rounded-[18px] object-contain" />
+                {WORM_APP_ICONS[icon].label}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="mt-4 px-1 text-sm text-black/60">Already on your Home Screen? Remove the shortcut and add Worm again to use the new icon.</p>
       </ProfilePage>
     </div>
   );

@@ -10,6 +10,7 @@ import MainFeed from "./MainFeed";
 import OnboardingFlow from "./OnboardingFlow";
 import SignInSheet from "./SignInSheet";
 import { INTEREST_IDS, type Interest } from "./onboardingTopics";
+import { applyWormAppIcon, WORM_APP_ICON_KEY, type WormAppIcon } from "./appIcons";
 
 const BG = "#E8E8E8";
 const STAGE = "#121214";
@@ -21,7 +22,27 @@ export default function WormApp3Shell() {
   const [interests, setInterests] = useState<Interest[]>([]);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
+  const [appIcon, setAppIcon] = useState<WormAppIcon>("classic");
   const onSignInSuccess = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(WORM_APP_ICON_KEY) === "blue") setAppIcon("blue");
+    } catch {
+      // The default icon is available without storage.
+    }
+  }, []);
+
+  useEffect(() => applyWormAppIcon(appIcon), [appIcon]);
+
+  function chooseAppIcon(icon: WormAppIcon) {
+    setAppIcon(icon);
+    try {
+      localStorage.setItem(WORM_APP_ICON_KEY, icon);
+    } catch {
+      // Keep the new icon for the current session.
+    }
+  }
 
   const openSignIn = (onSuccess?: () => void) => {
     hapticTap();
@@ -123,6 +144,8 @@ export default function WormApp3Shell() {
           <MainFeed
             isSignedIn={isSignedIn}
             interests={interests}
+            appIcon={appIcon}
+            onChooseAppIcon={chooseAppIcon}
             onOpenSignIn={openSignIn}
             onSignOut={() => setIsSignedIn(false)}
             onResetOnboarding={SHOW_ONBOARDING ? resetOnboarding : undefined}
