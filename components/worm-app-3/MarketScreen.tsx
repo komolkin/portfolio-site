@@ -703,13 +703,11 @@ export default function MarketScreen({
   onBack: () => void;
   onToggle: (option: MarketScreenOption) => void;
   onTrade?: (option: MarketScreenOption) => void;
-  onCashOut?: (position: PlacedPosition) => void;
+  onCashOut: (position: PlacedPosition) => void;
   onAdjustPosition?: (marketId: string, delta: number) => number;
 }) {
   const [tab, setTab] = useState<"context" | "predictions" | "rules">("context");
   const [sheetPage, setSheetPage] = useState<"main" | "context">("main");
-  const [cashingOutMarketId, setCashingOutMarketId] = useState<string | null>(null);
-  const cashOutTimerRef = useRef<number | null>(null);
   const dragControls = useDragControls();
   const sheetControls = useAnimationControls();
   const backdropControls = useAnimationControls();
@@ -892,24 +890,6 @@ export default function MarketScreen({
     cashOutValue(primaryPosition.position, primaryPosition.currentPercent) >= primaryPosition.position.stake
       ? "green"
       : "red";
-
-  useEffect(() => {
-    return () => {
-      if (cashOutTimerRef.current !== null) {
-        window.clearTimeout(cashOutTimerRef.current);
-      }
-    };
-  }, []);
-
-  const startCashOut = (position: PlacedPosition) => {
-    if (cashOutTimerRef.current !== null || !onCashOut) return;
-    setCashingOutMarketId(position.marketId);
-    cashOutTimerRef.current = window.setTimeout(() => {
-      cashOutTimerRef.current = null;
-      onCashOut(position);
-      setCashingOutMarketId(null);
-    }, 420);
-  };
 
   useEffect(() => {
     setSheetPage("main");
@@ -1275,10 +1255,9 @@ export default function MarketScreen({
             currentPercent={currentPercent}
             video={false}
             canIncrease={(balance ?? 0) >= POSITION_ADJUST_STEP}
-            cashingOut={cashingOutMarketId === position.marketId}
             stickerReady={stickerReady}
             className="mt-5"
-            onCashOut={() => startCashOut(position)}
+            onCashOut={() => onCashOut(position)}
             onAdjust={(delta) =>
               onAdjustPosition?.(position.marketId, delta) ?? 0
             }

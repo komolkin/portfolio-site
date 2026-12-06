@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import BookmarkIcon from "./BookmarkIcon";
+import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
 import CloseIcon from "./CloseIcon";
 import ComboFeedCard from "./ComboFeedCard";
 import { ComboSheet, type ComboSheetPick } from "./ComboSheet";
@@ -65,6 +66,7 @@ export default function WormUiKit() {
   const [bookmarked, setBookmarked] = useState(false);
   const [activeCard, setActiveCard] = useState<string>(cardTypes[0].id);
   const [position, setPosition] = useState<ActivePosition | null>(null);
+  const [cashOutQuote, setCashOutQuote] = useState<CashOutQuote | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<BrowseCategory | null>(null);
   const [tab, setTab] = useState<FeedTab>("home");
@@ -220,7 +222,9 @@ export default function WormUiKit() {
                       : [...current.filter(({ groupId }) => groupId !== pick.groupId), pick].slice(-8));
                     showToast("Combo updated");
                   }}
-                  onCashOut={() => { setPosition(null); showToast("Cashed out"); }}
+                  onCashOut={() => {
+                    if (position) setCashOutQuote({ position: position.position, currentPercent: position.currentPercent, title: activeMarket.question });
+                  }}
                   onAdjustPosition={(_, delta) => {
                     if (!position || position.position.stake + delta < 1) return 0;
                     setPosition({ ...position, position: { ...position.position, stake: position.position.stake + delta } });
@@ -325,6 +329,20 @@ export default function WormUiKit() {
           </div>
         </KitSection>
       </div>
+      <CashOutSheet
+        quote={cashOutQuote}
+        onClose={() => setCashOutQuote(null)}
+        onConfirm={(percent) => {
+          if (!position || !cashOutQuote || position.position !== cashOutQuote.position) return false;
+          const { payout, remainingStake, valid } = cashOutAmounts(cashOutQuote, percent);
+          if (!valid) return false;
+          setPosition(remainingStake > 0 ? { ...position, position: { ...position.position, stake: remainingStake } } : null);
+          setBalance((current) => current + payout);
+          setCashOutQuote(null);
+          showToast("Cashed out");
+          return true;
+        }}
+      />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { POSITION_MARKETS } from "./markets";
 export type ProfileActivityEvent = { amount: number } & (
   | { kind: "deposit" }
   | { kind: "send"; wallet: string }
-  | { kind: "open" | "close"; title: string; marketId?: string; image?: string; outcome?: string }
+  | ({ kind: "open" } | { kind: "close"; partial?: boolean }) & { title: string; marketId?: string; image?: string; outcome?: string }
 );
 
 export type ProfileActivityEntry = ProfileActivityEvent & {
@@ -73,7 +73,7 @@ export default function ProfileActivity({ entries, onOpenMarket }: {
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">{activityLabels[entry.kind]}</span>
+                    <span className="block text-sm font-semibold">{entry.kind === "close" && entry.partial ? "Partial cash out" : activityLabels[entry.kind]}</span>
                     <time dateTime={date.toISOString()} className="mt-0.5 block text-xs text-black/55">{dateTime.format(date)}</time>
                   </span>
                   <span className="max-w-[50%] shrink-0 text-right">

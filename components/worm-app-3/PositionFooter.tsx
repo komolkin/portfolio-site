@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { AnimatePresence, motion } from "framer-motion";
-import { hapticStep, hapticSuccess } from "@/lib/haptics";
+import { hapticStep, hapticTap } from "@/lib/haptics";
 import {
   OutcomeSticker,
   type OutcomeStickerStyle,
@@ -111,8 +111,7 @@ export function cashOutValue(position: Pick<PlacedPosition, "stake" | "entryPerc
 
 function formatCashUsd(value: number) {
   const safe = Math.max(0, Number.isFinite(value) ? value : 0);
-  if (safe >= 100) return `$${Math.round(safe).toLocaleString("en-US")}`;
-  return `$${safe.toFixed(safe >= 10 ? 0 : 2).replace(/\.00$/, "")}`;
+  return `$${safe.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(safe) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Under $100 always include cents (for live mark-to-market readout). */
@@ -264,7 +263,7 @@ export function PositionProgress({
       >
         <span className={`min-w-0 truncate font-semibold leading-none tabular-nums ${compact ? "text-xs" : "text-[16px]"}`}>
           <span className="inline-flex items-baseline gap-x-1.5 tracking-normal">
-            <FlowUsd value={stake} />
+            <FlowUsd value={stake} showCents={!Number.isInteger(stake)} />
             <span className={video ? "text-white/55" : "text-black/45"}>→</span>
             <FlowUsd
               value={value}
@@ -306,7 +305,6 @@ export function PositionFooter({
   currentPercent,
   video,
   canIncrease,
-  cashingOut,
   stickerReady,
   stickerFaded = false,
   collapsing = false,
@@ -318,7 +316,6 @@ export function PositionFooter({
   currentPercent: number;
   video: boolean;
   canIncrease: boolean;
-  cashingOut: boolean;
   /** False while the success sheet is open — sticker lands when it becomes true. */
   stickerReady: boolean;
   /** Hide sticker while the ±$1 center flash is visible. */
@@ -502,10 +499,10 @@ export function PositionFooter({
             <button
               type="button"
               aria-label="Remove $1 from position"
-              disabled={!canDecrease || cashingOut}
+              disabled={!canDecrease}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={() => {
-                if (!canDecrease || cashingOut) return;
+                if (!canDecrease) return;
                 hapticStep();
                 handleAdjust(-POSITION_ADJUST_STEP);
               }}
@@ -516,10 +513,10 @@ export function PositionFooter({
             <button
               type="button"
               aria-label="Add $1 to position"
-              disabled={!canIncrease || cashingOut}
+              disabled={!canIncrease}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={() => {
-                if (!canIncrease || cashingOut) return;
+                if (!canIncrease) return;
                 hapticStep();
                 handleAdjust(POSITION_ADJUST_STEP);
               }}
@@ -532,16 +529,13 @@ export function PositionFooter({
         <button
           type="button"
           aria-label={`Cash out ${valueLabel}`}
-          disabled={cashingOut}
+          aria-haspopup="dialog"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={() => {
-            if (cashingOut) return;
-            hapticSuccess();
+            hapticTap();
             onCashOut();
           }}
-          className={`${actionBtn} ${onAdjust ? "col-span-2" : ""} px-3 ${
-            cashingOut ? "disabled:!opacity-100" : ""
-          }`}
+          className={`${actionBtn} ${onAdjust ? "col-span-2" : ""} px-3`}
         >
           Cash out
         </button>

@@ -61,6 +61,7 @@ import {
 import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
+import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
 import type { WormAppIcon } from "./appIcons";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
@@ -1111,7 +1112,6 @@ export function MarketCard({
                 currentPercent={currentPercent}
                 video={chrome}
                 canIncrease={balance >= POSITION_ADJUST_STEP}
-                cashingOut={false}
                 stickerReady={stickerReady}
                 onCashOut={() => onCashOut(position)}
                 onAdjust={market.match || breakingNews ? undefined : (delta) => onAdjustPosition(position.marketId, delta)}
@@ -2462,6 +2462,7 @@ export default function MainFeed({
   const [comboOpen, setComboOpen] = useState(false);
   const [comboShakeKey, setComboShakeKey] = useState(0);
   const [openMarket, setOpenMarket] = useState<Market | null>(null);
+  const [cashOutQuote, setCashOutQuote] = useState<CashOutQuote | null>(null);
   const [marketStoryDialog, setMarketStoryDialog] = useState<HTMLDialogElement | null>(null);
   /** Market ids whose outcome sticker is held until the success sheet closes. */
   const [heldStickers, setHeldStickers] = useState<Set<string>>(
@@ -2657,21 +2658,35 @@ export default function MainFeed({
     });
   }, []);
 
-  const cashOutPosition = useCallback((position: PlacedPosition) => {
-    if (!positionsRef.current[position.marketId]) return;
-    const remaining = { ...positionsRef.current };
-    delete remaining[position.marketId];
-    positionsRef.current = remaining;
-    const market = POSITION_MARKETS.find((item) => item.id === position.marketId);
+  const openCashOut = useCallback(({ marketId }: PlacedPosition) => {
+    const position = positionsRef.current[marketId];
+    if (!position) return;
+    const market = POSITION_MARKETS.find((item) => item.id === marketId);
     const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
-    const payout = cashOutValue(position, currentPercent);
-    const title = market?.question ?? position.marketId;
+    setCashOutQuote({ position, currentPercent, title: market?.question ?? marketId });
+  }, []);
+
+  const closeCashOut = useCallback(() => setCashOutQuote(null), []);
+
+  function confirmCashOut(percent: number) {
+    if (!cashOutQuote) return false;
+    const { position, title } = cashOutQuote;
+    if (positionsRef.current[position.marketId] !== position) return false;
+    const { soldStake, remainingStake, payout, valid } = cashOutAmounts(cashOutQuote, percent);
+    if (!valid) return false;
+
+    const remaining = { ...positionsRef.current };
+    if (remainingStake > 0) remaining[position.marketId] = { ...position, stake: remainingStake };
+    else delete remaining[position.marketId];
+    positionsRef.current = remaining;
+
+    const market = POSITION_MARKETS.find((item) => item.id === position.marketId);
     const outcomeLabel = marketOutcomeLabel(market, position.outcome) ?? position.outcomeLabel;
     const at = Date.now();
     setClosedPositions((previous) => [
       {
         id: (previous[0]?.id ?? 0) + 1,
-        position: { ...position, outcomeLabel },
+        position: { ...position, outcomeLabel, stake: soldStake },
         title,
         image: market?.thumb,
         payout,
@@ -2680,12 +2695,9 @@ export default function MainFeed({
       ...previous,
     ]);
     hapticSuccess();
+    balanceRef.current += payout;
     setBalance((prev) => prev + payout);
-    setPositions((prev) => {
-      const next = { ...prev };
-      delete next[position.marketId];
-      return next;
-    });
+    setPositions(remaining);
     recordActivity({
       kind: "close",
       marketId: position.marketId,
@@ -2693,8 +2705,12 @@ export default function MainFeed({
       image: market?.thumb,
       outcome: outcomeLabel ?? position.outcome,
       amount: payout,
+      partial: remainingStake > 0,
     });
-  }, [recordActivity]);
+    closeCashOut();
+    showFeedToast("Cashed out");
+    return true;
+  }
 
   const positionsRef = useRef(positions);
   positionsRef.current = positions;
@@ -2839,7 +2855,7 @@ export default function MainFeed({
   const marketSheet = openMarket && openMarketScreen ? (
     <MarketScreen
       key={openMarket.id}
-      covered={Boolean(tradeFlow || comboOpen || publicProfile)}
+      covered={Boolean(tradeFlow || comboOpen || publicProfile || cashOutQuote)}
       bookmarked={isSignedIn && bookmarkedIds?.includes(openMarket.id)}
       onToggleBookmark={() => toggleBookmark(openMarket.id)}
       market={openMarketScreen.market}
@@ -2856,7 +2872,7 @@ export default function MainFeed({
         const selection = resolveMarketOption(openMarket, option);
         toggleCombo(selection.market, selection.outcome);
       }}
-      onCashOut={cashOutPosition}
+      onCashOut={openCashOut}
       onAdjustPosition={adjustPosition}
     />
   ) : null;
@@ -2962,7 +2978,7 @@ export default function MainFeed({
         }}
         onCommitTrade={openTrade}
         onToggleCombo={toggleCombo}
-        onCashOut={cashOutPosition}
+        onCashOut={openCashOut}
         onAdjustPosition={adjustPosition}
       />
     </motion.div>
@@ -2971,7 +2987,7 @@ export default function MainFeed({
     <ComboSpotlight
       key="featured-combos"
       cards={comboSpotlightCards}
-      covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen)}
+      covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen || cashOutQuote)}
       isAdded={({ picks }) => picks.length === comboPicks.length && picks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
       onAdd={({ picks }) => {
         if (addComboPicks(picks, { replace: true })) hapticSuccess();
@@ -3262,6 +3278,7 @@ export default function MainFeed({
       )}
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
+      <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onConfirm={confirmCashOut} />
       {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
   );

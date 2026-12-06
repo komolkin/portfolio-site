@@ -61,13 +61,14 @@ export default function ProfileFollowSheet({
   );
 }
 
-export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll = false, swipeToDismiss = false }: {
+export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   fadeOnScroll?: boolean;
   swipeToDismiss?: boolean;
+  fitContent?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -170,7 +171,7 @@ export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll 
         event.preventDefault();
         onClose();
       }}
-      className="worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-clip border-0 bg-transparent p-0 text-black backdrop:bg-transparent"
+      className="worm-app-3-device fixed inset-0 m-auto h-full max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-black backdrop:bg-transparent"
     >
       <AnimatePresence onExitComplete={() => {
         if (!open) dialogRef.current?.close();
@@ -194,9 +195,9 @@ export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll 
             animate={{ transform: "translate3d(0, 0%, 0)" }}
             exit={{ transform: "translate3d(0, 100%, 0)", transition: exitTransition }}
             transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
-            className="absolute inset-x-0 bottom-0 h-[80%]"
+            className={`absolute inset-x-0 bottom-0 flex flex-col ${fitContent ? "mx-auto max-h-[92%] max-w-[430px]" : "h-[80%]"}`}
           >
-            <motion.div ref={panelRef} style={{ y: dragOffset }} className="flex h-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)]">
+            <motion.div ref={panelRef} style={{ y: dragOffset }} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)]">
               <header className={`relative z-10 shrink-0 px-5 pb-5 pt-2 text-center ${swipeToDismiss ? "touch-none" : ""}`}>
                 <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
                 <h2 id={titleId} className="mt-4 text-[17px] font-semibold">{title}</h2>
