@@ -1380,6 +1380,7 @@ function PredictionStories({
   const reducedMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const storyContentRef = useRef<HTMLDivElement>(null);
+  const closeStoryButtonRef = useRef<HTMLButtonElement>(null);
   const storyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const storyPointer = useRef<{ id: number; x: number; y: number; time: number; axis?: "x" | "y" } | null>(null);
   const suppressStoryClick = useRef(false);
@@ -1408,7 +1409,10 @@ function PredictionStories({
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (activeIndex !== null && dialog && !dialog.open) dialog.showModal();
+    if (activeIndex === null || !dialog || dialog.open) return;
+    // Let the browser focus the visible close control instead of the large market tap target.
+    closeStoryButtonRef.current?.setAttribute("autofocus", "");
+    dialog.showModal();
   }, [activeIndex]);
 
   useEffect(() => {
@@ -1789,6 +1793,7 @@ function PredictionStories({
                 </svg>
               </button>
               <button
+                ref={closeStoryButtonRef}
                 type="button"
                 aria-label="Close story"
                 onClick={() => dialogRef.current?.close()}
