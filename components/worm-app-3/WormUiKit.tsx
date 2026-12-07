@@ -15,7 +15,8 @@ import { MARKETS, type Market } from "./markets";
 import { OutcomeSticker, outcomeStickerStyleName, outcomeStickerStylesForLabel } from "./OutcomeSticker";
 import { type ActivePosition } from "./PositionFooter";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
-import { BROWSE_CATEGORIES, marketBrowseCategory, SearchBar, SearchBrowse, type BrowseCategory } from "./SearchDiscovery";
+import { BROWSE_CATEGORIES, marketBrowseCategory, SearchBar, SearchBrowse, SportLeagueTabs, type BrowseCategory } from "./SearchDiscovery";
+import { matchesSportLeague, type SportLeague } from "./sports";
 import ShareIcon from "./ShareIcon";
 import TopToast, { useTopToast } from "./TopToast";
 
@@ -69,6 +70,7 @@ export default function WormUiKit() {
   const [cashOutQuote, setCashOutQuote] = useState<CashOutQuote | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<BrowseCategory | null>(null);
+  const [league, setLeague] = useState<SportLeague | null>(null);
   const [tab, setTab] = useState<FeedTab>("home");
   const [sheet, setSheet] = useState<"predictions" | "combo" | null>(null);
   const [picks, setPicks] = useState<ComboSheetPick[]>([]);
@@ -84,12 +86,21 @@ export default function WormUiKit() {
   const query = search.trim().toLowerCase();
   const searchResults = MARKETS.filter((market) => (
     (category === null || marketBrowseCategory(market) === category) &&
+    matchesSportLeague(market, league) &&
     (!query || `${market.question} ${market.category}`.toLowerCase().includes(query))
   ));
 
   function showMarket(market: Market) {
     showToast(market.match?.title ?? market.question);
   }
+
+  const searchMarketList = searchResults.length ? (
+    <ul className="max-h-80 space-y-2 overflow-y-auto">
+      {searchResults.map((market) => (
+        <li key={market.id}><button type="button" className="w-full rounded-xl bg-white px-3 py-2 text-left text-sm font-semibold" onClick={() => showMarket(market)}>{market.match?.title ?? market.question}</button></li>
+      ))}
+    </ul>
+  ) : <p className="rounded-xl bg-white p-4 text-sm text-black/60">No markets found</p>;
 
   return (
     <div className="mx-auto max-w-[1400px] px-5 pb-20 sm:grid sm:grid-cols-[146px_minmax(0,1fr)] sm:gap-9 sm:px-8 lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-14 lg:px-12 [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
@@ -256,15 +267,13 @@ export default function WormUiKit() {
               <>
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h3 className="text-lg font-semibold">{category ? BROWSE_CATEGORIES[category] : "Results"}</h3>
-                  <button type="button" className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold" onClick={() => { setCategory(null); setSearch(""); }}>Explore</button>
+                  <button type="button" className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold" onClick={() => { setCategory(null); setLeague(null); setSearch(""); }}>Explore</button>
                 </div>
-                {searchResults.length ? (
-                  <ul className="max-h-80 space-y-2 overflow-y-auto">
-                    {searchResults.map((market) => (
-                      <li key={market.id}><button type="button" className="w-full rounded-xl bg-white px-3 py-2 text-left text-sm font-semibold" onClick={() => showMarket(market)}>{market.match?.title ?? market.question}</button></li>
-                    ))}
-                  </ul>
-                ) : <p className="rounded-xl bg-white p-4 text-sm text-black/60">No markets found</p>}
+                {category ? (
+                  <div className="flex flex-col gap-3">
+                    <SportLeagueTabs category={category} selected={league} onSelect={setLeague}>{searchMarketList}</SportLeagueTabs>
+                  </div>
+                ) : searchMarketList}
               </>
             ) : <SearchBrowse onCategory={setCategory} onBundle={(markets) => {
               setPicks(markets.map((market) => toComboPick(market, "Yes")));

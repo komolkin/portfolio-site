@@ -79,7 +79,7 @@ function CashOutAmount({ quote, onConfirm }: {
               key={amount}
               type="button"
               aria-pressed={percent === amount}
-              className="h-10 rounded-[12px] bg-black/[0.06] text-sm font-semibold tabular-nums motion-safe:transition-[background-color,color,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-95 aria-pressed:bg-black aria-pressed:text-white"
+              className="h-10 rounded-[12px] bg-black/[0.06] text-sm font-semibold tabular-nums motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-95"
               onClick={() => setPercent(amount)}
             >
               {amount}%

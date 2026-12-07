@@ -99,7 +99,7 @@ import {
   popularBundles,
   type BrowseCategory,
 } from "./SearchDiscovery";
-import { SPORTS, marketSport, type Sport } from "./sports";
+import { matchesSportLeague, type SportLeague } from "./sports";
 import {
   cashOutValue,
   MIN_POSITION_STAKE,
@@ -2457,7 +2457,7 @@ export default function MainFeed({
     useState<FeedCategory["id"]>("trending");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchCategory, setSearchCategory] = useState<BrowseCategory | null>(null);
-  const [selectedSport, setSelectedSport] = useState<Sport | null>(null);
+  const [selectedLeague, setSelectedLeague] = useState<SportLeague | null>(null);
   const [comboPicks, setComboPicks] = useState<ComboSheetPick[]>([]);
   const [comboOpen, setComboOpen] = useState(false);
   const [comboShakeKey, setComboShakeKey] = useState(0);
@@ -2515,14 +2515,11 @@ export default function MainFeed({
   }, [query]);
   const categoryMarkets = useMemo(() => {
     if (!searchCategory) return [];
-    if (searchCategory === "sports") {
-      return MARKETS.filter((market) => {
-        const sport = marketSport(market);
-        return selectedSport ? sport === selectedSport : market.topic === "sports" || Boolean(sport);
-      });
-    }
-    return MARKETS.filter((market) => marketBrowseCategory(market) === searchCategory);
-  }, [searchCategory, selectedSport]);
+    return MARKETS.filter((market) => (
+      marketBrowseCategory(market) === searchCategory &&
+      matchesSportLeague(market, selectedLeague)
+    ));
+  }, [searchCategory, selectedLeague]);
   const showingSearch = activeTab === "search";
   const categoryOpen = showingSearch && searchCategory !== null;
   const showingBookmarks = activeTab === "bookmarks";
@@ -2556,7 +2553,7 @@ export default function MainFeed({
   const openSearchCategory = (category: BrowseCategory) => {
     searchBrowseReturn.current = category;
     searchCategoryScrollTop.current = 0;
-    setSelectedSport(null);
+    setSelectedLeague(null);
     hapticTap();
     setSearchCategory(category);
   };
@@ -3095,12 +3092,14 @@ export default function MainFeed({
               titleRef={searchCategoryTitleRef}
               scrollRef={searchCategoryScrollRef}
               onBack={closeSearchCategory}
-              sport={selectedSport}
-              onSportChange={setSelectedSport}
+              league={selectedLeague}
+              onLeagueChange={setSelectedLeague}
             >
               {categoryMarkets.length ? categoryMarkets.map(renderMarketCard) : (
                 <p className="px-2 py-16 text-center text-[15px] font-medium text-black/55">
-                  No {(selectedSport ? SPORTS[selectedSport] : BROWSE_CATEGORIES[searchCategory]).toLowerCase()} markets yet.
+                  {selectedLeague
+                    ? `No markets in ${selectedLeague.label} yet.`
+                    : `No ${BROWSE_CATEGORIES[searchCategory].toLowerCase()} markets yet.`}
                 </p>
               )}
             </SearchCategoryPage>

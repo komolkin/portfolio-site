@@ -2,18 +2,18 @@
 
 import Image from "next/image";
 import { motion, useIsPresent, useReducedMotion } from "framer-motion";
-import { useLayoutEffect, type ReactNode, type Ref, type RefObject } from "react";
+import { useId, useLayoutEffect, type ReactNode, type Ref, type RefObject } from "react";
 import { comboMultiplier } from "./ComboSheet";
 import { MARKETS, type Market } from "./markets";
-import { SPORTS, type Sport } from "./sports";
+import { leaguesForCategory, marketSport, type SportLeague } from "./sports";
 
 export const CATEGORY_TRANSITION = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
-const sportTabs = [null, ...(Object.keys(SPORTS) as Sport[])];
-const sportTabId = (sport: Sport | null) => `worm-sport-tab-${sport ?? "all"}`;
 
 export const BROWSE_CATEGORIES = {
   finance: "Finance",
-  sports: "Sports",
+  soccer: "Soccer",
+  tennis: "Tennis",
+  basketball: "Basketball",
   politics: "Politics",
   weather: "Weather",
   culture: "Culture",
@@ -28,11 +28,22 @@ export function marketBrowseCategory(market: Market): BrowseCategory | undefined
   if (market.topic === "crypto" || market.id === "fed-cut" || market.id === "openai-ipo") {
     return "finance";
   }
+  if (market.topic === "sports") {
+    const sport = marketSport(market);
+    return sport === "soccer" || sport === "tennis" || sport === "basketball" ? sport : undefined;
+  }
   if (market.topic === "tech") return undefined;
   return market.topic;
 }
 
-const categoryIcon = (category: BrowseCategory) => `/worm-app-3/categories/browse-${category}.webp`;
+function categoryIcon(category: BrowseCategory) {
+  if (category === "soccer") return "/worm-app-3/categories/browse-sports.webp";
+  if (category === "tennis" || category === "basketball") return `/worm-app-3/categories/sports/${category}.webp`;
+  // AI-restyled from Luca Fazzolari's Wikimedia Commons portrait, CC BY-SA 4.0.
+  if (category === "culture") return "/worm-app-3/categories/browse-culture-elordi-cutout.webp";
+  if (category === "weather") return "/worm-app-3/categories/browse-weather-sunshower.webp";
+  return `/worm-app-3/categories/browse-${category}.webp`;
+}
 
 const bundlePresets = [
   { title: "Pop culture", spotlightColor: "#9E27E4", markets: ["margaret-qualley-bond", "charli-xcx-album", "met-gala-theme", "oscars-best-picture"] },
@@ -132,7 +143,11 @@ export function SearchBrowse({ onCategory, onBundle }: {
                 height={144}
                 unoptimized
                 loading="eager"
-                className="pointer-events-none absolute -bottom-[14%] -right-[6%] h-[83%] w-[82%] object-contain object-bottom"
+                className={`pointer-events-none absolute w-[82%] object-contain object-bottom ${
+                  category === "culture" || category === "weather"
+                    ? "-bottom-[2%] -right-[3%] h-[76%]"
+                    : "-bottom-[14%] -right-[6%] h-[83%]"
+                }`}
               />
             </button>
           ))}
@@ -166,61 +181,65 @@ function SearchCategoryHeader({ category, titleRef, onBack }: {
   );
 }
 
-function SportsTabs({ selected, onSelect }: {
-  selected: Sport | null;
-  onSelect: (sport: Sport | null) => void;
+export function SportLeagueTabs({ category, selected, onSelect, children }: {
+  category: BrowseCategory;
+  selected: SportLeague | null;
+  onSelect: (league: SportLeague | null) => void;
+  children: ReactNode;
 }) {
+  const id = useId();
+  const tabId = (league: SportLeague | null) => `${id}-${league?.id ?? "all"}`;
+  const panelId = `${id}-markets`;
+  const leagues = leaguesForCategory(category);
+  if (!leagues.length) return <div className="flex min-w-0 flex-col gap-4">{children}</div>;
+
+  const leagueTabs = [null, ...leagues];
+
   return (
-    <div
-      role="tablist"
-      aria-label="Sports"
-      className="-mx-4 flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      {sportTabs.map((sport, index) => {
-        const active = sport === selected;
-        return (
-          <button
-            key={sport ?? "all"}
-            id={sportTabId(sport)}
-            type="button"
-            role="tab"
-            tabIndex={active ? 0 : -1}
-            aria-selected={active}
-            aria-controls="worm-sports-market-panel"
-            onClick={() => onSelect(sport)}
-            onKeyDown={(event) => {
-              const last = sportTabs.length - 1;
-              let next: number;
-              switch (event.key) {
-                case "ArrowRight": next = index === last ? 0 : index + 1; break;
-                case "ArrowLeft": next = index === 0 ? last : index - 1; break;
-                case "Home": next = 0; break;
-                case "End": next = last; break;
-                default: return;
-              }
-              event.preventDefault();
-              const nextSport = sportTabs[next];
-              onSelect(nextSport);
-              event.currentTarget.parentElement?.querySelector<HTMLElement>(`#${sportTabId(nextSport)}`)?.focus();
-            }}
-            className={`flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-semibold ${active ? "bg-black text-white" : "bg-white/70 text-black/80"} ${pressClass}`}
-          >
-            {sport && (
-              <Image
-                src={`/worm-app-3/categories/sports/${sport}.webp`}
-                alt=""
-                width={26}
-                height={26}
-                unoptimized
-                loading="eager"
-                className="shrink-0 object-contain"
-              />
-            )}
-            {sport ? SPORTS[sport] : "All"}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <div
+        role="tablist"
+        aria-label={`${BROWSE_CATEGORIES[category]} leagues`}
+        className="-mx-4 flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain px-4 py-1 [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {leagueTabs.map((league, index) => {
+          const active = league?.id === selected?.id;
+          return (
+            <button
+              key={league?.id ?? "all"}
+              id={tabId(league)}
+              type="button"
+              role="tab"
+              tabIndex={active ? 0 : -1}
+              aria-selected={active}
+              aria-controls={panelId}
+              onClick={() => onSelect(league)}
+              onKeyDown={(event) => {
+                const last = leagueTabs.length - 1;
+                let next: number;
+                switch (event.key) {
+                  case "ArrowRight": next = index === last ? 0 : index + 1; break;
+                  case "ArrowLeft": next = index === 0 ? last : index - 1; break;
+                  case "Home": next = 0; break;
+                  case "End": next = last; break;
+                  default: return;
+                }
+                event.preventDefault();
+                const nextLeague = leagueTabs[next];
+                onSelect(nextLeague);
+                document.getElementById(tabId(nextLeague))?.focus();
+              }}
+              className={`flex h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 text-[15px] font-semibold ${active ? "bg-black text-white" : "bg-white/70 text-black/80"} ${pressClass}`}
+            >
+              {league?.label ?? "All"}
+            </button>
+          );
+        })}
+      </div>
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(selected)} className="flex min-w-0 flex-col gap-4">
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -229,21 +248,20 @@ export function SearchCategoryPage({
   titleRef,
   scrollRef,
   onBack,
-  sport,
-  onSportChange,
+  league,
+  onLeagueChange,
   children,
 }: {
   category: BrowseCategory;
   titleRef: Ref<HTMLHeadingElement>;
   scrollRef: RefObject<HTMLDivElement>;
   onBack: () => void;
-  sport: Sport | null;
-  onSportChange: (sport: Sport | null) => void;
+  league: SportLeague | null;
+  onLeagueChange: (league: SportLeague | null) => void;
   children: ReactNode;
 }) {
   const isPresent = useIsPresent();
   const reducedMotion = useReducedMotion();
-  const isSports = category === "sports";
 
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.inert = !isPresent;
@@ -266,15 +284,7 @@ export function SearchCategoryPage({
     >
       <div className="flex min-w-0 flex-col gap-4 px-4">
         <SearchCategoryHeader category={category} titleRef={titleRef} onBack={onBack} />
-        {isSports && <SportsTabs selected={sport} onSelect={onSportChange} />}
-        <div
-          id={isSports ? "worm-sports-market-panel" : undefined}
-          role={isSports ? "tabpanel" : undefined}
-          aria-labelledby={isSports ? sportTabId(sport) : undefined}
-          className="flex min-w-0 flex-col gap-4"
-        >
-          {children}
-        </div>
+        <SportLeagueTabs category={category} selected={league} onSelect={onLeagueChange}>{children}</SportLeagueTabs>
       </div>
     </motion.div>
   );
