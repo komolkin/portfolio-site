@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import {
   PROJECTS,
   isProjectListed,
+  projectPath,
   type ProjectId,
 } from "@/components/playground/playground-route";
 
@@ -181,15 +182,14 @@ export default function PlaygroundNav({ activeProject }: PlaygroundNavProps) {
           </div>
 
         <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
-          {PROJECTS.map((project, i) => {
+          {PROJECTS.map((project) => {
             if (!isProjectListed(project)) return null;
             const { id, label } = project;
-            const index1 = i + 1;
             const isActive = activeProject === id;
             return (
               <li key={id}>
                 <Link
-                  href={`/${index1}`}
+                  href={projectPath(id)}
                   scroll={false}
                   data-sfx="click"
                   data-sfx-hover="tick"
@@ -220,15 +220,14 @@ export default function PlaygroundNav({ activeProject }: PlaygroundNavProps) {
         aria-label="Playground projects"
       >
         <ul className="group/projects flex flex-col" style={{ minWidth: "10rem" }}>
-          {PROJECTS.map((project, i) => {
+          {PROJECTS.map((project) => {
             if (!isProjectListed(project)) return null;
             const { id, label } = project;
-            const index1 = i + 1;
             const isActive = activeProject === id;
             return (
               <li key={id}>
                 <Link
-                  href={`/${index1}`}
+                  href={projectPath(id)}
                   scroll={false}
                   data-sfx="click"
                   data-sfx-hover="tick"

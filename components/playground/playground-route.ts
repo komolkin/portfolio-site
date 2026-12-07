@@ -1,5 +1,4 @@
 export const PROJECTS = [
-  { id: "api", label: "API", hidden: true },
   { id: "mcp", label: "MCP" },
   { id: "positions", label: "Positions" },
   { id: "expandable", label: "Expandable" },
@@ -31,28 +30,33 @@ export function isProjectListed(
   return !("hidden" in project && project.hidden);
 }
 
-const defaultProjectIndex = PROJECTS.findIndex(isProjectListed) + 1;
+// MCP now opens at /1. Keep /2 as an alias so existing numbered links stay valid.
+const numberedProjectIds: readonly ProjectId[] = ["mcp", ...PROJECTS.map(({ id }) => id)];
 
 export function projectIdFromIndex1(index1: number): ProjectId {
-  return PROJECTS[index1 - 1].id;
+  return numberedProjectIds[index1 - 1];
+}
+
+export function projectPath(projectId: ProjectId): string {
+  return `/${numberedProjectIds.indexOf(projectId) + 1}`;
 }
 
 /** Validates a single path segment like `"1"` or `"2"` (1-based, in range). */
 export function parsePlaygroundPathSegment(segment: string): number | null {
   if (!/^\d+$/.test(segment)) return null;
   const n = parseInt(segment, 10);
-  if (n < 1 || n > PROJECTS.length) return null;
+  if (n < 1 || n > numberedProjectIds.length) return null;
   return n;
 }
 
-/** The homepage defaults to the first listed project. Numbered links keep their IDs. */
+/** The homepage defaults to MCP at /1. */
 export function playgroundIndexFromPathname(pathname: string): number {
   const m = pathname.match(/^\/(\d+)$/);
   if (m) {
     const n = parsePlaygroundPathSegment(m[1]);
     if (n !== null) return n;
   }
-  return defaultProjectIndex;
+  return 1;
 }
 
 /** True for deep links like `/5` (not bare `/`). */

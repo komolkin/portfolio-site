@@ -389,6 +389,7 @@ export default function TradeFlowModal({
   depositBalance,
   depositButtonLabel = "Deposit",
   depositAndPredict = false,
+  onRequestSignIn,
   onClose,
   onComplete,
   onShare,
@@ -411,6 +412,7 @@ export default function TradeFlowModal({
   depositBalance?: number;
   depositButtonLabel?: string;
   depositAndPredict?: boolean;
+  onRequestSignIn?: (resume: () => void) => void;
   onClose: () => void;
   onComplete: (
     trade: UserPlacedTrade,
@@ -638,11 +640,15 @@ export default function TradeFlowModal({
     }, CONFIRM_LOADER_MS);
   };
 
-  const advanceFromAmount = () => {
-    if (!canContinue || confirmingRef.current) return;
+  const continuePrediction = () => {
     if (needsDeposit) goTo("deposit");
     else if (light) submitTrade();
     else goTo("confirm");
+  };
+  const advanceFromAmount = () => {
+    if (!canContinue || confirmingRef.current || closeTimerRef.current !== null) return;
+    if (onRequestSignIn) onRequestSignIn(continuePrediction);
+    else continuePrediction();
   };
   const advanceFromAmountRef = useRef(advanceFromAmount);
   advanceFromAmountRef.current = advanceFromAmount;
@@ -668,6 +674,8 @@ export default function TradeFlowModal({
     const onKey = (e: KeyboardEvent) => {
       if (confirmingRef.current) return;
       const target = e.target as HTMLElement | null;
+      const targetDialog = target?.closest("dialog[open]");
+      if (targetDialog && !targetDialog.contains(sheetRef.current)) return;
       const typing = Boolean(target?.closest("input, textarea, [contenteditable]"));
       if (e.key === "Escape") {
         if (step === "confirm" && !light) goTo("amount", -1);

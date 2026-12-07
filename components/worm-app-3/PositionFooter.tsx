@@ -529,16 +529,15 @@ export function PositionFooter({
         )}
         <button
           type="button"
-          aria-label={`Cash out ${valueLabel}`}
           aria-haspopup="dialog"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={() => {
             hapticTap();
             onCashOut();
           }}
-          className={`${actionBtn} ${onAdjust ? "col-span-2" : ""} px-3`}
+          className={`${actionBtn} ${onAdjust ? "col-span-2" : ""} px-3 text-center leading-tight tabular-nums`}
         >
-          Cash out
+          <span>Cash out {valueLabel}</span>
         </button>
       </div>
     </div>

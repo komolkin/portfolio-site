@@ -25,7 +25,6 @@ import Draw from "@/components/playground/projects/draw/Draw";
 import Mcp from "@/components/playground/projects/mcp/Mcp";
 import Thinking from "@/components/playground/projects/thinking/Thinking";
 import AiCam from "@/components/playground/projects/ai-cam/AiCam";
-import Api from "@/components/playground/projects/api/Api";
 import Buttony from "@/components/playground/projects/buttony/Buttony";
 import Leverage from "@/components/playground/projects/leverage/Leverage";
 import Spotlight from "@/components/playground/projects/spotlight/Spotlight";
@@ -134,7 +133,6 @@ export default function PlaygroundSlide() {
             {activeProject === "mcp" && <Mcp />}
             {activeProject === "thinking" && <Thinking />}
             {activeProject === "ai-cam" && <AiCam />}
-            {activeProject === "api" && <Api />}
             {activeProject === "buttony" && <Buttony />}
             {activeProject === "leverage" && <Leverage />}
             {activeProject === "spotlight" && <Spotlight />}

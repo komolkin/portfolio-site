@@ -2885,6 +2885,7 @@ export default function MainFeed({
         maxAmount={balance}
         depositBalance={balance}
         depositAndPredict
+        onRequestSignIn={isSignedIn ? undefined : onOpenSignIn}
         onDepositComplete={addDeposit}
         theme="light"
         sheetHeight={MARKET_SHEET_HEIGHT}
