@@ -11,7 +11,7 @@ import {
 } from "@/components/worm-app-3/OutcomeSticker";
 
 import { MARKET_COLORS } from "./marketColors";
-import { MARKET_CARD_ACTION, MARKET_MEDIA_ACTION } from "./MarketCardPresentation";
+import { MARKET_CARD_ACTION, MARKET_LIGHT_ACTION, MARKET_MEDIA_ACTION } from "./MarketCardPresentation";
 
 export type PositionOutcome = "Yes" | "No";
 
@@ -305,7 +305,6 @@ export function PositionFooter({
   position,
   currentPercent,
   video,
-  canIncrease = false,
   stickerReady,
   stickerFaded = false,
   collapsing = false,
@@ -316,7 +315,6 @@ export function PositionFooter({
   position: PlacedPosition;
   currentPercent: number;
   video: boolean;
-  canIncrease?: boolean;
   /** False while the success sheet is open — sticker lands when it becomes true. */
   stickerReady: boolean;
   /** Hide sticker while the ±$1 center flash is visible. */
@@ -334,7 +332,7 @@ export function PositionFooter({
     `${position.marketId}:${position.outcome}`,
   );
   const actionBtn = `${MARKET_CARD_ACTION} disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${
-    video ? MARKET_MEDIA_ACTION : "bg-black/[0.06] text-black"
+    video ? MARKET_MEDIA_ACTION : MARKET_LIGHT_ACTION
   }`;
 
   const [sizeDeltaFlash, setSizeDeltaFlash] = useState<SizeDeltaFlash | null>(
@@ -514,10 +512,8 @@ export function PositionFooter({
             <button
               type="button"
               aria-label="Add $1 to position"
-              disabled={!canIncrease}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={() => {
-                if (!canIncrease) return;
                 hapticStep();
                 handleAdjust(POSITION_ADJUST_STEP);
               }}

@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { motion, useIsPresent, useReducedMotion } from "framer-motion";
-import { useId, useLayoutEffect, type ReactNode, type Ref, type RefObject } from "react";
-import { comboMultiplier } from "./ComboSheet";
+import { useId, useLayoutEffect, useRef, type ReactNode, type Ref, type RefObject } from "react";
+import { ComboPickEmblem, comboMultiplier } from "./ComboSheet";
 import { MARKETS, type Market } from "./markets";
 import { leaguesForCategory, marketSport, type SportLeague } from "./sports";
 
@@ -47,21 +47,94 @@ function categoryIcon(category: BrowseCategory) {
 }
 
 const bundlePresets = [
-  { title: "Pop culture", spotlightColor: "#9E27E4", markets: ["margaret-qualley-bond", "charli-xcx-album", "met-gala-theme", "oscars-best-picture"] },
-  { title: "AI & tech", spotlightColor: "#1755F5", markets: ["nvidia-ceo", "apple-foldable", "openai-ipo", "scotus-ai"] },
-  { title: "Entertainment", spotlightColor: "#DF3024", markets: ["gta-vi-nov19", "grammys-album", "netflix-top-title", "stranger-things-finale"] },
+  {
+    title: "Pop culture",
+    spotlightColor: "#9E27E4",
+    picks: [
+      ["margaret-qualley-bond", "Qualley as Bond girl"],
+      ["charli-xcx-album", "Charli XCX album in 2027"],
+      ["met-gala-theme", "Met Gala theme leaks early"],
+      ["oscars-best-picture", "Non-English film wins Best Picture"],
+    ],
+  },
+  {
+    title: "AI & tech",
+    spotlightColor: "#1755F5",
+    picks: [
+      ["nvidia-ceo", "Huang leaves NVIDIA"],
+      ["apple-foldable", "Foldable iPhone announced in 2027"],
+      ["openai-ipo", "OpenAI files for IPO before 2028"],
+      ["scotus-ai", "Supreme Court takes up AI copyright"],
+    ],
+  },
+  {
+    title: "Entertainment",
+    spotlightColor: "#DF3024",
+    picks: [
+      ["gta-vi-nov19", "GTA VI on PC in 2026"],
+      ["grammys-album", "Hip-hop wins Album of the Year"],
+      ["netflix-top-title", "Non-English series tops Netflix"],
+      ["stranger-things-finale", "Stranger Things finale tops 50M views"],
+    ],
+  },
 ] as const;
 
-export const popularBundles = bundlePresets.map(({ title, spotlightColor, markets: ids }) => {
-  const markets = ids.flatMap((id) => {
+export const popularBundles = bundlePresets.map(({ title, spotlightColor, picks: presetPicks }) => {
+  const picks = presetPicks.flatMap(([id, label]) => {
     const market = MARKETS.find((item) => item.id === id);
-    return market ? [market] : [];
+    return market ? [{ market, label }] : [];
   });
-  return { title, spotlightColor, markets, multiplier: comboMultiplier(markets.map((market) => market.yesPercent)) };
-}).filter(({ markets }) => markets.length >= 2);
+  return { title, spotlightColor, picks, multiplier: comboMultiplier(picks.map(({ market }) => market.yesPercent)) };
+}).filter(({ picks }) => picks.length >= 2);
 
 const headingClass = "text-[22px] font-semibold leading-tight tracking-[-0.035em]";
 const pressClass = "transition-transform active:scale-[0.97] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+const visibleBundleMarkets = 4;
+
+function BundleMarketTitle({ title }: { title: string }) {
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const reducedMotion = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const text = titleRef.current;
+    const viewport = text?.parentElement;
+    if (!text || !viewport || reducedMotion) return;
+
+    let animation: Animation | undefined;
+    let previousOverflow = 0;
+    const observer = new ResizeObserver(() => {
+      const overflow = Math.max(0, text.scrollWidth - viewport.clientWidth);
+      if (overflow === previousOverflow) return;
+      previousOverflow = overflow;
+      animation?.cancel();
+      if (overflow === 0) return;
+
+      const end = `translateX(-${overflow}px)`;
+      const pause = 750;
+      const duration = pause * 2 + overflow * 30;
+      animation = text.animate([
+        { transform: "translateX(0)" },
+        { transform: "translateX(0)", offset: pause / duration },
+        { transform: end, offset: 1 - pause / duration },
+        { transform: end },
+      ], { duration, iterations: Infinity, direction: "alternate" });
+    });
+    observer.observe(viewport);
+    observer.observe(text);
+    return () => {
+      observer.disconnect();
+      animation?.cancel();
+    };
+  }, [reducedMotion]);
+
+  return (
+    <span className="min-w-0 flex-1 overflow-hidden" title={title}>
+      <span ref={titleRef} className="block w-max whitespace-nowrap motion-reduce:w-auto motion-reduce:truncate">
+        {title}
+      </span>
+    </span>
+  );
+}
 
 export function SearchBar({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
@@ -91,33 +164,36 @@ export function SearchBrowse({ onCategory, onBundle }: {
   onCategory: (category: BrowseCategory) => void;
   onBundle: (markets: readonly Market[]) => void;
 }) {
+  const bundleDescriptionId = useId();
+
   return (
     <div className="flex flex-col gap-8 pt-1">
       <section aria-labelledby="worm-popular-bundles" className="flex flex-col gap-3.5">
         <h2 id="worm-popular-bundles" className={`px-1 ${headingClass}`}>Popular bundles</h2>
         <div className="-mx-4 flex snap-x snap-proximity gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-0.5 pt-0.5 [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {popularBundles.map(({ title, markets, multiplier }) => (
+          {popularBundles.map(({ title, picks, multiplier }, index) => (
             <button
               key={title}
               type="button"
-              onClick={() => onBundle(markets)}
+              onClick={() => onBundle(picks.map(({ market }) => market))}
               aria-label={`Use ${title} bundle in combo, ${multiplier.toFixed(2)} times payout`}
-              className={`relative flex h-[162px] w-[144px] shrink-0 snap-start flex-col overflow-hidden rounded-[24px] bg-white px-3.5 pt-2.5 text-left ${pressClass}`}
+              aria-describedby={`${bundleDescriptionId}-${index}`}
+              className={`flex min-h-[162px] w-44 shrink-0 snap-start flex-col overflow-hidden rounded-[24px] bg-white px-3.5 pb-4 pt-2.5 text-left ${pressClass}`}
             >
               <span className="text-[15px] font-medium leading-tight text-black/45">{title}</span>
               <span className="mt-0.5 text-[33px] font-semibold leading-none tracking-[-0.04em] tabular-nums">
                 {Number(multiplier.toFixed(2))}<span className="ml-px text-[20px]">x</span>
               </span>
-              <span aria-hidden="true" className="absolute inset-x-1 bottom-3 flex h-[62px] items-center">
-                {markets.map((market, index) => (
-                  <span
-                    key={market.id}
-                    className="relative -ml-[38px] size-[62px] shrink-0 overflow-hidden rounded-[16px] border-2 border-white bg-black/10 first:ml-0"
-                    style={{ transform: `rotate(${(index - (markets.length - 1) / 2) * 7}deg)` }}
-                  >
-                    <Image src={market.backdrop ?? market.thumb} alt="" fill sizes="62px" className="object-cover" />
+              <span id={`${bundleDescriptionId}-${index}`} className="mt-3 flex w-full flex-col gap-1">
+                {picks.slice(0, visibleBundleMarkets).map(({ market, label }) => (
+                  <span key={market.id} className="flex items-center gap-1.5 text-xs font-medium leading-tight">
+                    <ComboPickEmblem label={label} logo={market.thumb} size={16} className="!rounded-[4px]" />
+                    <BundleMarketTitle title={label} />
                   </span>
                 ))}
+                {picks.length > visibleBundleMarkets && (
+                  <span className="sr-only">{picks.length - visibleBundleMarkets} more markets</span>
+                )}
               </span>
             </button>
           ))}

@@ -22,6 +22,7 @@ export type Market = {
   match?: FootballMatch;
   bundleMatch?: { title: string; home: { name: string } };
   yesPercent: number;
+  resolvedOutcome?: "Yes" | "No";
   breakingNews?: {
     image: string;
   };
@@ -159,6 +160,24 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/logos/bitcoin.png",
     yesPercent: 62,
     social: { name: "Sam", others: 48, outcome: "Yes" },
+  },
+  {
+    id: "btc-100k-2024",
+    category: "Crypto",
+    topic: "crypto",
+    question: "Will Bitcoin reach $100,000 in 2024?",
+    thumb: "/worm-app-3/logos/bitcoin.png",
+    backdrop: "/worm-app-3/bg/bitcoin-coins.jpg",
+    yesPercent: 100,
+    resolvedOutcome: "Yes",
+    context: [{
+      id: "btc-100k-2024-result",
+      image: "/worm-app-3/bg/bitcoin-coins.jpg",
+      source: "Associated Press",
+      headline: "Bitcoin passes $100,000 for the first time",
+      time: "Dec 5, 2024",
+      url: "https://apnews.com/article/c45a747d9c32591bc4e5dcd6e5cc0c22",
+    }],
   },
   {
     id: "lakers-celtics",
@@ -361,6 +380,23 @@ export const MARKETS: readonly Market[] = [
     thumb: "/worm-app-3/bg/assembly-hall.jpg",
     yesPercent: 24,
     social: { name: "Ari", others: 51, outcome: "Yes" },
+  },
+  {
+    id: "oscars-2020-1917",
+    category: "Oscars",
+    topic: "culture",
+    question: "Will 1917 win Best Picture at the 2020 Oscars?",
+    thumb: "/worm-app-3/bg/assembly-hall.jpg",
+    yesPercent: 0,
+    resolvedOutcome: "No",
+    context: [{
+      id: "oscars-2020-1917-result",
+      image: "/worm-app-3/bg/assembly-hall.jpg",
+      source: "The Academy",
+      headline: "Parasite wins Best Picture at the 92nd Academy Awards",
+      time: "Feb 9, 2020",
+      url: "https://www.oscars.org/oscars/ceremonies/2020",
+    }],
   },
   {
     id: "met-gala-theme",

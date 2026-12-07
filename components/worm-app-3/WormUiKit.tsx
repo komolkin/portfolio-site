@@ -14,6 +14,7 @@ import { MARKET_COLORS } from "./marketColors";
 import { MARKETS, type Market } from "./markets";
 import { OutcomeSticker, outcomeStickerStyleName, outcomeStickerStylesForLabel } from "./OutcomeSticker";
 import { type ActivePosition } from "./PositionFooter";
+import type { PositionResultAmounts } from "./PositionResultRow";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import { BROWSE_CATEGORIES, marketBrowseCategory, SearchBar, SearchBrowse, SportLeagueTabs, type BrowseCategory } from "./SearchDiscovery";
 import { matchesSportLeague, type SportLeague } from "./sports";
@@ -44,6 +45,8 @@ const cardTypes = [
   { id: "nvidia-ceo", label: "Video market" },
   { id: "next-general-secretary-of-the-chinese-communist-party", label: "Multiple outcomes" },
   { id: "anthropic-post-quantum-research", label: "Breaking" },
+  { id: "btc-100k-2024", label: "Market resolved · Yes" },
+  { id: "oscars-2020-1917", label: "Market resolved · No" },
 ] as const;
 
 const sectionTitle = "text-[28px] font-semibold leading-tight tracking-[-0.045em]";
@@ -68,6 +71,7 @@ export default function WormUiKit() {
   const [activeCard, setActiveCard] = useState<string>(cardTypes[0].id);
   const [position, setPosition] = useState<ActivePosition | null>(null);
   const [cashOutQuote, setCashOutQuote] = useState<CashOutQuote | null>(null);
+  const [cashOutResult, setCashOutResult] = useState<PositionResultAmounts>();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<BrowseCategory | null>(null);
   const [league, setLeague] = useState<SportLeague | null>(null);
@@ -79,6 +83,13 @@ export default function WormUiKit() {
   const nextComboId = useRef(0);
 
   const activeMarket = MARKETS.find(({ id }) => id === activeCard)!;
+  const resolvedOutcome = activeMarket.resolvedOutcome;
+  const oppositeOutcome = resolvedOutcome === "Yes" ? "No" : "Yes";
+  const previewPosition = (outcome: "Yes" | "No") => ({
+    position: { marketId: activeMarket.id, outcome, stake: 25, entryPercent: 50 },
+    currentPercent: activeMarket.yesPercent,
+    stickerReady: true,
+  });
   const [comboExample, setComboExample] = useState(0);
   const combo = comboSpotlightCards[comboExample];
   const comboAdded = picks.length === combo.picks.length && combo.picks.every(({ id }) => picks.some((pick) => pick.id === id));
@@ -202,15 +213,31 @@ export default function WormUiKit() {
                   <select value={activeCard} onChange={(event) => {
                     setActiveCard(event.currentTarget.value);
                     setPosition(null);
+                    setCashOutResult(undefined);
                   }} className="ml-2 max-w-full rounded-lg bg-white px-2 py-2 text-sm text-black">
                     {cardTypes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                   </select>
                 </label>
-                <button type="button" className="rounded-lg bg-white px-3 py-2 text-sm font-semibold" aria-pressed={Boolean(position)} onClick={() => setPosition(position ? null : {
+                {resolvedOutcome ? (
+                  <label className={sampleLabel}>Position
+                    <select
+                      value={position?.position.outcome ?? ""}
+                      onChange={(event) => {
+                        const outcome = event.currentTarget.value;
+                        setPosition(outcome === "Yes" || outcome === "No" ? previewPosition(outcome) : null);
+                      }}
+                      className="ml-2 rounded-lg bg-white px-2 py-2 text-sm text-black"
+                    >
+                      <option value="">No position</option>
+                      <option value={resolvedOutcome}>Winning position</option>
+                      <option value={oppositeOutcome}>Losing position</option>
+                    </select>
+                  </label>
+                ) : <button type="button" className="rounded-lg bg-white px-3 py-2 text-sm font-semibold" aria-pressed={Boolean(position)} onClick={() => setPosition(position ? null : {
                   position: { marketId: activeMarket.id, outcome: "Yes", outcomeLabel: activeMarket.match?.home.name ?? activeMarket.affirmativeLabel, stake: 25, entryPercent: Math.max(1, activeMarket.yesPercent - 5) },
                   currentPercent: activeMarket.yesPercent,
                   stickerReady: true,
-                })}>Active position</button>
+                })}>Active position</button>}
               </div>
               <div className="mx-auto max-w-[398px]">
                 <MarketCard
@@ -219,6 +246,7 @@ export default function WormUiKit() {
                   breakingNews={activeMarket.breakingNews}
                   comboOutcomes={new Set(picks.filter(({ groupId }) => groupId === activeMarket.id).map(({ id }) => id))}
                   activePositions={position ? [position] : []}
+                  cashOutResult={cashOutResult}
                   onOpenMarket={showMarket}
                   socialActions={{
                     onOpenProfile: ({ name }) => showToast(`${name}’s profile`),
@@ -337,10 +365,14 @@ export default function WormUiKit() {
         onClose={() => setCashOutQuote(null)}
         onConfirm={(percent) => {
           if (!position || !cashOutQuote || position.position !== cashOutQuote.position) return false;
-          const { payout, remainingStake, valid } = cashOutAmounts(cashOutQuote, percent);
+          const { soldStake, payout, remainingStake, valid } = cashOutAmounts(cashOutQuote, percent);
           if (!valid) return false;
           setPosition(remainingStake > 0 ? { ...position, position: { ...position.position, stake: remainingStake } } : null);
           setBalance((current) => current + payout);
+          setCashOutResult((current) => ({
+            stake: (current?.stake ?? 0) + soldStake,
+            payout: (current?.payout ?? 0) + payout,
+          }));
           setCashOutQuote(null);
           showToast("Cashed out");
           return true;

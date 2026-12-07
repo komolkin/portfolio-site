@@ -26,6 +26,7 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import MarketResolution from "./MarketResolution";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
@@ -38,7 +39,6 @@ import {
 } from "./sheetMotion";
 import {
   PositionFooter,
-  POSITION_ADJUST_STEP,
   cashOutValue,
   type ActivePosition,
   type PlacedPosition,
@@ -480,6 +480,7 @@ export type MarketScreenPick = {
   rules?: string;
   moreMarketsUrl?: string;
   context?: MarketContextItem[];
+  resolvedOutcome?: PlacedPosition["outcome"];
   options: MarketScreenOption[];
   crypto?: {
     price: string;
@@ -681,7 +682,6 @@ export default function MarketScreen({
   market,
   pick,
   activePositions,
-  balance,
   covered = false,
   bookmarked = false,
   onToggleBookmark,
@@ -695,7 +695,6 @@ export default function MarketScreen({
   market: MarketScreenMarket;
   pick: MarketScreenPick;
   activePositions: ActivePosition[];
-  balance?: number;
   covered?: boolean;
   bookmarked?: boolean;
   onToggleBookmark?: () => void;
@@ -1011,7 +1010,7 @@ export default function MarketScreen({
         className={`relative z-[1] flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-white pb-[max(12px,env(safe-area-inset-bottom,0px))] text-black shadow-[0_-12px_40px_rgba(0,0,0,0.12)] ${allo.className}`}
         style={{ height: MARKET_SHEET_HEIGHT, maxHeight: MARKET_SHEET_HEIGHT }}
       >
-        {hasPosition ? (
+        {hasPosition && !pick.resolvedOutcome ? (
           <MarketCardAtmosphere
             variant={atmosphereVariant}
             tone="light"
@@ -1247,14 +1246,17 @@ export default function MarketScreen({
           </div>
         ) : null}
 
-        {/* Active position, or outcome rows */}
-        {activePositions.map(({ position, currentPercent, stickerReady }) => (
+        {pick.resolvedOutcome && (
+          <div className="mt-6">
+            <MarketResolution outcome={pick.resolvedOutcome} position={activePositions[0]?.position} />
+          </div>
+        )}
+        {!pick.resolvedOutcome && activePositions.map(({ position, currentPercent, stickerReady }) => (
           <PositionFooter
             key={position.marketId}
             position={position}
             currentPercent={currentPercent}
             video={false}
-            canIncrease={(balance ?? 0) >= POSITION_ADJUST_STEP}
             stickerReady={stickerReady}
             className="mt-5"
             onCashOut={() => onCashOut(position)}
@@ -1263,7 +1265,7 @@ export default function MarketScreen({
             }
           />
         ))}
-        {hasPosition && !pick.match && pick.options.length <= 2 ? null : isLive ? (
+        {pick.resolvedOutcome || (hasPosition && !pick.match && pick.options.length <= 2) ? null : isLive ? (
           <div className="mt-6 flex flex-col gap-2">
             {pick.options.map((option) => (
               <div key={option.id} className="flex items-center gap-3">

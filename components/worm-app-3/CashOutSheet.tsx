@@ -51,10 +51,6 @@ function CashOutAmount({ quote, onConfirm }: {
       </div>
       <div>
         <label className="block">
-          <span className="flex items-center justify-between text-sm font-semibold">
-            Amount to cash out
-            <TextMorph as="span" numbers duration={200} className="tabular-nums">{`${percent}%`}</TextMorph>
-          </span>
           <span className="relative block h-10">
             <input
               type="range"
@@ -66,9 +62,11 @@ function CashOutAmount({ quote, onConfirm }: {
               onChange={(event) => setPercent(event.currentTarget.valueAsNumber)}
               className={`${styles.range} peer absolute inset-0 z-10 size-full cursor-pointer opacity-0`}
             />
-            <span aria-hidden className={`${styles.track} pointer-events-none absolute inset-x-[11px] top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-black/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[11px]`}>
-              <span className={`${styles.fill} absolute inset-y-0 left-0 rounded-full bg-black`} style={{ width: `${(percent - 1) / 99 * 100}%` }}>
-                <span className="absolute right-0 top-1/2 size-[22px] -translate-y-1/2 translate-x-1/2 rounded-full bg-black" />
+            <span aria-hidden className={`${styles.track} pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-black/10 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4`}>
+              <span className="absolute inset-y-0 inset-x-[11px]">
+                <span className={`${styles.fill} absolute inset-y-0 -left-[11px] rounded-full bg-black`} style={{ width: `calc(11px + ${(percent - 1) / 99 * 100}%)` }}>
+                  <span className="absolute right-0 top-1/2 size-[22px] -translate-y-1/2 translate-x-1/2 rounded-full bg-black" />
+                </span>
               </span>
             </span>
           </span>

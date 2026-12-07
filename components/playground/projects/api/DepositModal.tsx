@@ -174,14 +174,14 @@ function BankIcon({ className }: { className?: string }) {
   );
 }
 
-function CryptoIcon({ className }: { className?: string }) {
+function UsdcIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.7" />
       <path
-        d="M9.2 8.4h4.2c1.4 0 2.4 0.9 2.4 2.1 0 1-0.6 1.8-1.6 2.1 1.2 0.2 2 1.1 2 2.2 0 1.4-1.1 2.4-2.7 2.4H9.2V8.4Z"
+        d="M8.25 4.65a8.25 8.25 0 0 0 0 14.7m7.5 0a8.25 8.25 0 0 0 0-14.7M12 6.5V8m0 8v1.5m2.8-8.5c-.6-.7-1.6-1-2.8-1-1.5 0-2.6.7-2.6 1.9 0 1.1.9 1.6 2.6 2.1s2.6 1 2.6 2.1c0 1.2-1.1 1.9-2.6 1.9-1.2 0-2.2-.3-2.8-1"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1.7"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
@@ -193,7 +193,7 @@ function MethodGlyph({ id }: { id: Method }) {
   if (id === "apple") return <AppleIcon className={className} />;
   if (id === "card") return <CardIcon className={className} />;
   if (id === "bank") return <BankIcon className={className} />;
-  return <CryptoIcon className={className} />;
+  return <UsdcIcon className={className} />;
 }
 
 function DepositedHero({ value, light }: { value: number; light: boolean }) {

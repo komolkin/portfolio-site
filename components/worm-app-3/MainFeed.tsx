@@ -73,6 +73,7 @@ import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import {
   MARKET_CARD_ACTION,
   MARKET_CARD_RADIUS,
+  MARKET_LIGHT_ACTION,
   MARKET_MEDIA_ACTION,
   MARKET_MEDIA_ACTION_MUTED,
   MARKET_MEDIA_CARD,
@@ -88,6 +89,8 @@ import {
 } from "./MarketCardPresentation";
 import MatchScoreboard from "./MatchScoreboard";
 import { EVENT_OUTCOME_MARKETS, MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
+import MarketResolution from "./MarketResolution";
+import PositionResultRow, { type PositionResultAmounts } from "./PositionResultRow";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   BROWSE_CATEGORIES,
@@ -216,6 +219,7 @@ function toMarketScreenData(market: Market): {
       match: market.match,
       rules: market.rules,
       context: market.context,
+      resolvedOutcome: market.resolvedOutcome,
       moreMarketsUrl: market.moreMarketsUrl,
       options: eventOptions ?? (results && market.match ? [
         { ...yesOption, label: market.match.home.name },
@@ -270,7 +274,7 @@ function toTradeMarket(market: Market): PolymarketMarketData {
     liquidityUsd: 0,
     image: market.thumb,
     closesAt: null,
-    isResolved: false,
+    isResolved: Boolean(market.resolvedOutcome),
     price24hChange: null,
     eventTitle: market.match?.title ?? market.category,
     groupItemTitle: null,
@@ -318,21 +322,6 @@ const sportsComboPicks: ComboFeedPick[] = [
   return market ? [{ ...toComboPick(market, "Yes"), title, percent: market.yesPercent, logo: logo ?? market.thumb }] : [];
 });
 
-const comboPickTitles: Partial<Record<string, string>> = {
-  "margaret-qualley-bond": "Margaret Qualley as Bond girl",
-  "charli-xcx-album": "New Charli XCX album in 2027",
-  "met-gala-theme": "Met Gala theme leaks early",
-  "oscars-best-picture": "Non-English film wins Best Picture",
-  "nvidia-ceo": "Jensen Huang leaves NVIDIA",
-  "apple-foldable": "Foldable iPhone announced in 2027",
-  "openai-ipo": "OpenAI files for an IPO before 2028",
-  "scotus-ai": "Supreme Court takes up AI copyright",
-  "gta-vi-nov19": "GTA VI comes to PC in 2026",
-  "grammys-album": "Hip-hop wins Album of the Year",
-  "netflix-top-title": "Non-English series tops Netflix",
-  "stranger-things-finale": "Stranger Things finale tops 50M views",
-};
-
 export const comboSpotlightCards: readonly ComboSpotlightCard[] = [
   {
     id: "sports",
@@ -341,13 +330,13 @@ export const comboSpotlightCards: readonly ComboSpotlightCard[] = [
     darkText: true,
     picks: sportsComboPicks,
   },
-  ...popularBundles.map(({ title, spotlightColor, markets }) => ({
+  ...popularBundles.map(({ title, spotlightColor, picks }) => ({
     id: title,
     title,
     backgroundColor: spotlightColor,
-    picks: markets.map((market) => ({
+    picks: picks.map(({ market, label }) => ({
       ...toComboPick(market, "Yes"),
-      title: comboPickTitles[market.id] ?? market.question,
+      title: label,
       percent: market.yesPercent,
     })),
   })),
@@ -787,6 +776,7 @@ export function MarketCard({
   breakingNews,
   comboOutcomes,
   activePositions,
+  cashOutResult,
   onOpenMarket,
   socialActions,
   onCommitTrade,
@@ -797,6 +787,7 @@ export function MarketCard({
   breakingNews?: Market["breakingNews"];
   comboOutcomes: Set<string>;
   activePositions: ActivePosition[];
+  cashOutResult?: PositionResultAmounts;
   onOpenMarket: (market: Market) => void;
   socialActions: { onOpenProfile: (profile: PublicProfile) => void; onOpenPositions: () => void };
   onCommitTrade: (market: Market, outcome: Outcome, amount: number) => void;
@@ -815,6 +806,8 @@ export function MarketCard({
   const noInCombo = comboOutcomes.has(`${rightMarket.id}-${rightOutcome}`);
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
+  const resolvedOutcome = market.resolvedOutcome;
+  const canPredict = !hasPosition && !resolvedOutcome;
   const immersive = Boolean(breakingNews || market.video || market.backdrop);
   // Controller-style wash once a position is open (media + white cards).
   const atmosphereVariant: "green" | "red" =
@@ -889,7 +882,7 @@ export function MarketCard({
   return (
     <div className="relative overflow-visible">
       {/* Each swipe reveals the corresponding feed action. */}
-      {!hasPosition ? (
+      {canPredict ? (
         <>
           <BetReveal
             side="Yes"
@@ -914,7 +907,7 @@ export function MarketCard({
 
       <motion.article
         layout="size"
-        drag={hasPosition ? false : "x"}
+        drag={canPredict ? "x" : false}
         dragConstraints={{
           left: -(MARKET_SWIPE_MAX + COMBO_OVERDRAG_PX),
           right: MARKET_SWIPE_MAX + COMBO_OVERDRAG_PX,
@@ -970,18 +963,18 @@ export function MarketCard({
           setCardPressed(false);
         }}
         onDragStart={() => {
-          if (hasPosition) return;
+          if (!canPredict) return;
           unlockHaptics();
           committedRef.current = false;
           setDragging(true);
           setCardPressed(true);
         }}
         onDrag={() => {
-          if (hasPosition) return;
+          if (!canPredict) return;
           syncDragFromX();
         }}
         onDragEnd={(_, info) => {
-          if (hasPosition) return;
+          if (!canPredict) return;
           setDragging(false);
           setCardPressed(false);
           const offset = x.get();
@@ -1039,7 +1032,7 @@ export function MarketCard({
               ? "flex min-h-[420px] flex-col bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
               : "bg-white px-5 pb-6 pt-5 shadow-[0_1px_0_rgba(0,0,0,0.04)]"
         } ${
-          hasPosition
+          !canPredict
             ? "cursor-default"
             : dragging
               ? "cursor-grabbing"
@@ -1052,7 +1045,7 @@ export function MarketCard({
           <MarketImageBg src={market.backdrop} objectPosition={market.imagePosition} />
         ) : null}
         <AnimatePresence>
-          {hasPosition ? (
+          {hasPosition && !resolvedOutcome ? (
             <motion.div
               key={`atmosphere-${market.id}`}
               className="pointer-events-none absolute inset-0 z-[1]"
@@ -1094,7 +1087,11 @@ export function MarketCard({
         ) : null}
 
         <AnimatePresence mode="popLayout" initial={false}>
-          {hasPosition ? activePositions.map(({ position, currentPercent, stickerReady }) => (
+          {resolvedOutcome ? (
+            <div key="market-resolution" className="relative z-[2] mt-auto pt-5">
+              <MarketResolution outcome={resolvedOutcome} position={primaryPosition?.position} immersive={chrome} />
+            </div>
+          ) : hasPosition ? activePositions.map(({ position, currentPercent, stickerReady }) => (
             <motion.div
               key={`position-${position.marketId}`}
               initial={{ opacity: 0, y: 12 }}
@@ -1143,7 +1140,7 @@ export function MarketCard({
                         ? "text-white"
                         : chrome
                           ? MARKET_MEDIA_ACTION
-                          : "bg-black/[0.06] text-black"
+                          : MARKET_LIGHT_ACTION
                   }`}
                   style={
                     yesInCombo || dragOutcome === "Yes"
@@ -1166,7 +1163,7 @@ export function MarketCard({
                         ? "text-white"
                         : chrome
                           ? MARKET_MEDIA_ACTION
-                          : "bg-black/[0.06] text-black"
+                          : MARKET_LIGHT_ACTION
                   }`}
                   style={
                     noInCombo || dragOutcome === "No"
@@ -1180,6 +1177,11 @@ export function MarketCard({
             </motion.div>
           )}
         </AnimatePresence>
+        {cashOutResult && (
+          <div className={`relative z-[2] mt-3 rounded-[18px] px-4 py-3 ${chrome ? "bg-white/10 text-white backdrop-blur-md" : "bg-black/[0.05] text-black"}`}>
+            <PositionResultRow label="Cashed out" amounts={cashOutResult} immersive={chrome} />
+          </div>
+        )}
         {activity && featuredPredictor ? (
           <p
             className={`relative z-[2] mt-4 text-center text-[13px] font-medium ${
@@ -1755,7 +1757,7 @@ function PredictionStories({
                                 const dialog = dialogRef.current;
                                 if (dialog) onPredict(market, outcome, 0, dialog);
                               }}
-                              className="pointer-events-auto flex h-[52px] select-none items-center justify-center rounded-[18px] bg-white/[0.06] text-[16px] font-semibold text-white transition-transform duration-150 ease-out active:scale-[0.94]"
+                              className={`pointer-events-auto ${MARKET_CARD_ACTION} ${MARKET_MEDIA_ACTION}`}
                             >
                               {outcome} {outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent}%
                             </button>
@@ -2327,7 +2329,7 @@ export default function MainFeed({
   const markStoryViewed = useCallback((id: string) => {
     setViewedStories((current) => current.includes(id) ? current : [...current, id]);
   }, []);
-  const [profileDepositOpen, setProfileDepositOpen] = useState(false);
+  const [depositSource, setDepositSource] = useState<"profile" | "market" | null>(null);
   const [sendWalletOpen, setSendWalletOpen] = useState(false);
   const [profileFollowList, setProfileFollowList] = useState<FollowListKind | null>(null);
   const [activityMarket, setActivityMarket] = useState<Market | null>(null);
@@ -2341,6 +2343,19 @@ export default function MainFeed({
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
+  const cashOutResults = useMemo(() => {
+    const results = new Map<string, PositionResultAmounts>();
+    for (const { position, payout } of closedPositions) {
+      const contract = POSITION_MARKETS.find(({ id }) => id === position.marketId);
+      const marketId = contract?.parentMarketId ?? position.marketId;
+      const total = results.get(marketId);
+      results.set(marketId, {
+        stake: (total?.stake ?? 0) + position.stake,
+        payout: (total?.payout ?? 0) + payout,
+      });
+    }
+    return results;
+  }, [closedPositions]);
   const nextComboId = useRef(0);
 
   useLayoutEffect(() => {
@@ -2595,6 +2610,7 @@ export default function MainFeed({
 
   const openTrade = useCallback(
     (market: Market, outcome: Outcome, amount: number, storyDialog?: HTMLDialogElement) => {
+      if (market.resolvedOutcome) return;
       setTradeFlow({ market, outcome, amount, storyDialog });
     },
     [],
@@ -2772,6 +2788,25 @@ export default function MainFeed({
     return -remove;
   }, []);
 
+  function adjustMarketPosition(marketId: string, delta: number): number {
+    if (delta <= 0 || (isSignedIn && balanceRef.current >= POSITION_ADJUST_STEP)) {
+      return adjustPosition(marketId, delta);
+    }
+
+    const increase = () => {
+      if (!positionsRef.current[marketId]) return;
+      if (balanceRef.current >= POSITION_ADJUST_STEP) {
+        adjustPosition(marketId, delta);
+        return;
+      }
+      setDepositSource("market");
+    };
+
+    if (isSignedIn) increase();
+    else onOpenSignIn(increase);
+    return 0;
+  }
+
   const comboByMarket = useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const pick of comboPicks) {
@@ -2846,14 +2881,13 @@ export default function MainFeed({
   const marketSheet = openMarket && openMarketScreen ? (
     <MarketScreen
       key={openMarket.id}
-      covered={Boolean(tradeFlow || comboOpen || publicProfile || cashOutQuote)}
+      covered={Boolean(tradeFlow || comboOpen || publicProfile || cashOutQuote || depositSource === "market")}
       bookmarked={isSignedIn && bookmarkedIds?.includes(openMarket.id)}
       onToggleBookmark={() => toggleBookmark(openMarket.id)}
       market={openMarketScreen.market}
       pick={openMarketScreen.pick}
       topPredictions={<RankedMarketPositions market={openMarket} onOpenProfile={openPredictorProfile} />}
       activePositions={getActivePositions(openMarket)}
-      balance={balance}
       onBack={closeMarketPage}
       onTrade={(option: MarketScreenOption) => {
         const selection = resolveMarketOption(openMarket, option);
@@ -2864,8 +2898,23 @@ export default function MainFeed({
         toggleCombo(selection.market, selection.outcome);
       }}
       onCashOut={openCashOut}
-      onAdjustPosition={adjustPosition}
+      onAdjustPosition={adjustMarketPosition}
     />
+  ) : null;
+
+  const depositSheet = isSignedIn && depositSource ? (
+    <div className="absolute inset-0 z-50">
+      <DepositModal
+        theme="light"
+        paymentMethods={WORM_DEPOSIT_METHODS}
+        wallet=""
+        balance={balance}
+        sheetHeight={MARKET_SHEET_HEIGHT}
+        backLabel={depositSource === "market" ? "Back to market" : "Back to profile"}
+        onClose={() => setDepositSource(null)}
+        onComplete={addDeposit}
+      />
+    </div>
   ) : null;
 
   const tradeOutcomeLabel = tradeFlow ? marketOutcomeLabel(tradeFlow.market, tradeFlow.outcome) : undefined;
@@ -2962,6 +3011,7 @@ export default function MainFeed({
         breakingNews={showingTrendingFeed && market === BREAKING_MARKET ? market.breakingNews : undefined}
         comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
         activePositions={getActivePositions(market)}
+        cashOutResult={isSignedIn ? cashOutResults.get(market.id) : undefined}
         onOpenMarket={openMarketPage}
         socialActions={{
           onOpenProfile: setPublicProfile,
@@ -3027,7 +3077,7 @@ export default function MainFeed({
                   setUsername("nass");
                 }}
                 onResetOnboarding={onResetOnboarding}
-                onDeposit={() => setProfileDepositOpen(true)}
+                onDeposit={() => setDepositSource("profile")}
                 onSend={() => setSendWalletOpen(true)}
               />
             </div>
@@ -3136,21 +3186,6 @@ export default function MainFeed({
         elevated={Boolean(openMarket)}
         pushedBack={Boolean(publicProfile && !activityMarket && !openMarket && !profileFollowList) && !reducedMotion}
       />
-
-      {isSignedIn && profileDepositOpen && (
-        <div className="absolute inset-0 z-50">
-          <DepositModal
-            theme="light"
-            paymentMethods={WORM_DEPOSIT_METHODS}
-            wallet=""
-            balance={balance}
-            sheetHeight={MARKET_SHEET_HEIGHT}
-            backLabel="Back to profile"
-            onClose={() => setProfileDepositOpen(false)}
-            onComplete={addDeposit}
-          />
-        </div>
-      )}
 
       <SendWalletSheet
         open={isSignedIn && sendWalletOpen}
@@ -3270,6 +3305,7 @@ export default function MainFeed({
       )}
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
+      {depositSource === "market" && marketStoryDialog ? createPortal(depositSheet, marketStoryDialog) : depositSheet}
       <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onConfirm={confirmCashOut} />
       {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
