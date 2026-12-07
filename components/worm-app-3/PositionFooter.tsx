@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import NumberFlow from "@number-flow/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { hapticStep, hapticTap } from "@/lib/haptics";
@@ -310,6 +310,7 @@ export function PositionFooter({
   collapsing = false,
   onCashOut,
   onAdjust,
+  beforeActions,
   className,
 }: {
   position: PlacedPosition;
@@ -324,6 +325,7 @@ export function PositionFooter({
   onCashOut: () => void;
   /** Returns the applied stake delta (0 if none). */
   onAdjust?: (delta: number) => number;
+  beforeActions?: ReactNode;
   className?: string;
 }) {
   const valueLabel = formatCashUsdPrecise(cashOutValue(position, currentPercent));
@@ -492,6 +494,7 @@ export function PositionFooter({
 
       <PositionValueSummary position={position} currentPercent={currentPercent} video={video} />
 
+      {beforeActions}
       <div className={`grid gap-2.5 ${onAdjust ? "grid-cols-4" : "grid-cols-1"}`}>
         {onAdjust && (
           <>

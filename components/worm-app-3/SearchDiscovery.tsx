@@ -36,7 +36,7 @@ export function marketBrowseCategory(market: Market): BrowseCategory | undefined
   return market.topic;
 }
 
-function categoryIcon(category: BrowseCategory) {
+export function categoryIcon(category: BrowseCategory) {
   if (category === "soccer") return "/worm-app-3/categories/browse-sports.webp";
   if (category === "tennis" || category === "basketball") return `/worm-app-3/categories/sports/${category}.webp`;
   // AI-restyled from Luca Fazzolari's Wikimedia Commons portrait, CC BY-SA 4.0.

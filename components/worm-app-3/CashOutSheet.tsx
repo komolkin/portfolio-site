@@ -44,10 +44,12 @@ function CashOutAmount({ quote, onConfirm }: {
     }}>
       <div className="text-center">
         <p className="text-sm font-medium leading-snug text-black/60">{quote.title}</p>
-        <p className="mt-3 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
-          <TextMorph as="span" numbers duration={240}>{payoutLabel}</TextMorph>
-        </p>
-        <p className="mt-1.5 text-sm text-black/55">You receive</p>
+        <div className="mt-6 pb-2.5">
+          <p className="text-sm text-black/55">You receive</p>
+          <p className="mt-1.5 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
+            <TextMorph as="span" numbers duration={240}>{payoutLabel}</TextMorph>
+          </p>
+        </div>
       </div>
       <div>
         <label className="block">

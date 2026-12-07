@@ -9,6 +9,7 @@ import { SheetPager } from "@/components/playground/projects/api/ui";
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import { ComboPickEmblem, type ComboSheetPick } from "./ComboSheet";
 import { OutcomeSticker } from "./OutcomeSticker";
+import CategoryEmptyArtwork from "./CategoryEmptyArtwork";
 import CloseIcon from "./CloseIcon";
 import { cashOutValue, PositionProgress, PositionValueSummary, type PlacedPosition } from "./PositionFooter";
 import {
@@ -444,6 +445,7 @@ export default function PositionsSheet({
                           {needsFunds && (
                             <Image src="/worm-app-3/categories/cash.png" alt="" width={124} height={100} className="mb-4 h-auto w-[124px] shrink-0" draggable={false} />
                           )}
+                          {isSignedIn && !needsFunds && <CategoryEmptyArtwork />}
                           <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>
                           {emptyState.text && (
                             <p className="mt-1.5 max-w-[240px] text-sm text-black/55">{emptyState.text}</p>

@@ -91,6 +91,7 @@ import MatchScoreboard from "./MatchScoreboard";
 import { EVENT_OUTCOME_MARKETS, MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
 import MarketResolution from "./MarketResolution";
 import PositionResultRow, { type PositionResultAmounts } from "./PositionResultRow";
+import CategoryEmptyArtwork from "./CategoryEmptyArtwork";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
   BROWSE_CATEGORIES,
@@ -816,6 +817,11 @@ export function MarketCard({
       ? "green"
       : "red";
   const chrome = immersive;
+  const cashOutSummary = cashOutResult && (
+    <div className={`col-span-full rounded-[18px] px-4 py-3 ${chrome ? "bg-white/10 text-white backdrop-blur-md" : "bg-black/[0.05] text-black"}`}>
+      <PositionResultRow label="Cashed out" amounts={cashOutResult} immersive={chrome} />
+    </div>
+  );
   const x = useMotionValue(0);
   const yesAmountMV = useMotionValue(0);
   const noAmountMV = useMotionValue(0);
@@ -1088,10 +1094,11 @@ export function MarketCard({
 
         <AnimatePresence mode="popLayout" initial={false}>
           {resolvedOutcome ? (
-            <div key="market-resolution" className="relative z-[2] mt-auto pt-5">
+            <div key="market-resolution" className="relative z-[2] mt-auto grid gap-3 pt-5">
               <MarketResolution outcome={resolvedOutcome} position={primaryPosition?.position} immersive={chrome} />
+              {cashOutSummary}
             </div>
-          ) : hasPosition ? activePositions.map(({ position, currentPercent, stickerReady }) => (
+          ) : hasPosition ? activePositions.map(({ position, currentPercent, stickerReady }, index) => (
             <motion.div
               key={`position-${position.marketId}`}
               initial={{ opacity: 0, y: 12 }}
@@ -1106,6 +1113,7 @@ export function MarketCard({
                 video={chrome}
                 stickerReady={stickerReady}
                 onCashOut={() => onCashOut(position)}
+                beforeActions={index === activePositions.length - 1 ? cashOutSummary : undefined}
                 className="mt-0"
               />
             </motion.div>
@@ -1127,6 +1135,7 @@ export function MarketCard({
                   chrome || market.match ? "mt-auto" : "mt-8"
                 }`}
               >
+                {cashOutSummary}
                 <button
                   type="button"
                   onPointerDown={(event) => event.stopPropagation()}
@@ -1177,11 +1186,6 @@ export function MarketCard({
             </motion.div>
           )}
         </AnimatePresence>
-        {cashOutResult && (
-          <div className={`relative z-[2] mt-3 rounded-[18px] px-4 py-3 ${chrome ? "bg-white/10 text-white backdrop-blur-md" : "bg-black/[0.05] text-black"}`}>
-            <PositionResultRow label="Cashed out" amounts={cashOutResult} immersive={chrome} />
-          </div>
-        )}
         {activity && featuredPredictor ? (
           <p
             className={`relative z-[2] mt-4 text-center text-[13px] font-medium ${
@@ -3153,6 +3157,7 @@ export default function MainFeed({
       {showingBookmarks && feedMarkets.length === 0 && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center px-5 text-center">
           <div className="flex flex-col items-center">
+            {isSignedIn && <CategoryEmptyArtwork />}
             <h2 className="text-lg font-semibold">
               {isSignedIn ? "No bookmarks yet" : "Sign in to see your bookmarks"}
             </h2>
