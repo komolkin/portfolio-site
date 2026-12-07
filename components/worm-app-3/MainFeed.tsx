@@ -787,25 +787,21 @@ export function MarketCard({
   breakingNews,
   comboOutcomes,
   activePositions,
-  balance,
   onOpenMarket,
   socialActions,
   onCommitTrade,
   onToggleCombo,
   onCashOut,
-  onAdjustPosition,
 }: {
   market: Market;
   breakingNews?: Market["breakingNews"];
   comboOutcomes: Set<string>;
   activePositions: ActivePosition[];
-  balance: number;
   onOpenMarket: (market: Market) => void;
   socialActions: { onOpenProfile: (profile: PublicProfile) => void; onOpenPositions: () => void };
   onCommitTrade: (market: Market, outcome: Outcome, amount: number) => void;
   onToggleCombo: (market: Market, outcome: Outcome) => void;
   onCashOut: (position: PlacedPosition) => void;
-  onAdjustPosition: (marketId: string, delta: number) => number;
 }) {
   const { market: rightMarket, outcome: rightOutcome } = resolveFeedOutcome(market, "No");
   const rightPercent = rightOutcome === "Yes" ? rightMarket.yesPercent : 100 - market.yesPercent;
@@ -1074,7 +1070,7 @@ export function MarketCard({
         </AnimatePresence>
 
         {breakingNews ? (
-          <BreakingMarketHeader market={market} signal={breakingNews} hasPosition={hasPosition} />
+          <BreakingMarketHeader market={market} signal={breakingNews} />
         ) : (
           <MarketCardHeader
             category={market.category}
@@ -1090,7 +1086,7 @@ export function MarketCard({
           </div>
         )}
 
-        {chrome && !breakingNews && !hasPosition ? (
+        {chrome && !hasPosition ? (
           <div
             className="pointer-events-none relative z-[2] min-h-[180px] flex-1"
             aria-hidden
@@ -1111,10 +1107,8 @@ export function MarketCard({
                 position={position}
                 currentPercent={currentPercent}
                 video={chrome}
-                canIncrease={balance >= POSITION_ADJUST_STEP}
                 stickerReady={stickerReady}
                 onCashOut={() => onCashOut(position)}
-                onAdjust={market.match || breakingNews ? undefined : (delta) => onAdjustPosition(position.marketId, delta)}
                 className="mt-0"
               />
             </motion.div>
@@ -2967,7 +2961,6 @@ export default function MainFeed({
         breakingNews={showingTrendingFeed && market === BREAKING_MARKET ? market.breakingNews : undefined}
         comboOutcomes={comboByMarket.get(market.id) ?? new Set()}
         activePositions={getActivePositions(market)}
-        balance={balance}
         onOpenMarket={openMarketPage}
         socialActions={{
           onOpenProfile: setPublicProfile,
@@ -2976,7 +2969,6 @@ export default function MainFeed({
         onCommitTrade={openTrade}
         onToggleCombo={toggleCombo}
         onCashOut={openCashOut}
-        onAdjustPosition={adjustPosition}
       />
     </motion.div>
   );

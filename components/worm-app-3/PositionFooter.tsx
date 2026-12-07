@@ -305,7 +305,7 @@ export function PositionFooter({
   position,
   currentPercent,
   video,
-  canIncrease,
+  canIncrease = false,
   stickerReady,
   stickerFaded = false,
   collapsing = false,
@@ -316,7 +316,7 @@ export function PositionFooter({
   position: PlacedPosition;
   currentPercent: number;
   video: boolean;
-  canIncrease: boolean;
+  canIncrease?: boolean;
   /** False while the success sheet is open — sticker lands when it becomes true. */
   stickerReady: boolean;
   /** Hide sticker while the ±$1 center flash is visible. */

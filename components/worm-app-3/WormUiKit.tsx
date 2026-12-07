@@ -219,7 +219,6 @@ export default function WormUiKit() {
                   breakingNews={activeMarket.breakingNews}
                   comboOutcomes={new Set(picks.filter(({ groupId }) => groupId === activeMarket.id).map(({ id }) => id))}
                   activePositions={position ? [position] : []}
-                  balance={balance}
                   onOpenMarket={showMarket}
                   socialActions={{
                     onOpenProfile: ({ name }) => showToast(`${name}’s profile`),
@@ -235,11 +234,6 @@ export default function WormUiKit() {
                   }}
                   onCashOut={() => {
                     if (position) setCashOutQuote({ position: position.position, currentPercent: position.currentPercent, title: activeMarket.question });
-                  }}
-                  onAdjustPosition={(_, delta) => {
-                    if (!position || position.position.stake + delta < 1) return 0;
-                    setPosition({ ...position, position: { ...position.position, stake: position.position.stake + delta } });
-                    return delta;
                   }}
                 />
               </div>

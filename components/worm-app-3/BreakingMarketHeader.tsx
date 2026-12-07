@@ -2,10 +2,9 @@ import Image from "next/image";
 import type { Market } from "./markets";
 import styles from "./BreakingMarketHeader.module.css";
 
-export default function BreakingMarketHeader({ market, signal, hasPosition }: {
+export default function BreakingMarketHeader({ market, signal }: {
   market: Market;
   signal: NonNullable<Market["breakingNews"]>;
-  hasPosition: boolean;
 }) {
   return (
     <>
@@ -22,7 +21,7 @@ export default function BreakingMarketHeader({ market, signal, hasPosition }: {
         <div className="absolute inset-x-0 bottom-0 h-[32%] bg-gradient-to-t from-black/60 to-transparent" />
       </div>
 
-      <div className={`relative z-[2] mb-4 flex min-h-[320px] select-none flex-col ${hasPosition ? "" : "flex-1"}`}>
+      <div className="relative z-[2] mb-4 flex shrink-0 select-none flex-col">
         <Image
           src="/worm-app-3/stickers/breaking-wordmark-metal.webp"
           alt="Breaking"
