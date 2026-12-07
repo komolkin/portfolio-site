@@ -340,12 +340,11 @@ export default function WormUiKit() {
               picks={picks}
               balance={balance}
               sheetHeight="92%"
-              onDepositComplete={(amount) => setBalance((current) => current + amount)}
-              onPlace={(placedPicks, stake, payout) => {
-                if (stake > balance) return false;
+              onPlace={(placedPicks, stake, payout, depositAmount) => {
+                if (stake > balance + depositAmount) return false;
                 const id = nextComboId.current++;
                 setPlacedCombos((current) => [...current, { id, picks: placedPicks, stake, payout }]);
-                setBalance((current) => current - stake);
+                setBalance((current) => current + (depositAmount - stake));
                 setPicks([]);
                 return true;
               }}

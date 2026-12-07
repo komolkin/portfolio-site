@@ -432,7 +432,6 @@ export default function ProfileTab({
             </label>
           ))}
         </fieldset>
-        <p className="mt-4 px-1 text-sm text-black/60">Already on your Home Screen? Remove the shortcut and add Worm again to use the new icon.</p>
       </ProfilePage>
     </div>
   );

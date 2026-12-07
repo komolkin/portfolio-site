@@ -2721,12 +2721,14 @@ export default function MainFeed({
     hapticSuccess();
     return true;
   }
-  const placeCombo = useCallback((picks: ComboSheetPick[], stake: number, payout: number) => {
-    if (stake <= 0 || stake > balanceRef.current) return false;
-    balanceRef.current -= stake;
+  const placeCombo = useCallback((picks: ComboSheetPick[], stake: number, payout: number, depositAmount: number) => {
+    if (stake <= 0 || stake > balanceRef.current + depositAmount) return false;
+    const balanceChange = depositAmount - stake;
+    balanceRef.current += balanceChange;
     const combo = { id: nextComboId.current++, picks: [...picks], stake, payout };
-    setBalance((current) => current - stake);
+    setBalance((current) => current + balanceChange);
     setPlacedCombos((current) => [combo, ...current]);
+    if (depositAmount > 0) recordActivity({ kind: "deposit", amount: depositAmount });
     recordActivity({ kind: "open", title: `${picks.length}-pick bundle`, amount: stake });
     return true;
   }, [recordActivity]);
@@ -3250,7 +3252,7 @@ export default function MainFeed({
         picks={comboPicks}
         balance={balance}
         sheetHeight={MARKET_SHEET_HEIGHT}
-        onDepositComplete={addDeposit}
+        onRequestSignIn={isSignedIn ? undefined : onOpenSignIn}
         onPlace={placeCombo}
         onOpenChange={setComboOpen}
         onRemove={(id) => {

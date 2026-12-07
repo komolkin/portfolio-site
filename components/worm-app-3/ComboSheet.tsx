@@ -125,7 +125,7 @@ export function ComboSheet({
   picks,
   balance,
   sheetHeight,
-  onDepositComplete,
+  onRequestSignIn,
   onPlace,
   onOpenChange,
   onRemove,
@@ -135,8 +135,8 @@ export function ComboSheet({
   picks: ComboSheetPick[];
   balance: number;
   sheetHeight: string;
-  onDepositComplete: (amount: number) => void;
-  onPlace: (picks: ComboSheetPick[], stake: number, payout: number) => boolean;
+  onRequestSignIn?: (resume: () => void) => void;
+  onPlace: (picks: ComboSheetPick[], stake: number, payout: number, depositAmount: number) => boolean;
   onOpenChange: (open: boolean) => void;
   onRemove: (id: string) => void;
   onClear: (opts?: { silent?: boolean }) => void;
@@ -144,7 +144,9 @@ export function ComboSheet({
   const [step, setStep] = useState<Step>("build");
   const [amountDigits, setAmountDigits] = useState("");
   const [receipt, setReceipt] = useState<ComboReceipt | null>(null);
-  const [confirmOrigin, setConfirmOrigin] = useState<ReturnType<typeof getSheetButtonLoaderOrigin>>(null);
+  const [depositDraft, setDepositDraft] = useState<ComboReceipt | null>(null);
+  const [confirmation, setConfirmation] = useState<{ origin: ReturnType<typeof getSheetButtonLoaderOrigin> } | null>(null);
+  const [placementError, setPlacementError] = useState("");
   const confirmTimer = useRef<number | null>(null);
   const successSweepRef = useRef<GlimmScopeHandle>(null);
   const activeSweepRef = useRef<ReturnType<GlimmScopeHandle["play"]> | null>(null);
@@ -182,9 +184,10 @@ export function ComboSheet({
   const success = step === "success";
   const stake = Number(amountDigits);
   const needsDeposit = stakeCap === 0 || stake > stakeCap;
-  const stakeValid = stake >= 1 && !needsDeposit && picks.length >= MIN_PICKS;
   const payout = stake * multiplier;
   const canStake = picks.length >= MIN_PICKS;
+  const canSubmit = canStake && stake >= 1 && stake <= STAKE_CAP;
+  const stakeValid = canSubmit && !needsDeposit;
   const heading =
     picks.length >= 2 ? `${picks.length}-pick bundle` : "Build bundle";
 
@@ -203,17 +206,20 @@ export function ComboSheet({
   const closeComboRef = useRef(closeCombo);
   closeComboRef.current = closeCombo;
 
-  const placeCombo = () => {
-    if (stepRef.current !== "amount" || !stakeValid || confirmTimer.current !== null) return;
-    const pending = { picks: [...picks], stake, payout, multiplier };
-    const origin = getSheetButtonLoaderOrigin(sheetRef.current, confirmButtonRef.current);
+  const confirmCombo = (pending: ComboReceipt, depositAmount: number) => {
+    if (confirmTimer.current !== null) return;
+    const origin = depositAmount > 0 ? null : getSheetButtonLoaderOrigin(sheetRef.current, confirmButtonRef.current);
     playTradeConfirm();
-    setConfirmOrigin(origin);
 
     const complete = () => {
       confirmTimer.current = null;
-      setConfirmOrigin(null);
-      if (!onPlace(pending.picks, pending.stake, pending.payout)) return;
+      setConfirmation(null);
+      setDepositDraft(null);
+      if (!onPlace(pending.picks, pending.stake, pending.payout, depositAmount)) {
+        setPlacementError("Couldn’t place the bundle. Check your balance and try again.");
+        setStep("amount");
+        return;
+      }
       stepRef.current = "success";
       setReceipt(pending);
       setStep("success");
@@ -221,10 +227,11 @@ export function ComboSheet({
       playTradeSuccess();
     };
 
-    if (!origin) {
+    if (!origin && depositAmount === 0) {
       complete();
       return;
     }
+    setConfirmation({ origin });
     confirmTimer.current = window.setTimeout(() => {
       const stage = stageRef.current;
       if (reducedMotion || !successSweepRef.current || !stage) {
@@ -237,12 +244,31 @@ export function ComboSheet({
       });
     }, CONFIRM_LOADER_MS);
   };
-  const placeComboRef = useRef(placeCombo);
-  placeComboRef.current = placeCombo;
+
+  const submitCombo = () => {
+    if (stepRef.current !== "amount" || !canSubmit || confirmTimer.current !== null) return;
+    const pending: ComboReceipt = { picks: [...picks], stake, payout, multiplier };
+    const continuePrediction = () => {
+      if (stepRef.current !== "amount" || confirmTimer.current !== null) return;
+      setPlacementError("");
+      if (needsDeposit) {
+        setDepositDraft(pending);
+        setStep("deposit");
+      } else {
+        confirmCombo(pending, 0);
+      }
+    };
+    if (onRequestSignIn) onRequestSignIn(continuePrediction);
+    else continuePrediction();
+  };
+  const submitComboRef = useRef(submitCombo);
+  submitComboRef.current = submitCombo;
 
   useEffect(() => {
     if (!open) {
-      setConfirmOrigin(null);
+      setConfirmation(null);
+      setDepositDraft(null);
+      setPlacementError("");
       setReceipt(null);
       setStep("build");
       setAmountDigits("");
@@ -261,7 +287,7 @@ export function ComboSheet({
   useEffect(() => {
     if (!open || depositing) return;
     const onKey = (event: KeyboardEvent) => {
-      if (confirmTimer.current !== null) return;
+      if (confirmTimer.current !== null || document.activeElement?.closest("dialog[open]")) return;
       if (event.key === "Escape") {
         closeComboRef.current();
         return;
@@ -275,7 +301,7 @@ export function ComboSheet({
         pressKeyRef.current("back");
       } else if (event.key === "Enter" && !(event.target instanceof Element && event.target.closest("button"))) {
         event.preventDefault();
-        placeComboRef.current();
+        submitComboRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -346,14 +372,14 @@ export function ComboSheet({
             exit={{ opacity: 0, transition: exitTransition }}
             transition={{ duration: reducedMotion ? 0 : SHEET_BACKDROP_ENTER_SECONDS, ease: "easeOut" }}
             onClick={closeCombo}
-            disabled={depositing || confirmOrigin !== null}
+            disabled={depositing || confirmation !== null}
           />
           <motion.div
             ref={sheetRef}
             role="dialog"
             aria-modal
-            aria-busy={confirmOrigin !== null}
-            aria-label={depositing ? "Deposit" : success ? "Bundle placed" : "Bundle"}
+            aria-busy={confirmation !== null}
+            aria-label={depositing && !confirmation ? "Deposit" : success ? "Bundle placed" : "Bundle"}
             initial={reducedMotion ? false : { y: "100%" }}
             animate={{ y: 0, height: building ? buildHeight ?? "auto" : sheetHeight }}
             exit={{ y: "100%", transition: exitTransition }}
@@ -382,26 +408,35 @@ export function ComboSheet({
             </div>
 
             <SheetPager step={depositing ? "deposit" : "combo"} direction={depositing ? 1 : -1} fill>
-            {depositing ? (
-              <DepositModal
-                embedded
-                theme="light"
-                paymentMethods={WORM_DEPOSIT_METHODS}
-                wallet=""
-                balance={balance}
-                backLabel="Back to bundle amount"
-                onClose={() => setStep("amount")}
-                onComplete={onDepositComplete}
-              />
+            {depositing && depositDraft ? (
+              <div aria-hidden={Boolean(confirmation) || undefined} className={`h-full ${confirmation ? "invisible pointer-events-none" : ""}`}>
+                <DepositModal
+                  embedded
+                  theme="light"
+                  paymentMethods={WORM_DEPOSIT_METHODS}
+                  wallet=""
+                  balance={balance}
+                  predictionAmount={depositDraft.stake}
+                  backLabel="Back to bundle amount"
+                  onClose={() => {
+                    if (confirmTimer.current !== null) return;
+                    setDepositDraft(null);
+                    setStep("amount");
+                  }}
+                  onComplete={(amount) => {
+                    if (amount === depositDraft.stake) confirmCombo(depositDraft, amount);
+                  }}
+                />
+              </div>
             ) : (
             <div
               ref={success ? undefined : scrollRef}
-              aria-hidden={confirmOrigin ? true : undefined}
-              className={`h-full ${success ? "" : "overflow-y-auto overscroll-contain"} ${building || success ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))]"} ${confirmOrigin ? "invisible pointer-events-none" : ""}`}
+              aria-hidden={Boolean(confirmation) || undefined}
+              className={`h-full ${success ? "" : "overflow-y-auto overscroll-contain"} ${building || success ? "" : "px-5 pb-[max(20px,env(safe-area-inset-bottom))]"} ${confirmation ? "invisible pointer-events-none" : ""}`}
             >
               {success && receipt && (
                 <PositionSuccess
-                  title="You predicted!"
+                  title="You predicted"
                   cost={receipt.stake.toLocaleString("en-US", { style: "currency", currency: "USD" })}
                   detailLabel="Multiplier"
                   detail={`${receipt.multiplier.toFixed(2)}x`}
@@ -514,19 +549,20 @@ export function ComboSheet({
                       }}
                       tone="light"
                     />
+                    {placementError && <p role="alert" className="text-center text-sm text-black/65">{placementError}</p>}
                     <button
                       ref={confirmButtonRef}
                       type="button"
-                      disabled={!needsDeposit && !stakeValid}
-                      onClick={needsDeposit ? () => setStep("deposit") : placeCombo}
+                      disabled={!canSubmit}
+                      onClick={submitCombo}
                       data-custom-click-sound={needsDeposit ? undefined : true}
                       className={`${PRIMARY_BTN} disabled:active:scale-100 ${
-                        needsDeposit || stakeValid
+                        canSubmit
                           ? "bg-black text-white"
                           : "bg-black/[0.06] text-black/30"
                       }`}
                     >
-                      {needsDeposit ? "Deposit" : stakeValid ? "Confirm" : "Enter amount"}
+                      {canSubmit ? needsDeposit ? "Add money & predict" : "Confirm" : "Enter amount"}
                     </button>
                   </div>
                 </div>
@@ -671,7 +707,7 @@ export function ComboSheet({
             </div>
             )}
             </SheetPager>
-            {confirmOrigin && <SheetButtonLoader origin={confirmOrigin} label="Confirming bundle" />}
+            {confirmation && <SheetButtonLoader origin={confirmation.origin} label="Placing prediction" />}
           </motion.div>
           </div>
           </GlimmScope>
