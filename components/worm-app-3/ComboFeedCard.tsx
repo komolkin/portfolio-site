@@ -15,6 +15,8 @@ export default function ComboFeedCard({ title, backgroundColor, darkText = false
   onAdd: () => void;
 }) {
   const multiplier = comboMultiplier(picks.map(({ percent }) => percent));
+  const previewPicks = picks.length > 5 ? picks.slice(0, 4) : picks;
+  const remainingPicks = picks.length - previewPicks.length;
 
   return (
     <article
@@ -27,12 +29,15 @@ export default function ComboFeedCard({ title, backgroundColor, darkText = false
           <h2 className="text-[13px] font-medium leading-tight">{title}</h2>
           <p className="mt-1 text-[calc(40*var(--csw-unit))] font-semibold leading-none tracking-tight tabular-nums">{multiplier.toFixed(2)}x</p>
           <ul className="my-2.5 space-y-1" aria-label="Combo markets">
-            {picks.map(({ id, title: pickTitle, logo, mark }) => (
+            {previewPicks.map(({ id, title: pickTitle, logo, mark }) => (
               <li key={id} className="flex items-center gap-2 text-[clamp(11px,3.8cqw,13px)] font-semibold leading-tight">
                 <ComboPickEmblem label={pickTitle} logo={logo} mark={mark} size={19} className="!rounded-[4px] !object-contain" />
                 <span className="min-w-0">{pickTitle}</span>
               </li>
             ))}
+            {remainingPicks > 0 && (
+              <li className="text-center text-xs font-medium opacity-75">+{remainingPicks} more predictions</li>
+            )}
           </ul>
           <button
             type="button"

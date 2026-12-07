@@ -1411,7 +1411,7 @@ function PredictionStories({
   const position = market ? positions[market.id] : undefined;
   const profileCoveringStory = profilePage !== "story";
   const playbackPaused = paused || manuallyPaused || profileCoveringStory || storyGestureActive;
-  const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/[0.06] transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
+  const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/10 backdrop-blur-md transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;

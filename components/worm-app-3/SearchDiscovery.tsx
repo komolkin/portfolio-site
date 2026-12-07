@@ -75,6 +75,10 @@ const bundlePresets = [
       ["grammys-album", "Hip-hop wins Album of the Year"],
       ["netflix-top-title", "Non-English series tops Netflix"],
       ["stranger-things-finale", "Stranger Things finale tops 50M views"],
+      ["traitors-quit", "A Traitors contestant quits"],
+      ["box-office-billion", "Film crosses $1B in 2026"],
+      ["taylor-swift-album", "Taylor Swift album in 2027"],
+      ["coachella-headliner", "Coachella names headliners early"],
     ],
   },
 ] as const;
@@ -89,7 +93,7 @@ export const popularBundles = bundlePresets.map(({ title, spotlightColor, picks:
 
 const headingClass = "text-[22px] font-semibold leading-tight tracking-[-0.035em]";
 const pressClass = "transition-transform active:scale-[0.97] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
-const visibleBundleMarkets = 4;
+const visibleBundleMarkets = 3;
 
 function BundleMarketTitle({ title }: { title: string }) {
   const titleRef = useRef<HTMLSpanElement>(null);
@@ -192,7 +196,9 @@ export function SearchBrowse({ onCategory, onBundle }: {
                   </span>
                 ))}
                 {picks.length > visibleBundleMarkets && (
-                  <span className="sr-only">{picks.length - visibleBundleMarkets} more markets</span>
+                  <span className="text-center text-xs font-medium leading-4 text-black/55">
+                    +{picks.length - visibleBundleMarkets} more {picks.length === visibleBundleMarkets + 1 ? "prediction" : "predictions"}
+                  </span>
                 )}
               </span>
             </button>
