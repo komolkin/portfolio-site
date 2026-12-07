@@ -3,6 +3,8 @@
 import {
   useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,8 +28,11 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import { MARKET_CARD_ACTION, MARKET_LIGHT_ACTION } from "./MarketCardPresentation";
 import MarketResolution from "./MarketResolution";
-import { CashOutResultRow, type PositionResultAmounts } from "./PositionResultRow";
+import MarketShareScreen from "./MarketShareScreen";
+import PositionResultRow from "./PositionResultRow";
+import type { ClosedPositionRow } from "./PositionsSheet";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
@@ -678,13 +683,29 @@ function MatchOddsChart({
   );
 }
 
+const marketTabs = [
+  ["context", "Context"],
+  ["predictions", "Top predictors"],
+  ["rules", "Rules"],
+  ["history", "History"],
+] as const;
+
+const historyDate = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+});
+
+const shareTransition = { duration: 0.34, ease: [0.25, 0.8, 0.32, 1] } as const;
+const sharePageMotion = {
+  hidden: { x: 24, opacity: 0 },
+  visible: { x: 0, opacity: 1 },
+};
+
 /** Market detail sheet — swipe down or tap backdrop to close. */
 export default function MarketScreen({
   market,
   pick,
   activePositions,
-  cashOutResult,
-  onShareFeedback,
+  cashOutHistory = [],
   covered = false,
   bookmarked = false,
   onToggleBookmark,
@@ -698,8 +719,7 @@ export default function MarketScreen({
   market: MarketScreenMarket;
   pick: MarketScreenPick;
   activePositions: ActivePosition[];
-  cashOutResult?: PositionResultAmounts;
-  onShareFeedback?: (message: string) => void;
+  cashOutHistory?: readonly ClosedPositionRow[];
   covered?: boolean;
   bookmarked?: boolean;
   onToggleBookmark?: () => void;
@@ -710,18 +730,28 @@ export default function MarketScreen({
   onCashOut: (position: PlacedPosition) => void;
   onAdjustPosition?: (marketId: string, delta: number) => number;
 }) {
-  const [tab, setTab] = useState<"context" | "predictions" | "rules">("context");
+  const [tab, setTab] = useState<(typeof marketTabs)[number][0]>("context");
+  const tabsId = useId();
   const [sheetPage, setSheetPage] = useState<"main" | "context">("main");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareEntered, setShareEntered] = useState(false);
   const dragControls = useDragControls();
   const sheetControls = useAnimationControls();
   const backdropControls = useAnimationControls();
   const scrollRef = useRef<HTMLDivElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
+  const marketContentRef = useRef<HTMLDivElement>(null);
+  const shareButtonRef = useRef<HTMLButtonElement>(null);
   const dismissingRef = useRef(false);
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
+  const sharePageTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : shareTransition;
   const sheetDraggingRef = useRef(false);
   const touchStartYRef = useRef(0);
+
+  useLayoutEffect(() => {
+    if (shareOpen && marketContentRef.current) marketContentRef.current.inert = true;
+  }, [shareOpen]);
 
   const lockSheetScroll = () => {
     const scroller = scrollRef.current;
@@ -885,14 +915,6 @@ export default function MarketScreen({
 
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
-  const cashOutSummary = cashOutResult && (
-    <CashOutResultRow
-      amounts={cashOutResult}
-      share={onShareFeedback ? { marketTitle: pick.title, notify: onShareFeedback } : undefined}
-    />
-  );
-  const showCashOutAboveOptions = Boolean(cashOutSummary) && !hasPosition;
-  const optionsMargin = showCashOutAboveOptions ? "mt-2.5" : "mt-6";
   const hasBinaryNoPosition = activePositions.some(({ position }) => position.marketId === pick.id && position.outcome === "No");
   const homeOption = pick.match && pick.options.find(({ label }) => label === pick.match?.home.name);
   const awayOption = pick.match && pick.options.find(({ label }) => label === pick.match?.away.name);
@@ -905,6 +927,7 @@ export default function MarketScreen({
 
   useEffect(() => {
     setSheetPage("main");
+    setShareOpen(false);
   }, [pick.id]);
 
   const dismissSheet = useCallback(() => {
@@ -922,6 +945,10 @@ export default function MarketScreen({
       const activeDialog = document.activeElement?.closest("dialog[open]");
       if (activeDialog && activeDialog !== backButtonRef.current?.closest("dialog[open]")) return;
       event.preventDefault();
+      if (shareOpen) {
+        setShareOpen(false);
+        return;
+      }
       if (sheetPage === "context") {
         setSheetPage("main");
         return;
@@ -930,7 +957,7 @@ export default function MarketScreen({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [covered, dismissSheet, sheetPage]);
+  }, [covered, dismissSheet, shareOpen, sheetPage]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -996,17 +1023,17 @@ export default function MarketScreen({
     <div className={`absolute inset-0 z-40 flex items-end justify-center text-black ${allo.className}`}>
       <motion.button
         type="button"
-        aria-label="Close market"
+        aria-label={shareOpen ? "Close share screen" : "Close market"}
         className={`absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
         initial={{ opacity: 0 }}
         animate={backdropControls}
         exit={{ opacity: 0, transition: exitTransition }}
-        onClick={dismissSheet}
+        onClick={shareOpen ? () => setShareOpen(false) : dismissSheet}
       />
       <motion.div
         role="dialog"
         aria-modal="true"
-        aria-label={pick.title}
+        aria-label={shareOpen ? "Share market" : pick.title}
         initial={reducedMotion ? false : { y: "100%" }}
         animate={sheetControls}
         exit={{ y: "100%", transition: exitTransition }}
@@ -1029,6 +1056,13 @@ export default function MarketScreen({
             tone="light"
           />
         ) : null}
+        <motion.div
+          ref={marketContentRef}
+          initial={false}
+          animate={{ x: shareOpen && !reducedMotion ? -14 : 0, opacity: shareOpen ? 0 : 1 }}
+          transition={sharePageTransition}
+          className="relative flex min-h-0 flex-1 flex-col"
+        >
         <div className="absolute inset-x-0 top-0 z-[3] rounded-t-[28px] pt-1">
           <div
             data-sheet-handle
@@ -1074,8 +1108,13 @@ export default function MarketScreen({
                 </button>
               )}
               <button
+                ref={shareButtonRef}
                 type="button"
-                aria-label="Share"
+                aria-label="Share market"
+                onClick={() => {
+                  setShareEntered(false);
+                  setShareOpen(true);
+                }}
                 className={MARKET_HEADER_BUTTON}
               >
                 <ShareIcon />
@@ -1264,7 +1303,7 @@ export default function MarketScreen({
             <MarketResolution outcome={pick.resolvedOutcome} position={activePositions[0]?.position} />
           </div>
         )}
-        {!pick.resolvedOutcome && activePositions.map(({ position, currentPercent, stickerReady }, index) => (
+        {!pick.resolvedOutcome && activePositions.map(({ position, currentPercent, stickerReady }) => (
           <PositionFooter
             key={position.marketId}
             position={position}
@@ -1273,17 +1312,13 @@ export default function MarketScreen({
             stickerReady={stickerReady}
             className="mt-5"
             onCashOut={() => onCashOut(position)}
-            beforeActions={index === activePositions.length - 1 ? cashOutSummary : undefined}
             onAdjust={(delta) =>
               onAdjustPosition?.(position.marketId, delta) ?? 0
             }
           />
         ))}
-        {cashOutSummary && (!hasPosition || pick.resolvedOutcome) && (
-          <div className={pick.resolvedOutcome ? "mt-3" : "mt-6"}>{cashOutSummary}</div>
-        )}
         {pick.resolvedOutcome || (hasPosition && !pick.match && pick.options.length <= 2) ? null : isLive ? (
-          <div className={`${optionsMargin} flex flex-col gap-2`}>
+          <div className="mt-6 flex flex-col gap-2">
             {pick.options.map((option) => (
               <div key={option.id} className="flex items-center gap-3">
                 <Emblem
@@ -1303,10 +1338,10 @@ export default function MarketScreen({
                   onClick={() =>
                     onTrade ? onTrade(option) : onToggle(option)
                   }
-                  className="h-10 shrink-0 rounded-full px-3.5 text-[14px] font-semibold tabular-nums text-white transition-transform duration-150 ease-out active:scale-[0.94]"
+                  className={`${MARKET_LIGHT_ACTION} h-10 shrink-0 rounded-full px-3.5 text-[14px] font-semibold tabular-nums transition-[transform,box-shadow] duration-150 ease-out active:scale-[0.94]`}
                   style={{
                     backgroundColor: option.color,
-                    color: option.color === MARKET_COLORS.gain.accent ? MARKET_COLORS.gain.onAccent : undefined,
+                    color: option.color === MARKET_COLORS.gain.accent ? MARKET_COLORS.gain.onAccent : "#fff",
                   }}
                   aria-label={`Trade ${option.label} at ${cents(option.percent)}`}
                 >
@@ -1316,14 +1351,14 @@ export default function MarketScreen({
             ))}
           </div>
         ) : pick.options.length === 2 && !pick.match ? (
-          <div className={`${optionsMargin} grid grid-cols-2 gap-2.5`}>
+          <div className="mt-6 grid grid-cols-2 gap-2.5">
             {pick.options.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 aria-label={`Trade ${option.label} · ${option.percent}%`}
                 onClick={() => onTrade?.(option)}
-                className="flex h-[52px] origin-center select-none items-center justify-center rounded-[18px] bg-black/[0.06] px-3 text-[16px] font-semibold text-black transition-transform duration-150 ease-out active:scale-[0.94]"
+                className={`${MARKET_CARD_ACTION} ${MARKET_LIGHT_ACTION} px-3`}
               >
                 <span className="truncate tabular-nums">
                   {option.label} {option.percent}%
@@ -1332,7 +1367,7 @@ export default function MarketScreen({
             ))}
           </div>
         ) : (
-          <div className={`${optionsMargin} flex flex-col gap-2`}>
+          <div className="mt-6 flex flex-col gap-2">
             {pick.options.map((option) => (
               <button
                 key={option.id}
@@ -1340,7 +1375,7 @@ export default function MarketScreen({
                 aria-label={pick.match ? undefined : `Trade ${option.label} · ${option.percent}%`}
                 disabled={Boolean(pick.match && hasBinaryNoPosition && option.id === `${pick.id}-Yes`)}
                 onClick={() => onTrade?.(option)}
-                className="flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] bg-black/[0.06] px-4 py-2 text-left transition-transform duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40"
+                className={`${MARKET_LIGHT_ACTION} flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] px-4 py-2 text-left transition-[transform,box-shadow] duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40`}
               >
                 <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
                   {option.portrait ? (
@@ -1376,19 +1411,31 @@ export default function MarketScreen({
 
         <div className="mt-6 flex items-end border-b border-black/10">
           <LayoutGroup id="market-sheet-tabs">
-            <div className="flex gap-5">
-              {(
-                [
-                  ["context", "Context"],
-                  ["predictions", "Top predictors"],
-                  ["rules", "Rules"],
-                ] as const
-              ).map(([id, label]) => {
+            <div
+              role="tablist"
+              aria-label="Market details"
+              className="flex flex-wrap gap-x-3.5 gap-y-1"
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                const index = marketTabs.findIndex(([id]) => id === tab);
+                const step = event.key === "ArrowRight" ? 1 : -1;
+                const next = (index + step + marketTabs.length) % marketTabs.length;
+                setTab(marketTabs[next][0]);
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+              }}
+            >
+              {marketTabs.map(([id, label]) => {
                 const active = tab === id;
                 return (
                   <button
                     key={id}
                     type="button"
+                    id={`${tabsId}-${id}`}
+                    role="tab"
+                    tabIndex={active ? 0 : -1}
+                    aria-selected={active}
+                    aria-controls={`${tabsId}-panel`}
                     onClick={() => setTab(id)}
                     className={`relative pb-2.5 text-[15px] font-semibold transition-colors duration-200 ease-out ${
                       active ? "text-black" : "text-black/35"
@@ -1415,6 +1462,7 @@ export default function MarketScreen({
           </LayoutGroup>
         </div>
 
+        <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`} tabIndex={0}>
         {tab === "context" ? (
           <AiOverview
             text={overview}
@@ -1428,6 +1476,25 @@ export default function MarketScreen({
           />
         ) : tab === "predictions" ? (
           <div className="mt-2">{topPredictions}</div>
+        ) : tab === "history" ? (
+          cashOutHistory.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {cashOutHistory.map(({ id, position, payout, at, partial }) => (
+                <li key={id} className="rounded-[18px] bg-black/[0.05] px-4 py-3">
+                  <PositionResultRow
+                    label={partial ? "Partial cash-out" : "Cashed out"}
+                    amounts={{ stake: position.stake, payout }}
+                  />
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[13px] text-black/55">
+                    <span>{position.outcomeLabel ?? position.outcome}</span>
+                    <time dateTime={new Date(at).toISOString()}>{historyDate.format(at)}</time>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-sm text-black/55">No cash-outs for this market yet.</p>
+          )
         ) : (
           <p className="mt-4 text-[14px] leading-relaxed text-black/60">
             {pick.rules ?? (pick.match
@@ -1439,10 +1506,43 @@ export default function MarketScreen({
                 : `This market resolves to Yes if the target is met at the listed deadline, otherwise No.`)}
           </p>
         )}
+        </div>
           </motion.div>
         )}
         </AnimatePresence>
         </div>
+        </motion.div>
+        <AnimatePresence
+          initial={false}
+          onExitComplete={() => {
+            if (shareOpen) return;
+            if (marketContentRef.current) marketContentRef.current.inert = false;
+            shareButtonRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          {shareOpen && (
+            <motion.div
+              key="market-share"
+              data-no-sheet-drag
+              className="absolute inset-0 z-[5]"
+              initial={reducedMotion ? false : "hidden"}
+              animate="visible"
+              exit="hidden"
+              variants={sharePageMotion}
+              transition={sharePageTransition}
+              onAnimationComplete={(definition) => {
+                if (definition === "visible") setShareEntered(true);
+              }}
+            >
+              <MarketShareScreen
+                market={market}
+                pick={pick}
+                ready={shareEntered || Boolean(reducedMotion)}
+                onBack={() => setShareOpen(false)}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
     </div>
   );

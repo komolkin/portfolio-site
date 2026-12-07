@@ -10,7 +10,7 @@ import MainFeed from "./MainFeed";
 import OnboardingFlow from "./OnboardingFlow";
 import SignInSheet from "./SignInSheet";
 import { INTEREST_IDS, type Interest } from "./onboardingTopics";
-import { applyWormAppIcon, WORM_APP_ICON_KEY, type WormAppIcon } from "./appIcons";
+import { applyWormAppIcon, isWormAppIcon, WORM_APP_ICON_KEY, type WormAppIcon } from "./appIcons";
 
 const BG = "#E8E8E8";
 const STAGE = "#121214";
@@ -27,7 +27,8 @@ export default function WormApp3Shell() {
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(WORM_APP_ICON_KEY) === "blue") setAppIcon("blue");
+      const savedIcon = localStorage.getItem(WORM_APP_ICON_KEY);
+      if (isWormAppIcon(savedIcon)) setAppIcon(savedIcon);
     } catch {
       // The default icon is available without storage.
     }

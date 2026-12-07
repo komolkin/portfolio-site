@@ -14,7 +14,6 @@ import { MARKET_COLORS } from "./marketColors";
 import { MARKETS, type Market } from "./markets";
 import { OutcomeSticker, outcomeStickerStyleName, outcomeStickerStylesForLabel } from "./OutcomeSticker";
 import { type ActivePosition } from "./PositionFooter";
-import type { PositionResultAmounts } from "./PositionResultRow";
 import PositionsSheet, { type PlacedCombo } from "./PositionsSheet";
 import { BROWSE_CATEGORIES, marketBrowseCategory, SearchBar, SearchBrowse, SportLeagueTabs, type BrowseCategory } from "./SearchDiscovery";
 import { matchesSportLeague, type SportLeague } from "./sports";
@@ -71,7 +70,6 @@ export default function WormUiKit() {
   const [activeCard, setActiveCard] = useState<string>(cardTypes[0].id);
   const [position, setPosition] = useState<ActivePosition | null>(null);
   const [cashOutQuote, setCashOutQuote] = useState<CashOutQuote | null>(null);
-  const [cashOutResult, setCashOutResult] = useState<PositionResultAmounts>();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<BrowseCategory | null>(null);
   const [league, setLeague] = useState<SportLeague | null>(null);
@@ -213,7 +211,6 @@ export default function WormUiKit() {
                   <select value={activeCard} onChange={(event) => {
                     setActiveCard(event.currentTarget.value);
                     setPosition(null);
-                    setCashOutResult(undefined);
                   }} className="ml-2 max-w-full rounded-lg bg-white px-2 py-2 text-sm text-black">
                     {cardTypes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                   </select>
@@ -246,8 +243,6 @@ export default function WormUiKit() {
                   breakingNews={activeMarket.breakingNews}
                   comboOutcomes={new Set(picks.filter(({ groupId }) => groupId === activeMarket.id).map(({ id }) => id))}
                   activePositions={position ? [position] : []}
-                  cashOutResult={cashOutResult}
-                  onShareFeedback={showToast}
                   onOpenMarket={showMarket}
                   socialActions={{
                     onOpenProfile: ({ name }) => showToast(`${name}’s profile`),
@@ -366,14 +361,10 @@ export default function WormUiKit() {
         onClose={() => setCashOutQuote(null)}
         onConfirm={(percent) => {
           if (!position || !cashOutQuote || position.position !== cashOutQuote.position) return false;
-          const { soldStake, payout, remainingStake, valid } = cashOutAmounts(cashOutQuote, percent);
+          const { payout, remainingStake, valid } = cashOutAmounts(cashOutQuote, percent);
           if (!valid) return false;
           setPosition(remainingStake > 0 ? { ...position, position: { ...position.position, stake: remainingStake } } : null);
           setBalance((current) => current + payout);
-          setCashOutResult((current) => ({
-            stake: (current?.stake ?? 0) + soldStake,
-            payout: (current?.payout ?? 0) + payout,
-          }));
           setCashOutQuote(null);
           showToast("Cashed out");
           return true;
