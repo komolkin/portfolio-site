@@ -2890,7 +2890,7 @@ export default function MainFeed({
         referralCode="worm"
         maxAmount={balance}
         depositBalance={balance}
-        depositButtonLabel="Add money"
+        depositAndPredict
         onDepositComplete={addDeposit}
         theme="light"
         sheetHeight={MARKET_SHEET_HEIGHT}

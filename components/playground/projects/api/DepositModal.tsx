@@ -261,6 +261,7 @@ export default function DepositModal({
   embedded = false,
   backLabel,
   paymentMethods,
+  predictionAmount,
   onClose,
   onComplete,
 }: {
@@ -271,6 +272,7 @@ export default function DepositModal({
   embedded?: boolean;
   backLabel?: string;
   paymentMethods?: readonly Method[];
+  predictionAmount?: number;
   onClose: () => void;
   onComplete: (amountUsd: number) => void;
 }) {
@@ -290,7 +292,6 @@ export default function DepositModal({
   const [step, setStep] = useState<Step>("amount");
   const [loaderOrigin, setLoaderOrigin] = useState<ReturnType<typeof getSheetButtonLoaderOrigin>>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const payButtonRef = useRef<HTMLButtonElement>(null);
   const [stepDir, setStepDir] = useState<1 | -1>(1);
   const [amountDigits, setAmountDigits] = useState("");
   const [method, setMethod] = useState<Method | null>("apple");
@@ -321,8 +322,10 @@ export default function DepositModal({
     wallet && wallet.startsWith("0x")
       ? wallet
       : DEMO_WALLET_ADDRESS;
-  const amount = amountDigits === "" ? 0 : Number(amountDigits);
-  const amountValid = amount >= MIN_AMOUNT;
+  const forPrediction = predictionAmount !== undefined;
+  const amount = predictionAmount ?? Number(amountDigits);
+  const amountValid = amount >= (forPrediction ? 1 : MIN_AMOUNT);
+  const predictionDepositLabel = `Deposit ${formatUsdShort(amount)} & predict`;
   const cardDigits = cardNumber.replace(/\D/g, "");
   const expiryDigits = cardExpiry.replace(/\D/g, "");
   const cardReady =
@@ -385,7 +388,7 @@ export default function DepositModal({
   }, [step, isPresent]);
 
   useEffect(() => {
-    if (!isPresent || step !== "amount") return;
+    if (!isPresent || step !== "amount" || forPrediction) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^\d$/.test(e.key)) pressKeyRef.current(e.key);
@@ -394,7 +397,7 @@ export default function DepositModal({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [step, isPresent]);
+  }, [step, isPresent, forPrediction]);
 
   useEffect(() => {
     if (step !== "processing") return;
@@ -402,13 +405,13 @@ export default function DepositModal({
       const snapshot = receiptRef.current;
       if (!completedRef.current && snapshot) {
         completedRef.current = true;
-        setReceipt(snapshot);
+        if (!forPrediction) setReceipt(snapshot);
         onCompleteRef.current(snapshot.amount);
       }
-      goTo("success");
+      if (!forPrediction) goTo("success");
     }, PROCESS_MS);
     return () => window.clearTimeout(id);
-  }, [step]);
+  }, [step, forPrediction]);
 
   const pickMethod = (next: Method) => {
     setMethod(next);
@@ -423,9 +426,9 @@ export default function DepositModal({
   const amountValidRef = useRef(amountValid);
   amountValidRef.current = amountValid;
 
-  const submitPay = () => {
-    if (!canPay || receiptRef.current) return;
-    if (light) setLoaderOrigin(getSheetButtonLoaderOrigin(contentRef.current, payButtonRef.current));
+  const submitPay = (button: HTMLButtonElement) => {
+    if (!amountValid || !canPay || receiptRef.current) return;
+    if (light) setLoaderOrigin(getSheetButtonLoaderOrigin(contentRef.current, button));
     receiptRef.current = { amount, newBalance: balance + amount };
     goTo("processing");
   };
@@ -522,14 +525,17 @@ export default function DepositModal({
               </span>
               <ChevronIcon className={`h-4 w-4 shrink-0 rotate-90 ${muted}`} />
             </button>
-            <AmountKeypad onKey={pressKey} className="mt-3" tone={theme} />
+            {!forPrediction && <AmountKeypad onKey={pressKey} className="mt-3" tone={theme} />}
             <button
               type="button"
               disabled={!amountValid}
-              onClick={() => goTo("pay")}
+              onClick={(event) => {
+                if (forPrediction && method === "apple") submitPay(event.currentTarget);
+                else goTo("pay");
+              }}
               className={`mt-3 w-full shrink-0 text-[16px] font-semibold transition-colors ${primary}`}
             >
-              {amount === 0
+              {forPrediction ? predictionDepositLabel : amount === 0
                 ? "Enter amount"
                 : amount < MIN_AMOUNT
                   ? `Minimum ${formatUsdShort(MIN_AMOUNT)}`
@@ -747,13 +753,12 @@ export default function DepositModal({
               </div>
             </div>
             <button
-              ref={payButtonRef}
               type="button"
               disabled={!canPay}
-              onClick={submitPay}
+              onClick={(event) => submitPay(event.currentTarget)}
               className={`flex w-full items-center justify-center gap-2 text-[15px] font-semibold transition-colors ${primary}`}
             >
-              {method === "apple" ? (
+              {forPrediction ? predictionDepositLabel : method === "apple" ? (
                 <>
                   <AppleIcon className="h-4 w-4" />
                   Pay {formatUsdMoney(amount)}

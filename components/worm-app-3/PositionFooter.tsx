@@ -11,6 +11,7 @@ import {
 } from "@/components/worm-app-3/OutcomeSticker";
 
 import { MARKET_COLORS } from "./marketColors";
+import { MARKET_CARD_ACTION, MARKET_MEDIA_ACTION } from "./MarketCardPresentation";
 
 export type PositionOutcome = "Yes" | "No";
 
@@ -332,8 +333,8 @@ export function PositionFooter({
   const stickerTilt = outcomeStickerTilt(
     `${position.marketId}:${position.outcome}`,
   );
-  const actionBtn = `flex h-[52px] items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,background-color,color,opacity] duration-200 ease-out active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${
-    video ? "bg-white/[0.06] text-white backdrop-blur-md" : "bg-black/[0.06] text-black"
+  const actionBtn = `${MARKET_CARD_ACTION} disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${
+    video ? MARKET_MEDIA_ACTION : "bg-black/[0.06] text-black"
   }`;
 
   const [sizeDeltaFlash, setSizeDeltaFlash] = useState<SizeDeltaFlash | null>(

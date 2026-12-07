@@ -26,7 +26,7 @@ export default function SheetButtonLoader({
   origin,
   label,
 }: {
-  origin: LoaderOrigin;
+  origin: LoaderOrigin | null;
   label: string;
 }) {
   return (
@@ -34,7 +34,7 @@ export default function SheetButtonLoader({
       role="status"
       aria-label={label}
       className="sheet-button-loader absolute z-10 flex h-[52px] -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-black text-white"
-      style={origin}
+      style={origin ?? { animation: "none" }}
     >
       <span aria-hidden className="sheet-button-spinner size-5 rounded-full border-2 border-white/30 border-t-white" />
       <style>{`

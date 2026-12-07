@@ -42,6 +42,7 @@ function categoryIcon(category: BrowseCategory) {
   // AI-restyled from Luca Fazzolari's Wikimedia Commons portrait, CC BY-SA 4.0.
   if (category === "culture") return "/worm-app-3/categories/browse-culture-elordi-cutout.webp";
   if (category === "weather") return "/worm-app-3/categories/browse-weather-sunshower.webp";
+  if (category === "politics") return "/worm-app-3/categories/browse-politics-trump.png";
   return `/worm-app-3/categories/browse-${category}.webp`;
 }
 
@@ -144,9 +145,13 @@ export function SearchBrowse({ onCategory, onBundle }: {
                 unoptimized
                 loading="eager"
                 className={`pointer-events-none absolute w-[82%] object-contain object-bottom ${
-                  category === "culture" || category === "weather"
-                    ? "-bottom-[2%] -right-[3%] h-[76%]"
-                    : "-bottom-[14%] -right-[6%] h-[83%]"
+                  category === "culture" || category === "weather" || category === "politics"
+                    ? "-bottom-[2%] -right-[3%]"
+                    : "-bottom-[14%] -right-[6%]"
+                } ${
+                  category === "culture"
+                    ? "h-[84%]"
+                    : category === "weather" || category === "politics" ? "h-[76%]" : "h-[83%]"
                 }`}
               />
             </button>

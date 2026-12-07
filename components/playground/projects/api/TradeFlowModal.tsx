@@ -388,6 +388,7 @@ export default function TradeFlowModal({
   onDepositComplete,
   depositBalance,
   depositButtonLabel = "Deposit",
+  depositAndPredict = false,
   onClose,
   onComplete,
   onShare,
@@ -409,6 +410,7 @@ export default function TradeFlowModal({
   onDepositComplete?: (amount: number) => void;
   depositBalance?: number;
   depositButtonLabel?: string;
+  depositAndPredict?: boolean;
   onClose: () => void;
   onComplete: (
     trade: UserPlacedTrade,
@@ -427,7 +429,9 @@ export default function TradeFlowModal({
   const [step, setStep] = useState<"amount" | "confirm" | "success" | "deposit">("amount");
   const [stickerStyle, setStickerStyle] = useState(initialStickerStyle ?? "Bubbly");
   const [stepDir, setStepDir] = useState<1 | -1>(1);
-  const [confirmOrigin, setConfirmOrigin] = useState<ReturnType<typeof getSheetButtonLoaderOrigin>>(null);
+  const [confirmation, setConfirmation] = useState<{
+    origin: ReturnType<typeof getSheetButtonLoaderOrigin>;
+  } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const confirmTimerRef = useRef<number | null>(null);
@@ -508,6 +512,7 @@ export default function TradeFlowModal({
   const amount = Math.min(inputCap, Number(amountDigits));
   const needsDeposit = Boolean(onDepositComplete) && (amountCap === 0 || amount > amountCap);
   const amountValid = amount >= 1 && amount <= amountCap;
+  const canContinue = amountValid || (needsDeposit && (!depositAndPredict || amount >= 1));
   const shares = entryPrice > 0 ? amount / entryPrice : 0;
   const toWin = shares;
 
@@ -553,11 +558,11 @@ export default function TradeFlowModal({
   closeSheetRef.current = closeSheet;
   const pressKeyRef = useRef(pressKey);
   pressKeyRef.current = pressKey;
-  const amountValidRef = useRef(amountValid);
-  amountValidRef.current = amountValid;
-
-  const submitTrade = () => {
-    if (step === "deposit" || confirmingRef.current || !amountValid) return;
+  const submitTrade = (depositAmount = 0) => {
+    const paidForPrediction = step === "deposit" &&
+      depositAndPredict && depositAmount >= 1 && depositAmount === amount;
+    if (confirmingRef.current || closeTimerRef.current !== null) return;
+    if (!paidForPrediction && (step === "deposit" || !amountValid)) return;
     if (useMarketSheetMotion) playTradeConfirm();
     const finalAmount = amount;
     const finalShares = entryPrice > 0 ? finalAmount / entryPrice : 0;
@@ -594,7 +599,7 @@ export default function TradeFlowModal({
     const revealSuccess = () => {
       if (useMarketSheetMotion) playTradeSuccess();
       confirmingRef.current = false;
-      setConfirmOrigin(null);
+      setConfirmation(null);
       setCompleted({ trade, position });
       onComplete(trade, position, stickerStyle);
       goTo("success");
@@ -619,22 +624,28 @@ export default function TradeFlowModal({
       return;
     }
 
-    const origin = getSheetButtonLoaderOrigin(sheetRef.current, confirmButtonRef.current);
-    if (!origin) {
+    const origin = paidForPrediction ? null : getSheetButtonLoaderOrigin(sheetRef.current, confirmButtonRef.current);
+    if (!origin && !paidForPrediction) {
       transitionToSuccess();
       return;
     }
 
     confirmingRef.current = true;
-    setConfirmOrigin(origin);
+    setConfirmation({ origin });
     confirmTimerRef.current = window.setTimeout(() => {
       confirmTimerRef.current = null;
       transitionToSuccess();
     }, CONFIRM_LOADER_MS);
   };
 
-  const submitTradeRef = useRef(submitTrade);
-  submitTradeRef.current = submitTrade;
+  const advanceFromAmount = () => {
+    if (!canContinue || confirmingRef.current) return;
+    if (needsDeposit) goTo("deposit");
+    else if (light) submitTrade();
+    else goTo("confirm");
+  };
+  const advanceFromAmountRef = useRef(advanceFromAmount);
+  advanceFromAmountRef.current = advanceFromAmount;
 
   useEffect(() => {
     // Give a newly mounted sheet a frame at its offscreen position before sliding it in.
@@ -667,10 +678,7 @@ export default function TradeFlowModal({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^\d$/.test(e.key)) pressKeyRef.current(e.key);
       else if (e.key === "Backspace") pressKeyRef.current("back");
-      else if (e.key === "Enter" && !target?.closest("button") && amountValidRef.current) {
-        if (light) submitTradeRef.current();
-        else goTo("confirm");
-      }
+      else if (e.key === "Enter" && !target?.closest("button")) advanceFromAmountRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -871,7 +879,7 @@ export default function TradeFlowModal({
         }}
         role="dialog"
         aria-modal="true"
-        aria-busy={confirmOrigin !== null}
+        aria-busy={confirmation !== null}
         aria-label={
           step === "amount"
             ? "Trade amount"
@@ -937,10 +945,10 @@ export default function TradeFlowModal({
         </div>
 
         <div
-          aria-hidden={confirmOrigin ? true : undefined}
+          aria-hidden={confirmation ? true : undefined}
           className={`relative flex min-h-0 flex-col ${
             light || step !== "amount" ? "flex-1" : ""
-          } ${confirmOrigin ? "invisible pointer-events-none" : ""}`}
+          } ${confirmation ? "invisible pointer-events-none" : ""}`}
         >
           <SheetPager
             step={step}
@@ -954,8 +962,12 @@ export default function TradeFlowModal({
                 paymentMethods={useMarketSheetMotion ? WORM_DEPOSIT_METHODS : undefined}
                 balance={depositBalance ?? 0}
                 wallet=""
+                predictionAmount={depositAndPredict ? amount : undefined}
                 onClose={() => goTo("amount", -1)}
-                onComplete={onDepositComplete}
+                onComplete={(depositedAmount) => {
+                  onDepositComplete(depositedAmount);
+                  if (depositAndPredict) submitTrade(depositedAmount);
+                }}
               />
             )}
             {step === "amount" && (
@@ -1112,19 +1124,15 @@ export default function TradeFlowModal({
                     ref={confirmButtonRef}
                     data-custom-click-sound={useMarketSheetMotion && amountValid ? "" : undefined}
                     type="button"
-                    disabled={!amountValid && !needsDeposit}
-                    onClick={() => {
-                      if (needsDeposit) goTo("deposit");
-                      else if (light) submitTrade();
-                      else goTo("confirm");
-                    }}
+                    disabled={!canContinue}
+                    onClick={advanceFromAmount}
                     className={`flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,colors] duration-150 ease-out active:scale-[0.94] disabled:active:scale-100 ${
                       light
                         ? "bg-black text-white hover:bg-black/90 disabled:bg-black/[0.06] disabled:text-black/30"
                         : "bg-white text-black hover:bg-white/90 disabled:bg-white/[0.08] disabled:text-white/40"
                     }`}
                   >
-                    {needsDeposit ? depositButtonLabel : amountValid
+                    {needsDeposit ? (depositAndPredict ? "Add money & predict" : depositButtonLabel) : amountValid
                       ? light
                         ? "Confirm"
                         : "Continue"
@@ -1186,7 +1194,7 @@ export default function TradeFlowModal({
                 >
                   <SlideToConfirm
                     label="Slide to Confirm"
-                    onConfirm={submitTrade}
+                    onConfirm={() => submitTrade()}
                     tone={light ? "light" : "dark"}
                   />
                 </div>
@@ -1196,11 +1204,11 @@ export default function TradeFlowModal({
             {step === "success" && completed && (
               <PositionSuccess
                 light={light}
-                title="You predicted!"
+                title={depositAndPredict ? "You predicted" : "You predicted!"}
                 cost={formatUsdCents(completed.trade.amountUsd)}
                 detailLabel="Chance"
                 detail={`${Math.round(completed.trade.price * 100)}%`}
-                payout={formatUsdCents(toWin)}
+                payout={formatUsdCents(completed.position.shares)}
                 onClose={closeSheet}
                 onShare={() => void nativeShare()}
                 shareNote={useMarketSheetMotion ? undefined : "Share and earn 30% of trading fees"}
@@ -1266,7 +1274,7 @@ export default function TradeFlowModal({
             )}
           </SheetPager>
         </div>
-        {confirmOrigin && <SheetButtonLoader origin={confirmOrigin} label="Confirming prediction" />}
+        {confirmation && <SheetButtonLoader origin={confirmation.origin} label="Confirming prediction" />}
       </motion.div>
       <style>{`
         @keyframes trade-win-pop {
