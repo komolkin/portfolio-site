@@ -90,7 +90,7 @@ import {
 import MatchScoreboard from "./MatchScoreboard";
 import { EVENT_OUTCOME_MARKETS, MARKETS, MATCH_RESULT_MARKETS, POSITION_MARKETS, marketOutcomeLabel, type Market, type Topic } from "./markets";
 import MarketResolution from "./MarketResolution";
-import PositionResultRow, { type PositionResultAmounts } from "./PositionResultRow";
+import { CashOutResultRow, type PositionResultAmounts } from "./PositionResultRow";
 import CategoryEmptyArtwork from "./CategoryEmptyArtwork";
 import { matchesInterests, type Interest } from "./onboardingTopics";
 import {
@@ -783,6 +783,7 @@ export function MarketCard({
   onCommitTrade,
   onToggleCombo,
   onCashOut,
+  onShareFeedback,
 }: {
   market: Market;
   breakingNews?: Market["breakingNews"];
@@ -794,6 +795,7 @@ export function MarketCard({
   onCommitTrade: (market: Market, outcome: Outcome, amount: number) => void;
   onToggleCombo: (market: Market, outcome: Outcome) => void;
   onCashOut: (position: PlacedPosition) => void;
+  onShareFeedback: (message: string) => void;
 }) {
   const { market: rightMarket, outcome: rightOutcome } = resolveFeedOutcome(market, "No");
   const rightPercent = rightOutcome === "Yes" ? rightMarket.yesPercent : 100 - market.yesPercent;
@@ -818,8 +820,12 @@ export function MarketCard({
       : "red";
   const chrome = immersive;
   const cashOutSummary = cashOutResult && (
-    <div className={`col-span-full rounded-[18px] px-4 py-3 ${chrome ? "bg-white/10 text-white backdrop-blur-md" : "bg-black/[0.05] text-black"}`}>
-      <PositionResultRow label="Cashed out" amounts={cashOutResult} immersive={chrome} />
+    <div className="col-span-full">
+      <CashOutResultRow
+        amounts={cashOutResult}
+        immersive={chrome}
+        share={{ marketTitle: market.match?.title ?? market.question, notify: onShareFeedback }}
+      />
     </div>
   );
   const x = useMotionValue(0);
@@ -2892,6 +2898,8 @@ export default function MainFeed({
       pick={openMarketScreen.pick}
       topPredictions={<RankedMarketPositions market={openMarket} onOpenProfile={openPredictorProfile} />}
       activePositions={getActivePositions(openMarket)}
+      cashOutResult={isSignedIn ? cashOutResults.get(openMarket.id) : undefined}
+      onShareFeedback={showFeedToast}
       onBack={closeMarketPage}
       onTrade={(option: MarketScreenOption) => {
         const selection = resolveMarketOption(openMarket, option);
@@ -3024,6 +3032,7 @@ export default function MainFeed({
         onCommitTrade={openTrade}
         onToggleCombo={toggleCombo}
         onCashOut={openCashOut}
+        onShareFeedback={showFeedToast}
       />
     </motion.div>
   );

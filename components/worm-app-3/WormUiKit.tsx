@@ -247,6 +247,7 @@ export default function WormUiKit() {
                   comboOutcomes={new Set(picks.filter(({ groupId }) => groupId === activeMarket.id).map(({ id }) => id))}
                   activePositions={position ? [position] : []}
                   cashOutResult={cashOutResult}
+                  onShareFeedback={showToast}
                   onOpenMarket={showMarket}
                   socialActions={{
                     onOpenProfile: ({ name }) => showToast(`${name}’s profile`),

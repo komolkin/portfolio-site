@@ -27,6 +27,7 @@ import {
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import MarketResolution from "./MarketResolution";
+import { CashOutResultRow, type PositionResultAmounts } from "./PositionResultRow";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
@@ -682,6 +683,8 @@ export default function MarketScreen({
   market,
   pick,
   activePositions,
+  cashOutResult,
+  onShareFeedback,
   covered = false,
   bookmarked = false,
   onToggleBookmark,
@@ -695,6 +698,8 @@ export default function MarketScreen({
   market: MarketScreenMarket;
   pick: MarketScreenPick;
   activePositions: ActivePosition[];
+  cashOutResult?: PositionResultAmounts;
+  onShareFeedback?: (message: string) => void;
   covered?: boolean;
   bookmarked?: boolean;
   onToggleBookmark?: () => void;
@@ -880,6 +885,14 @@ export default function MarketScreen({
 
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
+  const cashOutSummary = cashOutResult && (
+    <CashOutResultRow
+      amounts={cashOutResult}
+      share={onShareFeedback ? { marketTitle: pick.title, notify: onShareFeedback } : undefined}
+    />
+  );
+  const showCashOutAboveOptions = Boolean(cashOutSummary) && !hasPosition;
+  const optionsMargin = showCashOutAboveOptions ? "mt-2.5" : "mt-6";
   const hasBinaryNoPosition = activePositions.some(({ position }) => position.marketId === pick.id && position.outcome === "No");
   const homeOption = pick.match && pick.options.find(({ label }) => label === pick.match?.home.name);
   const awayOption = pick.match && pick.options.find(({ label }) => label === pick.match?.away.name);
@@ -1251,7 +1264,7 @@ export default function MarketScreen({
             <MarketResolution outcome={pick.resolvedOutcome} position={activePositions[0]?.position} />
           </div>
         )}
-        {!pick.resolvedOutcome && activePositions.map(({ position, currentPercent, stickerReady }) => (
+        {!pick.resolvedOutcome && activePositions.map(({ position, currentPercent, stickerReady }, index) => (
           <PositionFooter
             key={position.marketId}
             position={position}
@@ -1260,13 +1273,17 @@ export default function MarketScreen({
             stickerReady={stickerReady}
             className="mt-5"
             onCashOut={() => onCashOut(position)}
+            beforeActions={index === activePositions.length - 1 ? cashOutSummary : undefined}
             onAdjust={(delta) =>
               onAdjustPosition?.(position.marketId, delta) ?? 0
             }
           />
         ))}
+        {cashOutSummary && (!hasPosition || pick.resolvedOutcome) && (
+          <div className={pick.resolvedOutcome ? "mt-3" : "mt-6"}>{cashOutSummary}</div>
+        )}
         {pick.resolvedOutcome || (hasPosition && !pick.match && pick.options.length <= 2) ? null : isLive ? (
-          <div className="mt-6 flex flex-col gap-2">
+          <div className={`${optionsMargin} flex flex-col gap-2`}>
             {pick.options.map((option) => (
               <div key={option.id} className="flex items-center gap-3">
                 <Emblem
@@ -1299,7 +1316,7 @@ export default function MarketScreen({
             ))}
           </div>
         ) : pick.options.length === 2 && !pick.match ? (
-          <div className="mt-6 grid grid-cols-2 gap-2.5">
+          <div className={`${optionsMargin} grid grid-cols-2 gap-2.5`}>
             {pick.options.map((option) => (
               <button
                 key={option.id}
@@ -1315,7 +1332,7 @@ export default function MarketScreen({
             ))}
           </div>
         ) : (
-          <div className="mt-6 flex flex-col gap-2">
+          <div className={`${optionsMargin} flex flex-col gap-2`}>
             {pick.options.map((option) => (
               <button
                 key={option.id}
