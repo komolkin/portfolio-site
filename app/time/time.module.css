@@ -164,6 +164,40 @@
   line-height: 1.2;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .page > header,
+  .headline,
+  .subtitle,
+  .choice,
+  .actions {
+    animation: appear 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .headline {
+    animation-delay: 40ms;
+  }
+
+  .subtitle {
+    animation-delay: 90ms;
+  }
+
+  .actions {
+    animation-delay: 340ms;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .choiceBody {
     transition: none;
