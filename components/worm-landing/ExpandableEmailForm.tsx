@@ -63,9 +63,13 @@ export default function ExpandableEmailForm({
   label,
   submitLabel = "Submit email",
   collapsedWidth = 180,
+  expandedWidth,
+  formHeight,
+  backButtonSize,
   triggerClassName,
   triggerDisabled = false,
   submitClassName,
+  inputClassName,
   onSubmit,
   onCollapse,
   defaultEmail,
@@ -76,10 +80,14 @@ export default function ExpandableEmailForm({
 }: {
   label: string;
   submitLabel?: string;
-  collapsedWidth?: number;
+  collapsedWidth?: number | string;
+  expandedWidth?: string;
+  formHeight?: number | string;
+  backButtonSize?: string;
   triggerClassName?: string;
   triggerDisabled?: boolean;
   submitClassName?: string;
+  inputClassName?: string;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onCollapse?: () => void;
   defaultEmail?: string;
@@ -95,6 +103,7 @@ export default function ExpandableEmailForm({
   const useAquaTrigger = triggerClassName === undefined;
   const submitButtonProps = { type: "submit", disabled: submitting, "aria-label": submitLabel } as const;
   const submitButtonIcon = submitting ? <Spinner /> : <ArrowRight />;
+  const backButtonSpace = backButtonSize ? `calc(${backButtonSize} + 10px)` : "50px";
 
   if (triggerDisabled && expanded) {
     setExpanded(false);
@@ -111,10 +120,13 @@ export default function ExpandableEmailForm({
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-[420px] items-center justify-center">
+      <div
+        className="mx-auto flex w-full max-w-[420px] items-center justify-center"
+        style={expandedWidth ? { maxWidth: `calc(${expandedWidth} + ${backButtonSpace})` } : undefined}
+      >
         <div
-          className={`relative flex shrink-0 items-center transition-[width,opacity] duration-500 motion-reduce:transition-none ${expanded ? "w-[50px] opacity-100" : "pointer-events-none w-0 opacity-0"}`}
-          style={{ transitionTimingFunction: EASE_OUT }}
+          className={`relative flex shrink-0 items-center transition-[width,opacity] duration-500 motion-reduce:transition-none ${expanded ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          style={{ transitionTimingFunction: EASE_OUT, width: expanded ? backButtonSpace : 0 }}
         >
           <button
             type="button"
@@ -127,6 +139,7 @@ export default function ExpandableEmailForm({
               onCollapse?.();
             }}
             className="absolute left-0 flex size-10 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[#141416] hover:bg-[#efefef] active:scale-95 motion-reduce:active:scale-100"
+            style={{ width: backButtonSize, height: backButtonSize }}
           >
             <ChevronLeft />
           </button>
@@ -139,7 +152,8 @@ export default function ExpandableEmailForm({
           className={`relative isolate flex h-[52px] min-w-0 items-center overflow-hidden rounded-full pb-px transition-[width,background-color,border-color,box-shadow,transform] duration-700 motion-reduce:transition-none ${expanded ? "w-[min(320px,calc(100vw-6.5rem))] cursor-text border border-black/[0.08] bg-white shadow-[0_8px_28px_-12px_rgba(20,20,22,0.18)] focus-within:ring-1 focus-within:ring-black/25" : ""} ${!expanded && !triggerDisabled ? "hover:opacity-90 active:scale-[0.97] active:duration-150 motion-reduce:active:scale-100" : ""}`}
           style={{
             transitionTimingFunction: EASE_OUT,
-            ...(expanded ? undefined : { width: collapsedWidth }),
+            height: formHeight,
+            width: expanded ? expandedWidth : collapsedWidth,
             ...(!expanded && useAquaTrigger ? aquaSurfaceStyle("secondary") : undefined),
           }}
         >
@@ -150,7 +164,7 @@ export default function ExpandableEmailForm({
             disabled={expanded || triggerDisabled}
             aria-hidden={expanded}
             onClick={() => setExpanded(true)}
-            className={`absolute inset-0 z-[2] flex items-center justify-center transition-opacity ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${triggerClassName ?? "text-[17px] font-medium tracking-[-0.015em]"} ${expanded ? "pointer-events-none opacity-0 duration-200" : "opacity-100 delay-300 duration-500"}`}
+            className={`absolute inset-0 z-[2] flex items-center justify-center rounded-full transition-opacity ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${triggerClassName ?? "text-[17px] font-medium tracking-[-0.015em]"} ${expanded ? "pointer-events-none opacity-0 duration-200" : "opacity-100 delay-300 duration-500"}`}
           >
             {label}
           </button>
@@ -166,7 +180,7 @@ export default function ExpandableEmailForm({
             placeholder="Enter your email"
             aria-label="Email"
             aria-hidden={!expanded}
-            className={`relative z-[2] h-full w-full min-w-0 appearance-none rounded-full bg-transparent pl-4 pr-12 text-[16px] text-[#141416] outline-none placeholder:text-[#8a8882] transition-opacity ease-out sm:pl-5 sm:text-[15px] ${expanded ? "opacity-100 delay-200 duration-500" : "pointer-events-none opacity-0 duration-300"}`}
+            className={`relative z-[2] h-full w-full min-w-0 appearance-none rounded-full bg-transparent text-[#141416] outline-none placeholder:text-[#8a8882] transition-opacity ease-out ${inputClassName ?? "pl-4 pr-12 text-[16px] sm:pl-5 sm:text-[15px]"} ${expanded ? "opacity-100 delay-200 duration-500" : "pointer-events-none opacity-0 duration-300"}`}
           />
           {expanded && (submitClassName ? (
             <button {...submitButtonProps} className={`absolute right-1.5 z-[2] ${submitClassName}`}>

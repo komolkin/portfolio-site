@@ -18,6 +18,7 @@ const DONE_EVENT = "worm-waitlist-done";
 const LAYOUT_REVEAL_HEIGHT = 112;
 
 const LAYOUT_OPTIONS = [
+  { value: "inline-box", label: "Inline box" },
   { value: "chrome-box", label: "Chrome box" },
   { value: "parachute", label: "Parachute" },
 ] as const;
@@ -94,7 +95,7 @@ function WaitlistSuccess() {
   );
 }
 
-function EarlyAccessForm({ onDone }: { onDone: () => void }) {
+function EarlyAccessForm({ onDone, large }: { onDone: () => void; large: boolean }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,8 +131,13 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
   return (
     <ExpandableEmailForm
       label="Get Early Access"
-      triggerClassName="bg-black text-[17px] font-medium tracking-[-0.015em] text-white"
-      submitClassName="grid size-9 place-items-center rounded-full bg-black text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-40"
+      collapsedWidth={large ? "clamp(180px, 17.9vw, 304px)" : undefined}
+      expandedWidth={large ? "min(clamp(320px, 34vw, 560px), calc(100vw - 6.5rem))" : undefined}
+      formHeight={large ? "var(--inline-signup-height)" : undefined}
+      backButtonSize={large ? "var(--inline-signup-button-size)" : undefined}
+      inputClassName={large ? "pl-5 pr-[calc(var(--inline-signup-height)-0.25rem)] text-[17px] sm:pl-[clamp(22px,2vw,34px)] sm:text-[clamp(20px,1.875vw,30px)]" : undefined}
+      triggerClassName={`font-medium tracking-[-0.015em] ${large ? "bg-[#efefef] text-[clamp(17px,1.65vw,28px)] text-black hover:bg-[#e5e5e5] focus-visible:!outline-black" : "bg-black text-[17px] text-white"}`}
+      submitClassName={`grid place-items-center rounded-full bg-black text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-40 ${large ? "size-[var(--inline-signup-button-size)] [&>svg]:size-[clamp(1rem,1.4vw,1.5rem)]" : "size-9"}`}
       noValidate
       submitting={submitting}
       onSubmit={(event) => void onSubmit(event)}
@@ -149,7 +155,10 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
 export function WormWaitlist() {
   const [done, setDone] = useState(false);
   const [layout, setLayout] = useState<WaitlistLayout>(LAYOUT_OPTIONS[0].value);
-  const showChromeBox = layout === "chrome-box";
+  const showInlineBox = layout === "inline-box";
+  const showStackedBox = layout === "chrome-box";
+  const activeLayoutIndex = LAYOUT_OPTIONS.findIndex(({ value }) => value === layout);
+  const mainSpacing = done ? "pb-16" : showInlineBox ? styles.inlineMain : showStackedBox ? styles.chromeHero : "pb-16";
 
   useEffect(() => {
     setDone(readDoneFromStorage());
@@ -168,19 +177,20 @@ export function WormWaitlist() {
       }}
       onPointerLeave={({ currentTarget }) => currentTarget.removeAttribute("data-layout-hover")}
     >
-      {showChromeBox ? null : (
+      {layout === "parachute" ? (
         <div className="pointer-events-none absolute inset-0 z-[40] overflow-hidden">
           <DvdParachute chromeCrate />
         </div>
-      )}
+      ) : null}
       <div
         role="radiogroup"
         aria-label="Waitlist layout"
-        className={`absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid -translate-x-1/2 grid-cols-2 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
+        className={`absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid -translate-x-1/2 grid-cols-3 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${layout === LAYOUT_OPTIONS[0].value ? "translate-x-0" : "translate-x-full"}`}
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ transform: `translateX(${activeLayoutIndex * 100}%)` }}
         />
         {LAYOUT_OPTIONS.map(({ value, label }) => (
           <label key={value} className="relative cursor-pointer">
@@ -207,8 +217,8 @@ export function WormWaitlist() {
           }}
         />
 
-        <main className={`relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pt-8 text-center sm:px-8 ${showChromeBox && !done ? styles.chromeHero : "pb-16"}`}>
-          <div className="mx-auto w-full max-w-[760px]">
+        <main className={`relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pt-8 text-center sm:px-8 ${mainSpacing}`}>
+          <div className={`mx-auto w-full ${showInlineBox && !done ? "" : "max-w-[760px]"}`}>
             <AnimatePresence mode="wait" initial={false}>
               {!done ? (
                 <motion.div
@@ -218,21 +228,28 @@ export function WormWaitlist() {
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <div className={showChromeBox ? "mx-auto mb-8 max-w-[640px] sm:mb-10" : "mb-10 sm:mb-12"}>
-                    {showChromeBox ? (
-                      <>
-                        <ChromeCrateModel standalone />
-                        <h1 className="text-balance text-[clamp(38px,6vw,64px)] font-medium leading-[0.98] tracking-[-0.045em] text-black">
-                          Social prediction
-                        </h1>
-                      </>
-                    ) : (
-                      <h1 className="text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em] text-black">
-                        what if your opinions were <span className="sm:whitespace-nowrap">worth something?</span>
+                  {showInlineBox ? (
+                    <div className={styles.inlineHero}>
+                      <h1 className={`font-medium leading-[0.98] tracking-[-0.045em] text-black ${styles.inlineTitle}`}>
+                        <span>Social</span>{" "}<span>prediction</span>
                       </h1>
-                    )}
-                  </div>
-                  <EarlyAccessForm onDone={() => setDone(true)} />
+                      <div className={styles.inlineCube}>
+                        <ChromeCrateModel standalone />
+                      </div>
+                    </div>
+                  ) : showStackedBox ? (
+                    <div className="mx-auto mb-8 max-w-[640px] sm:mb-10">
+                      <ChromeCrateModel standalone />
+                      <h1 className="text-balance text-[clamp(38px,6vw,64px)] font-medium leading-[0.98] tracking-[-0.045em] text-black">
+                        Social prediction
+                      </h1>
+                    </div>
+                  ) : (
+                    <h1 className="mb-10 text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em] text-black sm:mb-12">
+                      what if your opinions were <span className="sm:whitespace-nowrap">worth something?</span>
+                    </h1>
+                  )}
+                  <EarlyAccessForm large={showInlineBox} onDone={() => setDone(true)} />
                 </motion.div>
               ) : (
                 <motion.div
