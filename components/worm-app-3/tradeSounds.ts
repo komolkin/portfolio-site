@@ -1,4 +1,4 @@
-import { playPreset, type Preset } from "@/lib/sfx";
+import { createSampleSound, playPreset, type Preset } from "@/lib/sfx";
 
 // Bencho's Web Audio sound presets: https://bencho.dev/sounds/press-count
 const PRESS_COUNT: Preset = {
@@ -29,3 +29,7 @@ const TILL: Preset = {
 
 export const playTradeConfirm = () => playPreset(PRESS_COUNT);
 export const playTradeSuccess = () => playPreset(TILL);
+
+// Vintage cash register, Tompalompa (CC0), distributed as MP3 by Slap Alert.
+// https://freesound.org/people/Tompalompa/sounds/475915/
+export const cashOutSound = createSampleSound("/worm-app-3/sounds/cash-register.mp3", 0.65);

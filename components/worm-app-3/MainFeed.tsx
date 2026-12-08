@@ -20,6 +20,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
@@ -62,6 +63,8 @@ import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
 import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
+import CashOutToast, { useCashOutToast } from "./CashOutToast";
+import { cashOutSound } from "./tradeSounds";
 import type { WormAppIcon } from "./appIcons";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
@@ -2176,7 +2179,7 @@ function BottomNav({
         onClick={onOpenPositions}
         className={item}
       >
-        <span className="flex h-9 min-w-9 items-center justify-center rounded-[8px] bg-black/[0.06] px-2.5 text-[16px] font-semibold tabular-nums text-black">
+        <span data-cash-out-destination className="flex h-9 min-w-9 items-center justify-center rounded-[8px] bg-black/[0.06] px-2.5 text-[16px] font-semibold tabular-nums text-black">
           {positionCount}
         </span>
       </button>
@@ -2222,6 +2225,7 @@ export function BottomChrome({
   shakeKey = 0,
   elevated = false,
   pushedBack = false,
+  cashOutToast,
 }: {
   activeTab: FeedTab;
   picks: ComboSheetPick[];
@@ -2233,6 +2237,7 @@ export function BottomChrome({
   /** Sit above MarketScreen; keep combo chip, hide feed tab bar. */
   elevated?: boolean;
   pushedBack?: boolean;
+  cashOutToast?: ReactNode;
 }) {
   return (
     <motion.div
@@ -2259,6 +2264,7 @@ export function BottomChrome({
         <i />
         <i />
       </motion.div>
+      {cashOutToast}
       <div className="pointer-events-auto relative z-[1] flex flex-col items-center gap-3 px-5 pb-1">
         <div>
           <AnimatePresence initial={false}>
@@ -2334,6 +2340,8 @@ export default function MainFeed({
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
   const { message: feedToast, showToast: showFeedToast } = useTopToast();
+  const { notice: cashOutNotice, showCashOut } = useCashOutToast();
+  const pendingCashOutPayout = useRef<number | null>(null);
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
@@ -2669,6 +2677,7 @@ export default function MainFeed({
     if (positionsRef.current[position.marketId] !== position) return false;
     const { soldStake, remainingStake, payout, valid } = cashOutAmounts(cashOutQuote, percent);
     if (!valid) return false;
+    cashOutSound.preload();
 
     const remaining = { ...positionsRef.current };
     if (remainingStake > 0) remaining[position.marketId] = { ...position, stake: remainingStake };
@@ -2703,9 +2712,15 @@ export default function MainFeed({
       amount: payout,
       partial: remainingStake > 0,
     });
+    pendingCashOutPayout.current = payout;
     closeCashOut();
-    showFeedToast("Cashed out");
     return true;
+  }
+
+  function showCashOutAfterClose() {
+    const payout = pendingCashOutPayout.current;
+    pendingCashOutPayout.current = null;
+    if (payout !== null) showCashOut(payout);
   }
 
   const positionsRef = useRef(positions);
@@ -3181,6 +3196,7 @@ export default function MainFeed({
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
         pushedBack={Boolean(publicProfile && !activityMarket && !openMarket && !profileFollowList) && !reducedMotion}
+        cashOutToast={!marketStoryDialog && <CashOutToast notice={cashOutNotice} className="absolute inset-x-0 bottom-full z-[2] pb-1" />}
       />
 
       <SendWalletSheet
@@ -3296,13 +3312,14 @@ export default function MainFeed({
             {marketSheet}
           </AnimatePresence>
           <TopToast message={feedToast} />
+          <CashOutToast notice={cashOutNotice} className="absolute inset-x-0 bottom-[max(28px,env(safe-area-inset-bottom,0px))] z-[60]" />
         </>,
         marketStoryDialog,
       )}
 
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
       {depositSource === "market" && marketStoryDialog ? createPortal(depositSheet, marketStoryDialog) : depositSheet}
-      <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onConfirm={confirmCashOut} />
+      <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onClosed={showCashOutAfterClose} onConfirm={confirmCashOut} />
       {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
   );

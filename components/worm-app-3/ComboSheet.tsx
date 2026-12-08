@@ -521,12 +521,11 @@ export function ComboSheet({
                         <button
                           key={value}
                           type="button"
-                          aria-pressed={stake === value}
                           onClick={() => {
                             hapticTap();
                             setAmountDigits(String(value));
                           }}
-                          className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08] aria-pressed:bg-black aria-pressed:text-white"
+                          className="h-10 rounded-full bg-black/[0.05] text-[13px] font-semibold text-black transition-colors hover:bg-black/[0.08]"
                         >
                           ${value}
                         </button>

@@ -61,10 +61,11 @@ export default function ProfileFollowSheet({
   );
 }
 
-export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false }: {
+export function ProfileListSheet({ open, title, onClose, onClosed, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  onClosed?: () => void;
   children: ReactNode;
   fadeOnScroll?: boolean;
   swipeToDismiss?: boolean;
@@ -174,7 +175,10 @@ export function ProfileListSheet({ open, title, onClose, children, fadeOnScroll 
       className="worm-app-3-device fixed inset-0 m-auto h-full max-h-none w-full max-w-none overflow-clip border-0 bg-transparent p-0 text-black backdrop:bg-transparent"
     >
       <AnimatePresence onExitComplete={() => {
-        if (!open) dialogRef.current?.close();
+        const dialog = dialogRef.current;
+        if (open || !dialog?.open) return;
+        dialog.close();
+        onClosed?.();
       }}>
         {open && (
           <motion.div

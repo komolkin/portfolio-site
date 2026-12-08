@@ -104,13 +104,14 @@ function CashOutAmount({ quote, onConfirm }: {
   );
 }
 
-export default function CashOutSheet({ quote, onClose, onConfirm }: {
+export default function CashOutSheet({ quote, onClose, onClosed, onConfirm }: {
   quote: CashOutQuote | null;
   onClose: () => void;
+  onClosed?: () => void;
   onConfirm: (percent: number) => boolean;
 }) {
   return (
-    <ProfileListSheet open={quote !== null} title="Cash out" onClose={onClose} fitContent>
+    <ProfileListSheet open={quote !== null} title="Cash out" onClose={onClose} onClosed={onClosed} fitContent>
       {quote && <CashOutAmount quote={quote} onConfirm={onConfirm} />}
     </ProfileListSheet>
   );

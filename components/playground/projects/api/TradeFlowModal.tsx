@@ -1091,7 +1091,6 @@ export default function TradeFlowModal({
                         <button
                           key={value}
                           type="button"
-                          aria-pressed={canDraftBeforeDeposit ? amount === value : undefined}
                           onClick={() => {
                             hapticTap();
                             setAmountDigits(String(Math.min(value, inputCap)));
@@ -1099,7 +1098,7 @@ export default function TradeFlowModal({
                           }}
                           className={`h-10 rounded-full text-[13px] font-semibold transition-colors ${
                             light
-                              ? "bg-black/[0.05] text-black hover:bg-black/[0.08] aria-pressed:bg-black aria-pressed:text-white"
+                              ? "bg-black/[0.05] text-black hover:bg-black/[0.08]"
                               : "bg-white/[0.08] text-white hover:bg-white/[0.12]"
                           }`}
                         >

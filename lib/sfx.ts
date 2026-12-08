@@ -137,6 +137,53 @@ function isRunning(c: AudioContext) {
   return c.state === "running";
 }
 
+export function createSampleSound(url: string, volume: number) {
+  let sample: Promise<AudioBuffer> | undefined;
+
+  function load(context: AudioContext) {
+    sample ??= fetch(url)
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not load sound.");
+        return response.arrayBuffer();
+      })
+      .then((bytes) => context.decodeAudioData(bytes))
+      .catch((error: unknown) => {
+        sample = undefined;
+        throw error;
+      });
+    return sample;
+  }
+
+  return {
+    preload() {
+      if (!canPlay()) return;
+      unlock();
+      const context = getCtx();
+      if (context) void load(context).catch(() => undefined);
+    },
+    async play() {
+      if (!canPlay()) return;
+      try {
+        const context = await runningCtx();
+        if (!context) return;
+        const buffer = await load(context);
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        gain.gain.value = volume;
+        source.buffer = buffer;
+        source.connect(gain).connect(context.destination);
+        source.onended = () => {
+          source.disconnect();
+          gain.disconnect();
+        };
+        source.start();
+      } catch {
+        // Audio can be blocked without affecting the UI.
+      }
+    },
+  };
+}
+
 function noiseBuffer(c: AudioContext) {
   if (noise) return noise;
   const n = Math.max(1, Math.round(c.sampleRate * 0.005));
