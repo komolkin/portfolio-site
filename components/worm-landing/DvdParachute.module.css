@@ -9,6 +9,13 @@
   display: block;
   width: calc(146px * var(--model-scale));
   height: calc(166px * var(--model-scale));
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+.modelFrame[data-model="ready"],
+.modelFrame[data-model="fallback"] {
+  opacity: 1;
 }
 
 .renderCanvas {
@@ -171,6 +178,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .modelFrame { transition: none; }
+
   .rig,
   .assembly,
   .crate { animation: none; }

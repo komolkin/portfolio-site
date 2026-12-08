@@ -10,25 +10,25 @@ const crateFaces = ["front", "right", "back", "left", "top", "bottom"] as const;
 
 function WoodenAirdrop({ reducedMotion }: { reducedMotion: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [modelReady, setModelReady] = useState(false);
+  const [model, setModel] = useState<"loading" | "ready" | "fallback">("loading");
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let active = true;
     let dispose: (() => void) | undefined;
-    setModelReady(false);
+    setModel("loading");
 
     void import("./realisticParachute").then(({ mountRealisticParachute }) => {
       if (!active) return;
       dispose = mountRealisticParachute(canvas, reducedMotion, () => {
         dispose?.();
         dispose = undefined;
-        if (active) setModelReady(false);
+        if (active) setModel("fallback");
       });
-      setModelReady(true);
+      setModel("ready");
     }).catch(() => {
-      // The CSS model remains visible if WebGL is unavailable.
+      if (active) setModel("fallback");
     });
 
     return () => {
@@ -38,9 +38,9 @@ function WoodenAirdrop({ reducedMotion }: { reducedMotion: boolean }) {
   }, [reducedMotion]);
 
   return (
-    <span className={styles.modelFrame}>
-      <canvas ref={canvasRef} className={styles.renderCanvas} data-ready={modelReady} />
-      {!modelReady && (
+    <span className={styles.modelFrame} data-model={model}>
+      <canvas ref={canvasRef} className={styles.renderCanvas} data-ready={model === "ready"} />
+      {model === "fallback" && (
         <span className={styles.perspective}>
           <span className={styles.assembly}>
             {suspensionLines.map((style) => <span key={style.transform} className={styles.rope} style={style} />)}
