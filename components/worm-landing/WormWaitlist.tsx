@@ -12,6 +12,7 @@ import ExpandableEmailForm from "@/components/worm-landing/ExpandableEmailForm";
 import ChromeCrateModel from "@/components/worm-landing/ChromeCrateModel";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
+import { allo } from "@/lib/fonts";
 
 const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
@@ -245,7 +246,7 @@ export function WormWaitlist() {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[80] bg-[#f6f5f2] text-[#141416]">
+    <div className={`fixed inset-0 z-[80] bg-white text-[#141416] ${allo.className}`}>
       {showChromeBox ? null : (
         <div className="pointer-events-none absolute inset-0 z-[40] overflow-hidden">
           <DvdParachute chromeCrate />
