@@ -3,24 +3,15 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   useEffect,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
-import AquaButton, {
-  AquaChrome,
-  aquaSurfaceStyle,
-} from "@/components/worm-app/AquaButton";
+import ExpandableEmailForm from "@/components/worm-landing/ExpandableEmailForm";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
 
 const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
-const EASE_OUT = "cubic-bezier(0.22,1,0.36,1)";
-
-function cn(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(" ");
-}
 
 function readDoneFromStorage() {
   try {
@@ -50,34 +41,6 @@ function clearDoneFromStorage() {
   }
 }
 
-function ChevronLeft() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden>
-      <path
-        d="M12.5 5.5L8 10l4.5 4.5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ArrowRight() {
-  return (
-    <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" aria-hidden>
-      <path
-        d="M3.5 8h9M8.5 4l4 4-4 4"
-        stroke="currentColor"
-        strokeWidth="2.25"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function CheckMark() {
   return (
     <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" aria-hidden>
@@ -87,32 +50,6 @@ function CheckMark() {
         strokeWidth="2.25"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function Spinner() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="h-4 w-4 animate-spin"
-      fill="none"
-      aria-hidden
-    >
-      <circle
-        cx="8"
-        cy="8"
-        r="6"
-        stroke="currentColor"
-        strokeOpacity="0.25"
-        strokeWidth="2"
-      />
-      <path
-        d="M14 8a6 6 0 0 0-6-6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
       />
     </svg>
   );
@@ -147,33 +84,22 @@ function WaitlistSuccess() {
 }
 
 function EarlyAccessForm({ onDone }: { onDone: () => void }) {
-  const [expanded, setExpanded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!expanded) return;
-    const id = window.requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, [expanded]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    const email = (
-      e.currentTarget.elements.namedItem("email") as HTMLInputElement
-    ).value.trim();
+    const input = e.currentTarget.elements.namedItem("email") as HTMLInputElement;
+    const email = input.value.trim();
     if (!email) {
       setError("Enter your email.");
-      inputRef.current?.focus();
+      input.focus();
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError("Enter a valid email.");
-      inputRef.current?.focus();
+      input.focus();
       return;
     }
 
@@ -191,111 +117,19 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative flex w-full max-w-[400px] items-center justify-center">
-        <div className="relative">
-          <button
-            type="button"
-            disabled={!expanded || submitting}
-            aria-label="Back"
-            tabIndex={expanded ? 0 : -1}
-            onClick={() => {
-              setExpanded(false);
-              setError(null);
-              inputRef.current?.blur();
-            }}
-            className={cn(
-              "absolute right-[calc(100%+10px)] top-1/2 z-[2] flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[#141416] transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#efefef] active:scale-95 disabled:cursor-default motion-reduce:transition-none motion-reduce:active:scale-100",
-              expanded
-                ? "scale-100 opacity-100"
-                : "pointer-events-none scale-75 opacity-0",
-            )}
-          >
-            <ChevronLeft />
-          </button>
-
-          <form
-            noValidate
-            onSubmit={(e) => void onSubmit(e)}
-            aria-label="Get Early Access"
-            className={cn(
-              "relative isolate flex h-[52px] items-center overflow-hidden rounded-full pb-px transition-[width,background-color,border-color,box-shadow,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-              expanded
-                ? "w-[min(320px,calc(100vw-6.5rem))] cursor-text border border-black/[0.08] bg-white shadow-[0_8px_28px_-12px_rgba(20,20,22,0.18)]"
-                : "w-[180px] cursor-pointer hover:opacity-90 active:scale-[0.97] active:duration-150 motion-reduce:active:scale-100",
-            )}
-            style={{
-              transitionTimingFunction: EASE_OUT,
-              ...(expanded ? undefined : aquaSurfaceStyle("secondary")),
-            }}
-          >
-            {!expanded ? <AquaChrome variant="secondary" /> : null}
-
-            <button
-              type="button"
-              disabled={expanded}
-              aria-hidden={expanded}
-              onClick={() => setExpanded(true)}
-              className={cn(
-                "absolute inset-0 z-[2] flex items-center justify-center text-[17px] font-medium tracking-[-0.015em] transition-opacity ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white",
-                expanded
-                  ? "pointer-events-none opacity-0 duration-200"
-                  : "opacity-100 delay-300 duration-500",
-              )}
-              style={
-                expanded
-                  ? undefined
-                  : {
-                      color: "#f5f5f5",
-                      textShadow: "0 1px 1px rgba(0,0,0,0.35)",
-                    }
-              }
-            >
-              Get Early Access
-            </button>
-
-            <input
-              ref={inputRef}
-              id="waitlist-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              disabled={submitting}
-              tabIndex={expanded ? 0 : -1}
-              placeholder="Enter your email"
-              aria-label="Email"
-              aria-hidden={!expanded}
-              className={cn(
-                "relative z-[2] h-full w-full appearance-none rounded-full bg-transparent pl-5 pr-14 text-[15px] text-[#141416] outline-none placeholder:text-[#8a8882] transition-opacity ease-out",
-                expanded
-                  ? "opacity-100 delay-200 duration-500"
-                  : "pointer-events-none opacity-0 duration-300",
-              )}
-            />
-
-            {expanded ? (
-              <AquaButton
-                type="submit"
-                variant="secondary"
-                circle
-                disabled={submitting}
-                aria-label="Submit email"
-                className="absolute right-1.5 z-[2]"
-              >
-                {submitting ? <Spinner /> : <ArrowRight />}
-              </AquaButton>
-            ) : null}
-          </form>
-        </div>
-      </div>
-
+    <ExpandableEmailForm
+      label="Get Early Access"
+      noValidate
+      submitting={submitting}
+      onSubmit={(event) => void onSubmit(event)}
+      onCollapse={() => setError(null)}
+    >
       {error ? (
         <p className="mt-3 text-center text-[13px] text-[#c0392b]" role="alert">
           {error}
         </p>
       ) : null}
-    </div>
+    </ExpandableEmailForm>
   );
 }
 

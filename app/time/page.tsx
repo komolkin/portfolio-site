@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
+import { Instrument_Serif } from "next/font/google";
 import Image from "next/image";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
 import TimePredictionForm from "./TimePredictionForm";
 import styles from "./time.module.css";
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-time-serif",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Who’s TIME’s Person of the Year? — Worm",
@@ -11,26 +19,21 @@ export const metadata: Metadata = {
 
 export default function TimePage() {
   return (
-    <div className={styles.page}>
-      <WormWaitlistHeader showEarlyAccess />
+    <div className={`${styles.page} ${instrumentSerif.variable}`}>
+      <WormWaitlistHeader />
 
-      <main className={styles.layout}>
-        <div className={styles.intro}>
-          <h1>
-            <span>who’s TIME’s</span>
-            <span className={styles.mutedHeadline}>person of</span>
-            <span>the year<span className={styles.questionMark}>?</span></span>
-          </h1>
-          <p>Make your prediction for TIME’s 2026 Person of the Year.</p>
-        </div>
-
-        <section className={styles.cover} aria-label="Choose your Person of the Year">
-          <div className={styles.coverHeader}>
-            <Image src="/time/time.svg" alt="TIME" width={180} height={53} priority />
-            <span>2026</span>
-          </div>
-          <TimePredictionForm />
-        </section>
+      <main className={styles.cover}>
+        <h1 className={`${styles.headline} ${instrumentSerif.className}`} aria-label="Who’s TIME’s Person of the Year?">
+          <span>
+            Who’s <Image src="/time/time.svg" alt="" width={71} height={21} className={styles.headlineLogo} priority />’s
+          </span>
+          <span>Person of the Year?</span>
+        </h1>
+        <p className={styles.subtitle}>
+          <span>Make your prediction for free before Dec 10.</span>{" "}
+          <span>Call it right, get rewarded when the <a href="/waitlist">worm app</a> launches.</span>
+        </p>
+        <TimePredictionForm />
       </main>
     </div>
   );
