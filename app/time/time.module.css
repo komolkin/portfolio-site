@@ -194,6 +194,20 @@
   .actions {
     animation-delay: 340ms;
   }
+
+  .saved {
+    animation: fadeIn 320ms ease-out;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes appear {
