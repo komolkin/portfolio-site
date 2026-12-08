@@ -3,24 +3,14 @@
 import Image from "next/image";
 import { motion, useIsPresent, useReducedMotion } from "framer-motion";
 import { useId, useLayoutEffect, useRef, type ReactNode, type Ref, type RefObject } from "react";
+import { BROWSE_CATEGORIES, categoryIcon, type BrowseCategory } from "./browseCategories";
 import { ComboPickEmblem, comboMultiplier } from "./ComboSheet";
 import { MARKETS, type Market } from "./markets";
 import { leaguesForCategory, marketSport, type SportLeague } from "./sports";
 
+export { BROWSE_CATEGORIES, categoryIcon, type BrowseCategory } from "./browseCategories";
+
 export const CATEGORY_TRANSITION = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as const;
-
-export const BROWSE_CATEGORIES = {
-  finance: "Finance",
-  soccer: "Soccer",
-  tennis: "Tennis",
-  basketball: "Basketball",
-  politics: "Politics",
-  weather: "Weather",
-  culture: "Culture",
-  esports: "Esports",
-} as const;
-
-export type BrowseCategory = keyof typeof BROWSE_CATEGORIES;
 
 export function marketBrowseCategory(market: Market): BrowseCategory | undefined {
   if (market.category === "CS2") return "esports";
@@ -34,16 +24,6 @@ export function marketBrowseCategory(market: Market): BrowseCategory | undefined
   }
   if (market.topic === "tech") return undefined;
   return market.topic;
-}
-
-export function categoryIcon(category: BrowseCategory) {
-  if (category === "soccer") return "/worm-app-3/categories/browse-sports.webp";
-  if (category === "tennis" || category === "basketball") return `/worm-app-3/categories/sports/${category}.webp`;
-  // AI-restyled from Luca Fazzolari's Wikimedia Commons portrait, CC BY-SA 4.0.
-  if (category === "culture") return "/worm-app-3/categories/browse-culture-elordi-cutout.webp";
-  if (category === "weather") return "/worm-app-3/categories/browse-weather-sunshower.webp";
-  if (category === "politics") return "/worm-app-3/categories/browse-politics-trump.png";
-  return `/worm-app-3/categories/browse-${category}.webp`;
 }
 
 const bundlePresets = [

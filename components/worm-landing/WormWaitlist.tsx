@@ -17,8 +17,8 @@ const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
 
 const LAYOUT_OPTIONS = [
-  { value: "parachute", label: "Parachute" },
   { value: "chrome-box", label: "Chrome box" },
+  { value: "parachute", label: "Parachute" },
 ] as const;
 
 type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number]["value"];
@@ -234,7 +234,7 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
 
 export function WormWaitlist() {
   const [done, setDone] = useState(false);
-  const [layout, setLayout] = useState<WaitlistLayout>("parachute");
+  const [layout, setLayout] = useState<WaitlistLayout>(LAYOUT_OPTIONS[0].value);
   const showChromeBox = layout === "chrome-box";
 
   useEffect(() => {
@@ -258,7 +258,7 @@ export function WormWaitlist() {
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${showChromeBox ? "translate-x-full" : "translate-x-0"}`}
+          className={`pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${layout === LAYOUT_OPTIONS[0].value ? "translate-x-0" : "translate-x-full"}`}
         />
         {LAYOUT_OPTIONS.map(({ value, label }) => (
           <label key={value} className="relative cursor-pointer">

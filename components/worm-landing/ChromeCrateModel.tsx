@@ -1,17 +1,52 @@
 "use client";
 
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { BROWSE_CATEGORY_ARTWORK } from "@/components/worm-app-3/browseCategories";
+import { playPress, playPreset, type Preset } from "@/lib/sfx";
+import CategoryConfetti, { type ConfettiBurst } from "./CategoryConfetti";
 import styles from "./DvdParachute.module.css";
 import { canopyPanels, suspensionLines } from "./parachuteMesh";
 
 const crateFaces = ["front", "right", "back", "left", "top", "bottom"] as const;
+
+// Toss by Bencho, Copyright (c) 2026 Lorenzo Cabra (MIT).
+// https://github.com/cabralorenzo/bencho/blob/main/sounds/sounds.ts
+const TOSS_SOUND: Preset = {
+  masterGain: 1,
+  layers: [
+    {
+      kind: "noise",
+      filterType: "bandpass",
+      filterFrequency: 1100,
+      filterQ: 0.8,
+      sustained: true,
+      sweep: { frequency: 520, duration: 0.17 },
+      offset: 0.005,
+      attack: 0.04,
+      decay: 0.13,
+      peak: 0.03,
+      linearAttack: true,
+      endGain: 0.0001,
+    },
+  ],
+};
 
 export default function ChromeCrateModel({ standalone = false }: { standalone?: boolean }) {
   const reducedMotion = Boolean(useReducedMotion());
   const turn = useMotionValue(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [model, setModel] = useState<"loading" | "ready" | "fallback">("loading");
+  const [bursts, setBursts] = useState<ConfettiBurst[]>([]);
+  const nextBurst = useRef(0);
+
+  useEffect(() => {
+    if (!standalone || reducedMotion) return;
+    for (const artwork of BROWSE_CATEGORY_ARTWORK) {
+      const image = new window.Image();
+      image.src = artwork;
+    }
+  }, [standalone, reducedMotion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,12 +74,27 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
     };
   }, [reducedMotion, standalone, turn]);
 
-  function spinCube() {
+  const finishBurst = useCallback((burstId: number) => {
+    setBursts((current) => current.filter(({ id }) => id !== burstId));
+  }, []);
+
+  function spinCube(event: MouseEvent<HTMLButtonElement>) {
     if (reducedMotion) return;
+    if (event.detail === 0) playPress();
+    playPreset(TOSS_SOUND);
     animate(turn, turn.get() + 360, {
       duration: 0.85,
       ease: [0.22, 0.72, 0.24, 1],
     });
+    const button = event.currentTarget.getBoundingClientRect();
+    const burst = {
+      id: nextBurst.current++,
+      x: button.left + button.width / 2,
+      y: button.top + button.height * 0.42,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+    setBursts((current) => [...current.slice(-2), burst]);
   }
 
   const crateModel = (
@@ -77,13 +127,21 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
   );
 
   return standalone ? (
-    <button
-      type="button"
-      aria-label="Spin chrome cube"
-      className="mx-auto block cursor-pointer touch-manipulation select-none rounded-2xl transition-transform duration-200 ease-out active:scale-90 active:duration-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141416] motion-reduce:transition-none"
-      onClick={spinCube}
-    >
-      {crateModel}
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label="Spin chrome cube"
+        className="mx-auto block cursor-pointer touch-manipulation select-none rounded-2xl transition-transform duration-200 ease-out active:scale-90 active:duration-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141416] motion-reduce:transition-none"
+        onPointerDown={(event) => {
+          if (event.isPrimary && event.button === 0) playPress();
+        }}
+        onClick={spinCube}
+      >
+        {crateModel}
+      </button>
+      {reducedMotion ? null : bursts.map((burst) => (
+        <CategoryConfetti key={burst.id} burst={burst} onComplete={finishBurst} />
+      ))}
+    </>
   ) : crateModel;
 }
