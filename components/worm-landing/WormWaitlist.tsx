@@ -11,9 +11,11 @@ import ChromeCrateModel from "@/components/worm-landing/ChromeCrateModel";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
 import { allo } from "@/lib/fonts";
+import styles from "./WormWaitlist.module.css";
 
 const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
+const LAYOUT_REVEAL_HEIGHT = 112;
 
 const LAYOUT_OPTIONS = [
   { value: "chrome-box", label: "Chrome box" },
@@ -157,7 +159,15 @@ export function WormWaitlist() {
   }, []);
 
   return (
-    <div className={`fixed inset-0 z-[80] bg-white text-[#141416] ${allo.className}`}>
+    <div
+      className={`fixed inset-0 z-[80] bg-white text-[#141416] ${allo.className} ${styles.page}`}
+      onPointerMove={({ pointerType, currentTarget, clientY }) => {
+        if (pointerType === "touch") return;
+        const nearBottom = window.innerHeight - clientY <= LAYOUT_REVEAL_HEIGHT;
+        currentTarget.toggleAttribute("data-layout-hover", nearBottom);
+      }}
+      onPointerLeave={({ currentTarget }) => currentTarget.removeAttribute("data-layout-hover")}
+    >
       {showChromeBox ? null : (
         <div className="pointer-events-none absolute inset-0 z-[40] overflow-hidden">
           <DvdParachute chromeCrate />
@@ -166,7 +176,7 @@ export function WormWaitlist() {
       <div
         role="radiogroup"
         aria-label="Waitlist layout"
-        className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid -translate-x-1/2 grid-cols-2 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur"
+        className={`absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid -translate-x-1/2 grid-cols-2 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
       >
         <span
           aria-hidden="true"
@@ -197,7 +207,7 @@ export function WormWaitlist() {
           }}
         />
 
-        <main className="relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pb-16 pt-8 text-center sm:px-8">
+        <main className={`relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pt-8 text-center sm:px-8 ${showChromeBox && !done ? styles.chromeHero : "pb-16"}`}>
           <div className="mx-auto w-full max-w-[760px]">
             <AnimatePresence mode="wait" initial={false}>
               {!done ? (
