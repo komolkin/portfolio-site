@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Instrument_Serif } from "next/font/google";
 import Image from "next/image";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
+import TimeCandidateProfiles from "./TimeCandidateProfiles";
 import TimePredictionForm from "./TimePredictionForm";
+import TimeScrollToTop from "./TimeScrollToTop";
 import styles from "./time.module.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -23,7 +25,7 @@ export default function TimePage() {
       <WormWaitlistHeader />
 
       <main className={styles.cover}>
-        <h1 className={`${styles.headline} ${instrumentSerif.className}`} aria-label="Who’s TIME’s Person of the Year?">
+        <h1 id="time-heading" tabIndex={-1} className={`${styles.headline} ${instrumentSerif.className}`} aria-label="Who’s TIME’s Person of the Year?">
           <span>
             Who’s <Image src="/time/time.svg" alt="" width={71} height={21} className={styles.headlineLogo} priority />’s
           </span>
@@ -33,7 +35,9 @@ export default function TimePage() {
           Call it right, get rewarded when the <a href="/waitlist">worm app</a> launches.
         </p>
         <TimePredictionForm />
+        <TimeCandidateProfiles />
       </main>
+      <TimeScrollToTop />
     </div>
   );
 }
