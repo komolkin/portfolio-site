@@ -67,6 +67,7 @@ export default function ExpandableEmailForm({
   formHeight,
   backButtonSize,
   triggerClassName,
+  triggerIcon,
   triggerDisabled = false,
   submitClassName,
   inputClassName,
@@ -85,6 +86,7 @@ export default function ExpandableEmailForm({
   formHeight?: number | string;
   backButtonSize?: string;
   triggerClassName?: string;
+  triggerIcon?: ReactNode;
   triggerDisabled?: boolean;
   submitClassName?: string;
   inputClassName?: string;
@@ -166,6 +168,7 @@ export default function ExpandableEmailForm({
             onClick={() => setExpanded(true)}
             className={`absolute inset-0 z-[2] flex items-center justify-center rounded-full transition-opacity ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${triggerClassName ?? "text-[17px] font-medium tracking-[-0.015em]"} ${expanded ? "pointer-events-none opacity-0 duration-200" : "opacity-100 delay-300 duration-500"}`}
           >
+            {triggerIcon}
             {label}
           </button>
           <input

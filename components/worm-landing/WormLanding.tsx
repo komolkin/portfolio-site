@@ -15,6 +15,7 @@ import {
 } from "react";
 import { instrumentSans } from "@/lib/fonts";
 import AquaButton from "@/components/worm-app/AquaButton";
+import AppleMark from "./AppleMark";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
 
 const ApiApp = dynamic(
@@ -329,14 +330,6 @@ function scrollToId(
     root.getBoundingClientRect().top -
     headerOffset;
   root.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-}
-
-function AppleMark() {
-  return (
-    <svg viewBox="0 0 16 20" className="h-[18px] w-[15px]" fill="currentColor" aria-hidden>
-      <path d="M13.2 10.5c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7 2-.1 2.9-2.2c.7-1 1.2-2.1 1.5-3.2-3.9-1.5-3.8-5.5-3.8-5.4zM10.9 3.8c.6-.8 1.1-1.9.9-3-.9.1-2 .6-2.6 1.4-.6.7-1.1 1.8-.9 2.9 1 .1 2-.5 2.6-1.3z" />
-    </svg>
-  );
 }
 
 const SUPPORT_EMAIL = "support@worm.app";
