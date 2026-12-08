@@ -1,10 +1,8 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -23,95 +21,6 @@ const LAYOUT_OPTIONS = [
 ] as const;
 
 type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number]["value"];
-
-const TITLE_WORDS = ["follow", "share", "earn", "copy"] as const;
-const TITLE_EASE = [0.16, 1, 0.3, 1] as const;
-const TITLE_WORD_VARIANTS = {
-  enter: {},
-  visible: { transition: { staggerChildren: 0.028, delayChildren: 0.02 } },
-  exit: { transition: { staggerChildren: 0.022, staggerDirection: -1 } },
-};
-const TITLE_LETTER_VARIANTS = {
-  enter: { y: "110%" },
-  visible: { y: "0%" },
-  exit: { y: "-110%" },
-};
-
-function RotatingTitle() {
-  const reducedMotion = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const [wordWidth, setWordWidth] = useState<number>();
-  const measureRef = useRef<HTMLSpanElement>(null);
-  const word = TITLE_WORDS[index];
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    const timer = window.setInterval(() => {
-      setIndex((current) => (current + 1) % TITLE_WORDS.length);
-    }, 3200);
-    return () => window.clearInterval(timer);
-  }, [reducedMotion]);
-
-  useLayoutEffect(() => {
-    const measure = measureRef.current;
-    if (!measure) return;
-
-    const updateWidth = () => setWordWidth(measure.getBoundingClientRect().width);
-    updateWidth();
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(measure);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <h1
-      aria-label="Social prediction app for you to follow, share, earn, and copy"
-      className="text-balance text-[clamp(38px,6vw,64px)] font-medium leading-[0.98] tracking-[-0.045em] text-[#8a8882]"
-    >
-      <span className="block" aria-hidden="true">Social prediction app</span>
-      <span className="block whitespace-nowrap" aria-hidden="true">
-        for you to{" "}
-        <motion.span
-          className="-my-[0.07em] inline-grid justify-items-start align-baseline leading-[1.12] text-[#141416] [clip-path:inset(0_-1em)]"
-          initial={false}
-          animate={{ width: wordWidth ?? "auto" }}
-          transition={{ duration: reducedMotion ? 0 : 0.62, ease: TITLE_EASE }}
-        >
-          <span ref={measureRef} className="invisible col-start-1 row-start-1 inline-flex w-max">
-            {word.split("").map((letter, letterIndex) => (
-              <span key={letterIndex}>{letter}</span>
-            ))}
-          </span>
-          {reducedMotion ? (
-            <span className="col-start-1 row-start-1">{word}</span>
-          ) : (
-            <AnimatePresence initial={false}>
-              <motion.span
-                key={word}
-                className="col-start-1 row-start-1 inline-flex"
-                variants={TITLE_WORD_VARIANTS}
-                initial="enter"
-                animate="visible"
-                exit="exit"
-              >
-                {word.split("").map((letter, letterIndex) => (
-                  <motion.span
-                    key={letterIndex}
-                    className="inline-block"
-                    variants={TITLE_LETTER_VARIANTS}
-                    transition={{ duration: 0.52, ease: TITLE_EASE }}
-                  >
-                    {letter}
-                  </motion.span>
-                ))}
-              </motion.span>
-            </AnimatePresence>
-          )}
-        </motion.span>
-      </span>
-    </h1>
-  );
-}
 
 function readDoneFromStorage() {
   try {
@@ -219,6 +128,8 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
   return (
     <ExpandableEmailForm
       label="Get Early Access"
+      triggerClassName="bg-black text-[17px] font-medium tracking-[-0.015em] text-white"
+      submitClassName="grid size-9 place-items-center rounded-full bg-black text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-40"
       noValidate
       submitting={submitting}
       onSubmit={(event) => void onSubmit(event)}
@@ -301,7 +212,9 @@ export function WormWaitlist() {
                     {showChromeBox ? (
                       <>
                         <ChromeCrateModel standalone />
-                        <RotatingTitle />
+                        <h1 className="text-balance text-[clamp(38px,6vw,64px)] font-medium leading-[0.98] tracking-[-0.045em] text-black">
+                          Social prediction
+                        </h1>
                       </>
                     ) : (
                       <h1 className="text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em] text-black">

@@ -124,7 +124,7 @@
 }
 
 .standalone {
-  --model-scale: 0.78;
+  --model-scale: 0.98;
   margin-inline: auto;
 }
 
@@ -176,6 +176,7 @@
 
 @media (min-width: 640px) {
   .modelFrame { --model-scale: 1; }
+  .standalone { --model-scale: 1.28; }
 }
 
 @media (prefers-reduced-motion: reduce) {
