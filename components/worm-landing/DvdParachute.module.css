@@ -65,7 +65,7 @@
 }
 
 .rope {
-  background-color: #3a554b;
+  background-color: #717171;
 }
 
 .crateStage {
@@ -95,34 +95,19 @@
   display: grid;
   place-items: center;
   backface-visibility: hidden;
-  border: 4px solid var(--frame);
-  background: repeating-linear-gradient(
-    0deg,
-    var(--plank) 0% 29%,
-    var(--seam) 29% 33.333%
-  );
-  box-shadow: inset 0 0 0 1px var(--seam);
-}
-
-.front,
-.back {
-  --frame: #a96835;
-  --plank: #774426;
-  --seam: #55321f;
+  border-radius: 2px;
+  background: linear-gradient(165deg, #8694a3, #f8fcff 40%, #acbacb 49%, #343f4d 52%, #657485 68%, #d2dbe4);
+  box-shadow: inset 0 1px 2px #ffffffcc, inset 0 -1px 2px #26303a99;
 }
 
 .right,
 .left {
-  --frame: #85502c;
-  --plank: #633b25;
-  --seam: #47291b;
+  background: linear-gradient(153deg, #515e6e, #b6c4d2 37%, #e8f0f8 46%, #232c38 49%, #6f7d8c 76%, #a9b6c4);
 }
 
 .top,
 .bottom {
-  --frame: #bd8149;
-  --plank: #a36a38;
-  --seam: #80502e;
+  background: linear-gradient(135deg, #9aa8b8, #f4f8fc 45%, #aebccb 80%, #748395);
 }
 
 .front { transform: translateZ(var(--half-edge)); }
@@ -132,30 +117,46 @@
 .top { transform: rotateX(90deg) translateZ(var(--half-edge)); }
 .bottom { transform: rotateX(-90deg) translateZ(var(--half-edge)); }
 
-.front::before,
-.back::before {
-  position: absolute;
-  inset: -2px;
-  background:
-    radial-gradient(circle at 2px 2px, #e1bc7d 1px, transparent 1.5px),
-    radial-gradient(circle at calc(100% - 2px) 2px, #e1bc7d 1px, transparent 1.5px),
-    radial-gradient(circle at 2px calc(100% - 2px), #e1bc7d 1px, transparent 1.5px),
-    radial-gradient(circle at calc(100% - 2px) calc(100% - 2px), #e1bc7d 1px, transparent 1.5px);
-  content: "";
-}
-
-.right::before,
-.left::before {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, transparent 42%, var(--frame) 43% 57%, transparent 58%);
-  content: "";
-}
-
 .question {
   color: #ebff9e;
   font: 900 calc(var(--half-edge) * 1.52) / 1 system-ui, sans-serif;
-  text-shadow: 1px 1px #421f13, 2px 2px #421f13, 3px 3px #421f13;
+  -webkit-text-stroke: 1px #28313b;
+}
+
+.standalone {
+  --model-scale: 0.78;
+  margin-inline: auto;
+}
+
+.standalone .assembly {
+  transform: none;
+  animation: none;
+}
+
+.standalone .crateStage {
+  --half-edge: 43px;
+  top: 50%;
+}
+
+.standalone .crate {
+  transform: rotateX(-20deg) rotateY(-29deg) rotateZ(4deg);
+  animation: chrome-float 5s ease-in-out infinite;
+}
+
+.standalone .face {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #eff4f9, inset 0 0 0 5px #73809176;
+}
+
+.standalone .question {
+  color: #d3dae2;
+  -webkit-text-stroke-color: #687381;
+  text-shadow: 0 1px #f7fafc;
+}
+
+@keyframes chrome-float {
+  0%, 100% { transform: translateY(3px) rotateX(-20deg) rotateY(-29deg) rotateZ(4deg); }
+  50% { transform: translateY(-7px) rotateX(-24deg) rotateY(-42deg) rotateZ(4deg); }
 }
 
 @keyframes parachute-sway {
@@ -182,5 +183,6 @@
 
   .rig,
   .assembly,
-  .crate { animation: none; }
+  .crate,
+  .standalone .crate { animation: none; }
 }

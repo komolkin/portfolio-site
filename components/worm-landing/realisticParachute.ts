@@ -4,9 +4,11 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  EquirectangularReflectionMapping,
   Group,
   HemisphereLight,
   Material,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
@@ -20,6 +22,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { makeEngravedCrate } from "./engravedCrate";
 
 const CLOTH_GORES = 10;
 const TAU = Math.PI * 2;
@@ -43,88 +46,67 @@ function fabricTexture() {
   return texture(width, height, (ctx) => {
     const goreWidth = width / CLOTH_GORES;
     for (let i = 0; i < CLOTH_GORES; i++) {
-      const emerald = i % 2 === 0;
+      const lightPanel = i % 2 === 0;
       const x = i * goreWidth;
       const shading = ctx.createLinearGradient(x, 0, x + goreWidth, 0);
-      shading.addColorStop(0, emerald ? "#248667" : "#1d3848");
-      shading.addColorStop(0.55, emerald ? "#44be92" : "#3e677a");
-      shading.addColorStop(1, emerald ? "#2b9d78" : "#264455");
+      shading.addColorStop(0, lightPanel ? "#ababab" : "#909090");
+      shading.addColorStop(0.55, lightPanel ? "#cecece" : "#b5b5b5");
+      shading.addColorStop(1, lightPanel ? "#b9b9b9" : "#9f9f9f");
       ctx.fillStyle = shading;
       ctx.fillRect(x, 0, goreWidth, height);
-      ctx.fillStyle = "#132b3259";
+      ctx.fillStyle = "#35353559";
       ctx.fillRect(x, 0, 2, height);
       ctx.fillStyle = "#ffffff2b";
       ctx.fillRect(x + 2, 0, 1, height);
     }
-    ctx.fillStyle = "#203a38";
+    ctx.fillStyle = "#777777";
     ctx.fillRect(0, height - 4, width, 4);
   });
 }
 
-function woodTexture(marked: boolean) {
+function chromeEnvironment() {
+  const width = 512;
+  const height = 256;
+  const map = texture(width, height, (ctx) => {
+    // Reflected studio lights give the flat faces and rounded edges distinct highlights.
+    const bands = ctx.createLinearGradient(0, 0, 0, height);
+    bands.addColorStop(0, "#adb9c6");
+    bands.addColorStop(0.31, "#e5edf5");
+    bands.addColorStop(0.44, "#fafcff");
+    bands.addColorStop(0.49, "#a9b5c5");
+    bands.addColorStop(0.52, "#272d36");
+    bands.addColorStop(0.65, "#525d6d");
+    bands.addColorStop(0.8, "#c8d3df");
+    bands.addColorStop(1, "#485361");
+    ctx.fillStyle = bands;
+    ctx.fillRect(0, 0, width, height);
+
+    const strip = ctx.createLinearGradient(100, 0, 230, 0);
+    strip.addColorStop(0, "#ffffff00");
+    strip.addColorStop(0.2, "#ffffff");
+    strip.addColorStop(0.65, "#ffffff");
+    strip.addColorStop(1, "#ffffff00");
+    ctx.fillStyle = strip;
+    ctx.fillRect(100, 62, 130, 116);
+  });
+  map.mapping = EquirectangularReflectionMapping;
+  return map;
+}
+
+function crateMarkTexture(emissive = false) {
   const size = 384;
   return texture(size, size, (ctx) => {
-    let seed = 49;
-    function random() {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    }
-
-    ["#a06b41", "#ae784b", "#98653d", "#aa7348"].forEach((color, index) => {
-      const y = index * size / 4;
-      ctx.fillStyle = color;
-      ctx.fillRect(0, y, size, size / 4);
-      ctx.fillStyle = "#4e2e22ad";
-      ctx.fillRect(0, y, size, 3);
-      ctx.fillStyle = "#f4cc8f55";
-      ctx.fillRect(0, y + 3, size, 2);
-    });
-
-    for (let index = 0; index < 280; index++) {
-      const x = random() * size;
-      const y = random() * size;
-      const length = 20 + random() * 114;
-      ctx.strokeStyle = random() > 0.5 ? "#49291c33" : "#f4cc9d38";
-      ctx.lineWidth = 0.5 + random() * 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.bezierCurveTo(x + length * 0.3, y - 3, x + length * 0.66, y + 3, x + length, y);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = "#4a301f";
-    ctx.lineWidth = 33;
-    ctx.strokeRect(17, 17, size - 34, size - 34);
-    ctx.strokeStyle = "#95643d";
-    ctx.lineWidth = 27;
-    ctx.strokeRect(16, 16, size - 32, size - 32);
-    ctx.strokeStyle = "#dca47180";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(5, 5, size - 10, size - 10);
-
-    for (const x of [18, size - 18]) {
-      for (const y of [18, size - 18]) {
-        ctx.fillStyle = "#392b23";
-        ctx.beginPath();
-        ctx.arc(x, y, 4.5, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = "#ae9e89";
-        ctx.beginPath();
-        ctx.arc(x - 1, y - 1, 1.8, 0, TAU);
-        ctx.fill();
-      }
-    }
-
-    if (marked) {
-      ctx.font = "800 254px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "#5b4729";
-      ctx.strokeText("?", size / 2, size * 0.56);
-      ctx.fillStyle = "#f1e4a6";
-      ctx.fillText("?", size / 2, size * 0.56);
-    }
+    ctx.fillStyle = emissive ? "#000000" : "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.font = "800 254px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = emissive ? "#000000" : "#28313b";
+    ctx.strokeText("?", size / 2, size * 0.56);
+    ctx.fillStyle = "#ebff9e";
+    ctx.fillText("?", size / 2, size * 0.56);
   });
 }
 
@@ -178,46 +160,80 @@ function makeSuspension() {
   return geometry;
 }
 
-export function mountRealisticParachute(canvas: HTMLCanvasElement, reducedMotion: boolean, onContextLost: () => void) {
+export function mountChromeCrate(
+  canvas: HTMLCanvasElement,
+  reducedMotion: boolean,
+  onContextLost: () => void,
+  standalone: boolean,
+  getTurn: () => number,
+) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.setClearColor(0x000000, 0);
 
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
-  camera.position.set(1.7, 0.85, 6);
-  camera.lookAt(0, -0.1, 0);
+  camera.position.set(standalone ? 0 : 1.7, standalone ? 0 : 0.85, 6);
+  camera.lookAt(0, standalone ? 0 : -0.1, 0);
 
-  const mainLight = new DirectionalLight(0xffefd7, 2.2);
+  const mainLight = new DirectionalLight(0xffffff, 2.2);
   mainLight.position.set(-3, 5, 4);
-  scene.add(mainLight, new HemisphereLight(0xecfffa, 0x76807d, 1.55));
+  scene.add(mainLight, new HemisphereLight(0xffffff, 0x7d7d7d, 1.55));
 
-  const fabric = fabricTexture();
-  const wood = woodTexture(false);
-  const paintedWood = woodTexture(true);
+  const reflections = chromeEnvironment();
+  const textures = [reflections];
   const assembly = new Group();
-  const canopy = new Mesh(makeCanopy(), new MeshStandardMaterial({ map: fabric, roughness: 0.87, side: DoubleSide }));
-  const lines = new Mesh(makeSuspension(), new MeshStandardMaterial({ color: new Color("#637167"), roughness: 1 }));
-  const timber = new MeshStandardMaterial({ map: wood, roughness: 0.91 });
-  const markedTimber = new MeshStandardMaterial({ map: paintedWood, roughness: 0.88 });
-  const crate = new Mesh(new RoundedBoxGeometry(1.03, 1.03, 1.03, 2, 0.035), [
-    timber, timber, timber, timber, markedTimber, markedTimber,
-  ]);
-  crate.position.y = -1.01;
-  crate.rotation.y = -0.24;
-  assembly.add(canopy, lines, crate);
+  const chrome = new MeshStandardMaterial({
+    envMap: reflections,
+    envMapIntensity: standalone ? 1.12 : 1,
+    metalness: 1,
+    roughness: 0.15,
+  });
+
+  if (standalone) {
+    assembly.add(makeEngravedCrate(chrome));
+  } else {
+    const fabric = fabricTexture();
+    const crateMark = crateMarkTexture();
+    const crateMarkEmission = crateMarkTexture(true);
+    textures.push(fabric, crateMark, crateMarkEmission);
+    const markedChrome = chrome.clone();
+    markedChrome.map = crateMark;
+    markedChrome.emissive.set(0xffffff);
+    markedChrome.emissiveMap = crateMarkEmission;
+    markedChrome.emissiveIntensity = 0.32;
+    const crate = new Mesh(new RoundedBoxGeometry(1.03, 1.03, 1.03, 2, 0.035), [
+      chrome, chrome, chrome, chrome, markedChrome, markedChrome,
+    ]);
+    crate.position.y = -1.01;
+    crate.rotation.y = -0.24;
+    const canopy = new Mesh(makeCanopy(), new MeshStandardMaterial({ map: fabric, roughness: 0.87, side: DoubleSide }));
+    const lines = new Mesh(makeSuspension(), new MeshStandardMaterial({ color: new Color("#717171"), roughness: 1 }));
+    assembly.add(canopy, lines, crate);
+  }
   scene.add(assembly);
 
+  const startTime = performance.now();
   function render(now: number) {
-    const phase = reducedMotion ? 0 : now * 0.001;
-    assembly.rotation.y = -0.16 + 0.3 * Math.sin(phase * 0.75);
-    assembly.rotation.x = 0.09 * Math.sin(phase * 0.65);
+    if (standalone) {
+      const phase = reducedMotion ? 0 : (now - startTime) * 0.001;
+      assembly.position.y = 0.065 * Math.sin(phase * 1.8);
+      assembly.rotation.set(
+        0.33 + 0.045 * Math.sin(phase * 1.4),
+        -0.49 + 0.24 * Math.sin(phase * 0.9) + MathUtils.degToRad(getTurn()),
+        -0.08,
+      );
+    } else {
+      const phase = reducedMotion ? 0 : now * 0.001;
+      assembly.rotation.y = -0.16 + 0.3 * Math.sin(phase * 0.75);
+      assembly.rotation.x = 0.09 * Math.sin(phase * 0.65);
+    }
     renderer.render(scene, camera);
   }
 
   function resize() {
     const { clientWidth, clientHeight } = canvas;
     if (!clientWidth || !clientHeight) return;
-    const halfHeight = Math.max(1.8, 1.62 * clientHeight / clientWidth);
+    const halfHeight = standalone ? 0.98 : Math.max(1.8, 1.62 * clientHeight / clientWidth);
     const halfWidth = halfHeight * clientWidth / clientHeight;
     camera.left = -halfWidth;
     camera.right = halfWidth;
@@ -267,7 +283,7 @@ export function mountRealisticParachute(canvas: HTMLCanvasElement, reducedMotion
     });
     geometries.forEach((geometry) => geometry.dispose());
     materials.forEach((material) => material.dispose());
-    [fabric, wood, paintedWood].forEach((map) => map.dispose());
+    textures.forEach((map) => map.dispose());
     renderer.dispose();
   };
 }

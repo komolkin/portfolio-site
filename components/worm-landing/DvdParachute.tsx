@@ -2,67 +2,12 @@
 
 import { useReducedMotion } from "framer-motion";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import styles from "./DvdParachute.module.css";
-import { canopyPanels, suspensionLines } from "./parachuteMesh";
-
-const crateFaces = ["front", "right", "back", "left", "top", "bottom"] as const;
-
-function WoodenAirdrop({ reducedMotion }: { reducedMotion: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [model, setModel] = useState<"loading" | "ready" | "fallback">("loading");
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    let active = true;
-    let dispose: (() => void) | undefined;
-    setModel("loading");
-
-    void import("./realisticParachute").then(({ mountRealisticParachute }) => {
-      if (!active) return;
-      dispose = mountRealisticParachute(canvas, reducedMotion, () => {
-        dispose?.();
-        dispose = undefined;
-        if (active) setModel("fallback");
-      });
-      setModel("ready");
-    }).catch(() => {
-      if (active) setModel("fallback");
-    });
-
-    return () => {
-      active = false;
-      dispose?.();
-    };
-  }, [reducedMotion]);
-
-  return (
-    <span className={styles.modelFrame} data-model={model}>
-      <canvas ref={canvasRef} className={styles.renderCanvas} data-ready={model === "ready"} />
-      {model === "fallback" && (
-        <span className={styles.perspective}>
-          <span className={styles.assembly}>
-            {suspensionLines.map((style) => <span key={style.transform} className={styles.rope} style={style} />)}
-            {canopyPanels.map((style) => <span key={style.transform} className={styles.panel} style={style} />)}
-            <span className={styles.crateStage}>
-              <span className={styles.crate}>
-                {crateFaces.map((face) => (
-                  <span key={face} className={`${styles.face} ${styles[face]}`}>
-                    {(face === "front" || face === "back") && <span className={styles.question}>?</span>}
-                  </span>
-                ))}
-              </span>
-            </span>
-          </span>
-        </span>
-      )}
-    </span>
-  );
-}
+import ChromeCrateModel from "./ChromeCrateModel";
 
 /** DVD-style bouncing airdrop parachute. */
-export default function DvdParachute({ woodenCrate = false }: { woodenCrate?: boolean }) {
+export default function DvdParachute({ chromeCrate = false }: { chromeCrate?: boolean }) {
   const reduceMotion = useReducedMotion();
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -81,7 +26,7 @@ export default function DvdParachute({ woodenCrate = false }: { woodenCrate?: bo
     let maxY = 0;
     let frame = 0;
     let previousTime: number | undefined;
-    const stationary = woodenCrate && reduceMotion;
+    const stationary = chromeCrate && reduceMotion;
 
     const paint = () => {
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -128,7 +73,7 @@ export default function DvdParachute({ woodenCrate = false }: { woodenCrate?: bo
       window.cancelAnimationFrame(frame);
       resize.disconnect();
     };
-  }, [reduceMotion, woodenCrate]);
+  }, [reduceMotion, chromeCrate]);
 
   return (
     <span
@@ -137,7 +82,7 @@ export default function DvdParachute({ woodenCrate = false }: { woodenCrate?: bo
       className="pointer-events-none absolute left-0 top-0 z-[40] will-change-transform"
     >
       <span className={`relative block ${styles.rig}`}>
-        {woodenCrate ? <WoodenAirdrop reducedMotion={Boolean(reduceMotion)} /> : (
+        {chromeCrate ? <ChromeCrateModel /> : (
           <Image
             src="/worm/parachute.png"
             alt=""

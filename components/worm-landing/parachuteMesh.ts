@@ -32,9 +32,10 @@ function ringPoint(index: number, radius: number, y: number): Point {
 }
 
 function clothColor(index: number, shade: number) {
-  const fabric = Math.floor(index / 2) % 2 === 0 ? [64, 224, 159] : [30, 78, 88];
+  const fabric = Math.floor(index / 2) % 2 === 0 ? 211 : 181;
   const lighting = shade + 0.15 * Math.cos(angleAt(index + 0.5) + 1.2);
-  return `rgb(${fabric.map((channel) => Math.round(channel * lighting)).join(" ")})`;
+  const grey = Math.round(fabric * lighting);
+  return `rgb(${grey} ${grey} ${grey})`;
 }
 
 const rim = Array.from({ length: SEGMENTS }, (_, index) => ringPoint(index, 1, index % 2 === 0 ? 57 : 54));
