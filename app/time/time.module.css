@@ -35,10 +35,6 @@
   font-size: clamp(15px, 2vw, 18px);
   line-height: 1.45;
   text-align: center;
-}
-
-.subtitle > span {
-  display: block;
   text-wrap: balance;
 }
 

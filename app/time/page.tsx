@@ -30,8 +30,7 @@ export default function TimePage() {
           <span>Person of the Year?</span>
         </h1>
         <p className={styles.subtitle}>
-          <span>Make your prediction for free before Dec 10.</span>{" "}
-          <span>Call it right, get rewarded when the <a href="/waitlist">worm app</a> launches.</span>
+          Call it right, get rewarded when the <a href="/waitlist">worm app</a> launches.
         </p>
         <TimePredictionForm />
       </main>
