@@ -316,7 +316,7 @@ export function WormWaitlist() {
         <DvdParachute woodenCrate />
       </div>
       <div className="relative z-10 h-full overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
-        <header className="sticky top-0 z-50">
+        <header className="sticky top-0 z-50 pt-3">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%+2.75rem)]"
@@ -343,9 +343,9 @@ export function WormWaitlist() {
               <img
                 src="/worm/logo-mark.png"
                 alt=""
-                width={44}
-                height={44}
-                className="h-11 w-11 object-contain"
+                width={56}
+                height={56}
+                className="size-[52px] object-contain sm:size-14"
               />
             </a>
             <a
@@ -355,7 +355,7 @@ export function WormWaitlist() {
               aria-label="Worm on X"
               className={`relative z-10 grid size-10 place-items-center rounded-full text-[#141416] hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141416] ${PRESS}`}
             >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[17px]">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[22px]">
                 <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.47l8.6-9.83L0 1.154h7.594l5.243 6.932 6.064-6.933Zm-1.29 19.492h2.039L6.488 3.24H4.3Z" />
               </svg>
             </a>
