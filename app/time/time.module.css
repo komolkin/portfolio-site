@@ -183,6 +183,14 @@
     animation-delay: 90ms;
   }
 
+  .choice {
+    transition: scale 130ms ease-out;
+  }
+
+  .choice:active:has(input:enabled) {
+    scale: 0.97;
+  }
+
   .actions {
     animation-delay: 340ms;
   }
