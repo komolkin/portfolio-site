@@ -12,9 +12,8 @@ import AquaButton, {
   aquaSurfaceStyle,
 } from "@/components/worm-app/AquaButton";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
+import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
 
-const PRESS =
-  "transition-transform duration-150 ease-out active:scale-[0.97]";
 const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
 const EASE_OUT = "cubic-bezier(0.22,1,0.36,1)";
@@ -316,51 +315,13 @@ export function WormWaitlist() {
         <DvdParachute woodenCrate />
       </div>
       <div className="relative z-10 h-full overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
-        <header className="sticky top-0 z-50 pt-3">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%+2.75rem)]"
-          >
-            <div className="worm-header-blur">
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="absolute inset-0 bg-gradient-to-b from-white via-white/80 to-transparent" />
-          </div>
-          <div className="relative mx-auto flex h-12 w-full max-w-[1440px] items-center justify-between px-5 py-4 sm:h-16 sm:px-8 sm:py-4">
-            <a
-              href="/waitlist"
-              aria-label="Worm"
-              onClick={(event) => {
-                event.preventDefault();
-                clearDoneFromStorage();
-                setDone(false);
-              }}
-              className={`relative z-10 flex shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141416] ${PRESS}`}
-            >
-              <img
-                src="/worm/logo-mark.png"
-                alt=""
-                width={56}
-                height={56}
-                className="size-[52px] object-contain sm:size-14"
-              />
-            </a>
-            <a
-              href="https://x.com/wormwtf"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Worm on X"
-              className={`relative z-10 grid size-10 place-items-center rounded-full text-[#141416] hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141416] ${PRESS}`}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[22px]">
-                <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.47l8.6-9.83L0 1.154h7.594l5.243 6.932 6.064-6.933Zm-1.29 19.492h2.039L6.488 3.24H4.3Z" />
-              </svg>
-            </a>
-          </div>
-        </header>
+        <WormWaitlistHeader
+          onLogoClick={(event) => {
+            event.preventDefault();
+            clearDoneFromStorage();
+            setDone(false);
+          }}
+        />
 
         <main className="relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pb-16 pt-8 text-center sm:px-8">
           <div className="mx-auto w-full max-w-[760px]">
