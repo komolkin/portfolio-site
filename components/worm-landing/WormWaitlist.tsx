@@ -303,8 +303,8 @@ export function WormWaitlist() {
                         <RotatingTitle />
                       </>
                     ) : (
-                      <h1 className="text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em] text-[#8a8882]">
-                        what if your opinions were <span className="sm:whitespace-nowrap"><span className="text-black">worth something</span>?</span>
+                      <h1 className="text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em] text-black">
+                        what if your opinions were <span className="sm:whitespace-nowrap">worth something?</span>
                       </h1>
                     )}
                   </div>
