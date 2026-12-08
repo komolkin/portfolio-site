@@ -17,6 +17,24 @@
   padding-bottom: 4rem;
 }
 
+@media (width < 768px) and (prefers-reduced-motion: no-preference) {
+  .heroEntrance {
+    animation: hero-appear 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes hero-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .inlineHero {
   display: flex;
   flex-direction: column;
@@ -38,10 +56,11 @@
   }
 
   .inlineHero {
+    --inline-column-gap: clamp(3px, 0.35vw, 6px);
     display: grid;
     grid-template-columns: repeat(3, auto);
     align-items: center;
-    column-gap: clamp(3px, 0.35vw, 6px);
+    column-gap: var(--inline-column-gap);
     width: max-content;
     margin: 0 auto;
   }
@@ -55,7 +74,7 @@
     white-space: nowrap;
   }
 
-  .inlineTitle span:last-child {
+  .inlineTitle > span:last-child {
     grid-column: 3;
     transform: translateY(-0.08em);
   }
@@ -79,10 +98,105 @@
   .inlineCube { --standalone-crate-scale: 1.78; }
 }
 
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .inlineEntrance {
+    --entrance-ease: cubic-bezier(0.35, 0, 0.25, 1);
+    --word-fade-duration: 600ms;
+    --prediction-delay: 680ms;
+    --gap-delay: calc(var(--prediction-delay) + var(--word-fade-duration) + 1.4s);
+    --gap-duration: 560ms;
+    --opening-cube-space: clamp(8px, 1vw, 16px);
+  }
+
+  .inlineEntrance .inlineTitle > span:first-child {
+    animation:
+      reveal-word var(--word-fade-duration) var(--entrance-ease),
+      center-social var(--word-fade-duration) var(--entrance-ease) var(--prediction-delay) backwards;
+  }
+
+  .inlineEntrance .inlineTitle > span:last-child {
+    display: grid;
+    grid-template-columns: 1fr;
+    animation:
+      reveal-word var(--word-fade-duration) var(--entrance-ease) var(--prediction-delay) backwards,
+      expand-prediction var(--word-fade-duration) var(--entrance-ease) var(--prediction-delay) backwards,
+      align-prediction var(--gap-duration) var(--entrance-ease) var(--gap-delay) backwards;
+  }
+
+  .inlineEntrance .inlineTitle > span:last-child > span {
+    min-width: 0;
+  }
+
+  .inlineEntrance .inlineCube {
+    display: flex;
+    justify-content: center;
+    animation: open-cube-gap var(--gap-duration) var(--entrance-ease) var(--gap-delay) backwards;
+  }
+
+  .inlineEntrance .inlineCube > button {
+    flex: none;
+    animation: reveal-cube 500ms var(--entrance-ease) calc(var(--gap-delay) + 40ms) backwards;
+  }
+
+  .inlineEntrance .signupEntrance {
+    animation: hero-appear 360ms var(--entrance-ease) calc(var(--gap-delay) + var(--gap-duration)) backwards;
+  }
+}
+
+@keyframes reveal-word {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes center-social {
+  from { transform: translateX(calc(var(--inline-column-gap) + var(--opening-cube-space) / 2)); }
+  to { transform: translateX(0); }
+}
+
+@keyframes expand-prediction {
+  from { grid-template-columns: 0fr; }
+  to { grid-template-columns: 1fr; }
+}
+
+@keyframes align-prediction {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.08em); }
+}
+
+@keyframes open-cube-gap {
+  from { max-width: var(--opening-cube-space); }
+  to { max-width: calc(146px * var(--standalone-crate-scale)); }
+}
+
+@keyframes reveal-cube {
+  from { opacity: 0; scale: 0.88; }
+  to { opacity: 1; scale: 1; }
+}
+
 .layoutSwitcher {
+  --switcher-inset: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed;
+  top: calc(var(--switcher-bottom, 100dvh) - 1rem - env(safe-area-inset-bottom));
+  left: var(--switcher-center, 50%);
+  width: max-content;
+  max-width: calc(var(--switcher-viewport-width, 100vw) - 2 * var(--switcher-inset));
+  transform: translate(-50%, -100%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms ease-out;
+}
+
+@media (max-width: 767px) {
+  .layoutSwitcher {
+    width: 15rem;
+  }
+
+  .layoutLabel {
+    display: grid;
+    min-height: 44px;
+    place-items: center;
+    padding-inline: 0.25rem;
+  }
 }
 
 .page[data-layout-tap] .layoutSwitcher,

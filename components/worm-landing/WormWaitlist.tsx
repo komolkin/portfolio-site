@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   useEffect,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -27,7 +28,9 @@ const LAYOUT_OPTIONS = [
 type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number]["value"];
 
 function nearPageBottom(pointerY: number) {
-  return window.innerHeight - pointerY <= LAYOUT_REVEAL_HEIGHT;
+  const viewport = window.visualViewport;
+  const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+  return bottom - pointerY <= LAYOUT_REVEAL_HEIGHT;
 }
 
 function readDoneFromStorage() {
@@ -159,8 +162,10 @@ function EarlyAccessForm({ onDone, large }: { onDone: () => void; large: boolean
 }
 
 export function WormWaitlist() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [done, setDone] = useState(false);
   const [layout, setLayout] = useState<WaitlistLayout>(LAYOUT_OPTIONS[0].value);
+  const [playInlineEntrance, setPlayInlineEntrance] = useState(true);
   const showInlineBox = layout === "inline-box";
   const showStackedBox = layout === "chrome-box";
   const activeLayoutIndex = LAYOUT_OPTIONS.findIndex(({ value }) => value === layout);
@@ -173,8 +178,29 @@ export function WormWaitlist() {
     return () => window.removeEventListener(DONE_EVENT, onDone);
   }, []);
 
+  useEffect(() => {
+    const page = pageRef.current;
+    const viewport = window.visualViewport;
+    if (!page || !viewport) return;
+
+    const syncSwitcherViewport = () => {
+      page.style.setProperty("--switcher-bottom", `${viewport.offsetTop + viewport.height}px`);
+      page.style.setProperty("--switcher-center", `${viewport.offsetLeft + viewport.width / 2}px`);
+      page.style.setProperty("--switcher-viewport-width", `${viewport.width}px`);
+    };
+
+    syncSwitcherViewport();
+    viewport.addEventListener("resize", syncSwitcherViewport);
+    viewport.addEventListener("scroll", syncSwitcherViewport);
+    return () => {
+      viewport.removeEventListener("resize", syncSwitcherViewport);
+      viewport.removeEventListener("scroll", syncSwitcherViewport);
+    };
+  }, []);
+
   return (
     <div
+      ref={pageRef}
       className={`fixed inset-0 z-[80] bg-white text-[#141416] ${allo.className} ${styles.page}`}
       onPointerMove={({ pointerType, currentTarget, clientY }) => {
         if (pointerType === "touch") return;
@@ -198,7 +224,7 @@ export function WormWaitlist() {
       <div
         role="radiogroup"
         aria-label="Waitlist layout"
-        className={`absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid -translate-x-1/2 grid-cols-3 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
+        className={`z-50 grid grid-cols-3 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
       >
         <span
           aria-hidden="true"
@@ -212,10 +238,13 @@ export function WormWaitlist() {
               name="waitlist-layout"
               value={value}
               checked={layout === value}
-              onChange={() => setLayout(value)}
+              onChange={() => {
+                setPlayInlineEntrance(false);
+                setLayout(value);
+              }}
               className="peer sr-only"
             />
-            <span className="block rounded-full px-3 py-1.5 text-[#514f49] transition-colors duration-300 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#141416] motion-reduce:transition-none">
+            <span className={`block rounded-full px-3 py-1.5 text-[#514f49] transition-colors duration-300 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#141416] motion-reduce:transition-none ${styles.layoutLabel}`}>
               <span className="md:hidden">{shortLabel}</span>
               <span className="hidden md:inline">{label}</span>
             </span>
@@ -232,11 +261,12 @@ export function WormWaitlist() {
         />
 
         <main className={`relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pt-8 text-center sm:px-8 ${mainSpacing}`}>
-          <div className={`mx-auto w-full ${showInlineBox && !done ? "" : "max-w-[760px]"}`}>
+          <div className={`mx-auto w-full ${styles.heroEntrance} ${showInlineBox && !done ? "" : "max-w-[760px]"}`}>
             <AnimatePresence mode="wait" initial={false}>
               {!done ? (
                 <motion.div
                   key="signup"
+                  className={showInlineBox && playInlineEntrance ? styles.inlineEntrance : undefined}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
@@ -245,7 +275,7 @@ export function WormWaitlist() {
                   {showInlineBox ? (
                     <div className={styles.inlineHero}>
                       <h1 className={`font-medium leading-[0.98] tracking-[-0.045em] text-black ${styles.inlineTitle}`}>
-                        <span>Social</span>{" "}<span>prediction</span>
+                        <span>Social</span>{" "}<span><span>prediction</span></span>
                       </h1>
                       <div className={styles.inlineCube}>
                         <ChromeCrateModel standalone />
@@ -263,7 +293,14 @@ export function WormWaitlist() {
                       what if your opinions were <span className="sm:whitespace-nowrap">worth something?</span>
                     </h1>
                   )}
-                  <EarlyAccessForm large={showInlineBox} onDone={() => setDone(true)} />
+                  <div
+                    className={styles.signupEntrance}
+                    onAnimationEnd={(event) => {
+                      if (event.target === event.currentTarget) setPlayInlineEntrance(false);
+                    }}
+                  >
+                    <EarlyAccessForm large={showInlineBox} onDone={() => setDone(true)} />
+                  </div>
                 </motion.div>
               ) : (
                 <motion.div

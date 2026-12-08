@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type AnimationEvent, type MouseEvent } from "react";
 import { BROWSE_CATEGORY_ARTWORK } from "@/components/worm-app-3/browseCategories";
 import { playPress, playPreset, type Preset } from "@/lib/sfx";
 import CategoryConfetti, { type ConfettiBurst } from "./CategoryConfetti";
@@ -78,6 +78,21 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
     setBursts((current) => current.filter(({ id }) => id !== burstId));
   }, []);
 
+  function spinOnReveal(event: AnimationEvent<HTMLButtonElement>) {
+    if (reducedMotion || event.target !== event.currentTarget) return;
+
+    const reveal = event.currentTarget.getAnimations().find(
+      (animation) => animation instanceof CSSAnimation && animation.animationName === event.animationName,
+    );
+    const duration = reveal?.effect?.getComputedTiming().activeDuration;
+    if (typeof duration !== "number" || duration <= 0) return;
+
+    animate(turn, turn.get() + 360, {
+      duration: duration / 1000,
+      ease: [0.35, 0, 0.25, 1],
+    });
+  }
+
   function spinCube(event: MouseEvent<HTMLButtonElement>) {
     if (reducedMotion) return;
     if (event.detail === 0) playPress();
@@ -132,6 +147,7 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
         type="button"
         aria-label="Spin chrome cube"
         className="mx-auto block cursor-pointer touch-manipulation select-none rounded-2xl transition-transform duration-200 ease-out active:scale-90 active:duration-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141416] motion-reduce:transition-none"
+        onAnimationStart={spinOnReveal}
         onPointerDown={(event) => {
           if (event.isPrimary && event.button === 0) playPress();
         }}
