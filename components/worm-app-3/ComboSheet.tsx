@@ -145,7 +145,10 @@ export function ComboSheet({
   const [amountDigits, setAmountDigits] = useState("");
   const [receipt, setReceipt] = useState<ComboReceipt | null>(null);
   const [depositDraft, setDepositDraft] = useState<ComboReceipt | null>(null);
-  const [confirmation, setConfirmation] = useState<{ origin: ReturnType<typeof getSheetButtonLoaderOrigin> } | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    origin: ReturnType<typeof getSheetButtonLoaderOrigin>;
+    phase: "deposit" | "prediction";
+  } | null>(null);
   const [placementError, setPlacementError] = useState("");
   const confirmTimer = useRef<number | null>(null);
   const successSweepRef = useRef<GlimmScopeHandle>(null);
@@ -231,7 +234,7 @@ export function ComboSheet({
       complete();
       return;
     }
-    setConfirmation({ origin });
+    setConfirmation((current) => ({ origin: current?.origin ?? origin, phase: "prediction" }));
     confirmTimer.current = window.setTimeout(() => {
       const stage = stageRef.current;
       if (reducedMotion || !successSweepRef.current || !stage) {
@@ -417,6 +420,9 @@ export function ComboSheet({
                   wallet=""
                   balance={balance}
                   predictionAmount={depositDraft.stake}
+                  onPaymentStart={(button) => {
+                    setConfirmation({ origin: getSheetButtonLoaderOrigin(sheetRef.current, button), phase: "deposit" });
+                  }}
                   backLabel="Back to bundle amount"
                   onClose={() => {
                     if (confirmTimer.current !== null) return;
@@ -706,7 +712,12 @@ export function ComboSheet({
             </div>
             )}
             </SheetPager>
-            {confirmation && <SheetButtonLoader origin={confirmation.origin} label="Placing prediction" />}
+            {confirmation && (
+              <SheetButtonLoader
+                origin={confirmation.origin}
+                label={confirmation.phase === "deposit" ? "Depositing" : "Placing prediction"}
+              />
+            )}
           </motion.div>
           </div>
           </GlimmScope>

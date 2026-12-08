@@ -433,6 +433,7 @@ export default function TradeFlowModal({
   const [stepDir, setStepDir] = useState<1 | -1>(1);
   const [confirmation, setConfirmation] = useState<{
     origin: ReturnType<typeof getSheetButtonLoaderOrigin>;
+    phase: "deposit" | "prediction";
   } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
@@ -633,7 +634,7 @@ export default function TradeFlowModal({
     }
 
     confirmingRef.current = true;
-    setConfirmation({ origin });
+    setConfirmation((current) => ({ origin: current?.origin ?? origin, phase: "prediction" }));
     confirmTimerRef.current = window.setTimeout(() => {
       confirmTimerRef.current = null;
       transitionToSuccess();
@@ -971,6 +972,9 @@ export default function TradeFlowModal({
                 balance={depositBalance ?? 0}
                 wallet=""
                 predictionAmount={depositAndPredict ? amount : undefined}
+                onPaymentStart={light && depositAndPredict ? (button) => {
+                  setConfirmation({ origin: getSheetButtonLoaderOrigin(sheetRef.current, button), phase: "deposit" });
+                } : undefined}
                 onClose={() => goTo("amount", -1)}
                 onComplete={(depositedAmount) => {
                   onDepositComplete(depositedAmount);
@@ -1281,7 +1285,12 @@ export default function TradeFlowModal({
             )}
           </SheetPager>
         </div>
-        {confirmation && <SheetButtonLoader origin={confirmation.origin} label="Confirming prediction" />}
+        {confirmation && (
+          <SheetButtonLoader
+            origin={confirmation.origin}
+            label={confirmation.phase === "deposit" ? "Depositing" : "Confirming prediction"}
+          />
+        )}
       </motion.div>
       <style>{`
         @keyframes trade-win-pop {

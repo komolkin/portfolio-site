@@ -262,6 +262,7 @@ export default function DepositModal({
   backLabel,
   paymentMethods,
   predictionAmount,
+  onPaymentStart,
   onClose,
   onComplete,
 }: {
@@ -273,6 +274,7 @@ export default function DepositModal({
   backLabel?: string;
   paymentMethods?: readonly Method[];
   predictionAmount?: number;
+  onPaymentStart?: (button: HTMLButtonElement) => void;
   onClose: () => void;
   onComplete: (amountUsd: number) => void;
 }) {
@@ -428,8 +430,9 @@ export default function DepositModal({
 
   const submitPay = (button: HTMLButtonElement) => {
     if (!amountValid || !canPay || receiptRef.current) return;
-    if (light) setLoaderOrigin(getSheetButtonLoaderOrigin(contentRef.current, button));
     receiptRef.current = { amount, newBalance: balance + amount };
+    if (onPaymentStart) onPaymentStart(button);
+    else if (light) setLoaderOrigin(getSheetButtonLoaderOrigin(contentRef.current, button));
     goTo("processing");
   };
 
@@ -480,12 +483,13 @@ export default function DepositModal({
             ? "Deposited"
             : "Deposit";
 
+  const showPaymentLoader = step === "processing" && (loaderOrigin !== null || onPaymentStart !== undefined);
   const content = (
     <>
     <div ref={contentRef} className="relative h-full min-h-0 flex-1">
       <div
-        className={step === "processing" && loaderOrigin ? "invisible h-full" : "h-full"}
-        aria-hidden={step === "processing" && loaderOrigin ? true : undefined}
+        className={showPaymentLoader ? "invisible h-full" : "h-full"}
+        aria-hidden={showPaymentLoader || undefined}
       >
       <SheetPager step={step} direction={stepDir} fill>
         {step === "amount" && (
@@ -774,7 +778,7 @@ export default function DepositModal({
             </div>
           </div>
         )}
-        {step === "processing" && !loaderOrigin && (
+        {step === "processing" && !showPaymentLoader && (
           <div className="flex h-full flex-col items-center justify-center px-5 pb-16 text-center">
             <span
               aria-hidden
