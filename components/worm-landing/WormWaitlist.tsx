@@ -1,13 +1,11 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
-  type HTMLAttributes,
 } from "react";
 import AquaButton, {
   AquaChrome,
@@ -17,34 +15,9 @@ import DvdParachute from "@/components/worm-landing/DvdParachute";
 
 const PRESS =
   "transition-transform duration-150 ease-out active:scale-[0.97]";
-const TITLE_WORDS = ["follow", "share", "earn", "copy"] as const;
-const TITLE_EASE = [0.16, 1, 0.3, 1] as const;
 const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
 const EASE_OUT = "cubic-bezier(0.22,1,0.36,1)";
-const AI_LOGOS = [
-  { id: "claude", src: "/playground/ai/logo-claude.svg", label: "Claude" },
-  {
-    id: "openai",
-    src: "/playground/ai/logo-openai.svg",
-    label: "OpenAI",
-    invert: true,
-  },
-  {
-    id: "grok",
-    src: "/playground/ai/logo-grok.svg",
-    label: "Grok",
-    invert: true,
-  },
-] as const;
-const AI_CYCLE_MS = 3_000;
-const AI_LOGO_SIZE = 20;
-
-const letterVariants = {
-  initial: { y: "110%" },
-  animate: { y: "0%" },
-  exit: { y: "-110%" },
-};
 
 function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
@@ -76,82 +49,6 @@ function clearDoneFromStorage() {
   } catch {
     /* ignore */
   }
-}
-
-function WormInLink() {
-  const prefersReducedMotion = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const logo = AI_LOGOS[index];
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setIndex((prev) => (prev + 1) % AI_LOGOS.length);
-    }, AI_CYCLE_MS);
-    return () => window.clearInterval(id);
-  }, []);
-
-  return (
-    <button
-      type="button"
-      aria-label={`Worm in with ${logo.label}`}
-      className={`relative z-10 inline-flex items-center gap-1 rounded-full text-[15px] font-semibold tracking-[-0.015em] text-[#141416] hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141416] ${PRESS}`}
-    >
-      <span>Worm in</span>
-      <span
-        className="relative block shrink-0 overflow-hidden"
-        style={{ width: AI_LOGO_SIZE, height: AI_LOGO_SIZE }}
-        aria-hidden
-      >
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
-            key={logo.id}
-            className="absolute inset-0 block"
-            initial={
-              prefersReducedMotion
-                ? { opacity: 0 }
-                : { y: AI_LOGO_SIZE, opacity: 0 }
-            }
-            animate={{ y: 0, opacity: 1 }}
-            exit={
-              prefersReducedMotion
-                ? { opacity: 0 }
-                : { y: -AI_LOGO_SIZE, opacity: 0 }
-            }
-            transition={
-              prefersReducedMotion
-                ? { duration: 0.2 }
-                : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
-            }
-          >
-            <img
-              src={logo.src}
-              alt=""
-              width={AI_LOGO_SIZE}
-              height={AI_LOGO_SIZE}
-              className={cn(
-                "pointer-events-none size-full select-none",
-                "invert" in logo && logo.invert && "brightness-0",
-              )}
-              draggable={false}
-            />
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    </button>
-  );
-}
-
-function AppleMark() {
-  return (
-    <svg
-      viewBox="0 0 16 20"
-      className="h-[18px] w-[15px]"
-      fill="currentColor"
-      aria-hidden
-    >
-      <path d="M13.2 10.5c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7 2-.1 2.9-2.2c.7-1 1.2-2.1 1.5-3.2-3.9-1.5-3.8-5.5-3.8-5.4zM10.9 3.8c.6-.8 1.1-1.9.9-3-.9.1-2 .6-2.6 1.4-.6.7-1.1 1.8-.9 2.9 1 .1 2-.5 2.6-1.3z" />
-    </svg>
-  );
 }
 
 function ChevronLeft() {
@@ -321,15 +218,12 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
           <form
             noValidate
             onSubmit={(e) => void onSubmit(e)}
-            aria-label="Early Access on iOS"
-            onClick={() => {
-              if (!expanded) setExpanded(true);
-            }}
+            aria-label="Get Early Access"
             className={cn(
               "relative isolate flex h-[52px] items-center overflow-hidden rounded-full pb-px transition-[width,background-color,border-color,box-shadow,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
               expanded
                 ? "w-[min(320px,calc(100vw-6.5rem))] cursor-text border border-black/[0.08] bg-white shadow-[0_8px_28px_-12px_rgba(20,20,22,0.18)]"
-                : "w-[228px] cursor-pointer hover:opacity-90 active:scale-[0.97] active:duration-150 motion-reduce:active:scale-100",
+                : "w-[180px] cursor-pointer hover:opacity-90 active:scale-[0.97] active:duration-150 motion-reduce:active:scale-100",
             )}
             style={{
               transitionTimingFunction: EASE_OUT,
@@ -338,12 +232,15 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
           >
             {!expanded ? <AquaChrome variant="secondary" /> : null}
 
-            <span
+            <button
+              type="button"
+              disabled={expanded}
               aria-hidden={expanded}
+              onClick={() => setExpanded(true)}
               className={cn(
-                "pointer-events-none absolute inset-0 z-[2] flex items-center justify-center gap-2.5 text-[17px] font-medium tracking-[-0.015em] transition-opacity ease-out",
+                "absolute inset-0 z-[2] flex items-center justify-center text-[17px] font-medium tracking-[-0.015em] transition-opacity ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white",
                 expanded
-                  ? "opacity-0 duration-200"
+                  ? "pointer-events-none opacity-0 duration-200"
                   : "opacity-100 delay-300 duration-500",
               )}
               style={
@@ -355,9 +252,8 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
                     }
               }
             >
-              <AppleMark />
-              Early Access on iOS
-            </span>
+              Get Early Access
+            </button>
 
             <input
               ref={inputRef}
@@ -404,131 +300,6 @@ function EarlyAccessForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function WordLetters({
-  value,
-  className = "",
-  ...rest
-}: {
-  value: string;
-  className?: string;
-} & HTMLAttributes<HTMLSpanElement>) {
-  return (
-    <span className={`inline-flex whitespace-nowrap ${className}`} {...rest}>
-      {value.split("").map((letter, letterIndex) => (
-        <span key={`${value}-${letterIndex}`} className="inline-block">
-          {letter}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function RotatingTitle() {
-  const [index, setIndex] = useState(0);
-  const [width, setWidth] = useState<number | "auto">("auto");
-  const measureRef = useRef<HTMLSpanElement>(null);
-  const word = TITLE_WORDS[index];
-  const letters = word.split("");
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setIndex((current) => (current + 1) % TITLE_WORDS.length);
-    }, 3200);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useLayoutEffect(() => {
-    const root = measureRef.current;
-    if (!root) return;
-    const el = root.querySelector<HTMLElement>(`[data-word="${word}"]`);
-    if (!el) return;
-    const next = Math.ceil(el.getBoundingClientRect().width) + 12;
-    let shrinkTimer = 0;
-    setWidth((prev) => {
-      if (typeof prev !== "number" || next >= prev) return next;
-      shrinkTimer = window.setTimeout(() => setWidth(next), 560);
-      return prev;
-    });
-    return () => {
-      if (shrinkTimer) window.clearTimeout(shrinkTimer);
-    };
-  }, [word]);
-
-  return (
-    <h1 className="text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em]">
-      <span className="block text-[#8a8882]">Social prediction app</span>
-      <span className="block">
-        <span className="text-[#8a8882]">for you to </span>
-        <motion.span
-          className="inline-grid overflow-hidden align-baseline leading-[inherit] text-[#141416]"
-          initial={false}
-          animate={{ width }}
-          transition={{ duration: 0.6, ease: TITLE_EASE }}
-          aria-label={word}
-        >
-          <WordLetters
-            value="follow"
-            className="invisible col-start-1 row-start-1"
-            aria-hidden
-          />
-          <span
-            ref={measureRef}
-            className="pointer-events-none invisible absolute left-0 top-0"
-            aria-hidden
-          >
-            {TITLE_WORDS.map((item) => (
-              <span
-                key={item}
-                data-word={item}
-                className="absolute left-0 top-0"
-              >
-                <WordLetters value={item} />
-              </span>
-            ))}
-          </span>
-          <span className="relative col-start-1 row-start-1 overflow-hidden">
-            <AnimatePresence initial={false}>
-              <motion.span
-                key={word}
-                className="absolute left-0 top-0 inline-flex will-change-transform"
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                variants={{
-                  initial: {},
-                  animate: {
-                    transition: {
-                      staggerChildren: 0.028,
-                      delayChildren: 0.02,
-                    },
-                  },
-                  exit: {
-                    transition: {
-                      staggerChildren: 0.022,
-                      staggerDirection: -1,
-                    },
-                  },
-                }}
-              >
-                {letters.map((letter, letterIndex) => (
-                  <motion.span
-                    key={`${word}-${letterIndex}`}
-                    variants={letterVariants}
-                    transition={{ duration: 0.52, ease: TITLE_EASE }}
-                    className="inline-block leading-[inherit]"
-                  >
-                    {letter}
-                  </motion.span>
-                ))}
-              </motion.span>
-            </AnimatePresence>
-          </span>
-        </motion.span>
-      </span>
-    </h1>
-  );
-}
-
 export function WormWaitlist() {
   const [done, setDone] = useState(false);
 
@@ -542,7 +313,7 @@ export function WormWaitlist() {
   return (
     <div className="fixed inset-0 z-[80] bg-[#f6f5f2] text-[#141416]">
       <div className="pointer-events-none absolute inset-0 z-[40] overflow-hidden">
-        <DvdParachute />
+        <DvdParachute woodenCrate />
       </div>
       <div className="relative z-10 h-full overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
         <header className="sticky top-0 z-50">
@@ -577,26 +348,17 @@ export function WormWaitlist() {
                 className="h-11 w-11 object-contain"
               />
             </a>
-            <div className="relative z-10 flex items-center gap-4 sm:gap-5">
-              <WormInLink />
-              <a
-                href="https://www.worm.wtf/"
-                target="_blank"
-                rel="noreferrer"
-                className={`text-[15px] font-semibold tracking-[-0.015em] text-[#141416] hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141416] ${PRESS}`}
-              >
-                Web App
-              </a>
-              <a
-                href="https://x.com/wormwtf"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Worm on X"
-                className={`text-[15px] font-semibold tracking-[-0.015em] text-[#141416] hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141416] ${PRESS}`}
-              >
-                X
-              </a>
-            </div>
+            <a
+              href="https://x.com/wormwtf"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Worm on X"
+              className={`relative z-10 grid size-10 place-items-center rounded-full text-[#141416] hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141416] ${PRESS}`}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-[17px]">
+                <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.47l8.6-9.83L0 1.154h7.594l5.243 6.932 6.064-6.933Zm-1.29 19.492h2.039L6.488 3.24H4.3Z" />
+              </svg>
+            </a>
           </div>
         </header>
 
@@ -612,7 +374,9 @@ export function WormWaitlist() {
                   transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <div className="mb-10 sm:mb-12">
-                    <RotatingTitle />
+                    <h1 className="text-balance text-[clamp(44px,7vw,76px)] font-medium leading-[0.98] tracking-[-0.045em] text-[#8a8882]">
+                      what if your opinions were <span className="sm:whitespace-nowrap"><span className="text-black">worth something</span>?</span>
+                    </h1>
                   </div>
                   <EarlyAccessForm onDone={() => setDone(true)} />
                 </motion.div>

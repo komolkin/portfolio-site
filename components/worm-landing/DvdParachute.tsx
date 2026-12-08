@@ -1,94 +1,134 @@
 "use client";
 
 import { useReducedMotion } from "framer-motion";
-import { useEffect, useRef } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import styles from "./DvdParachute.module.css";
+import { canopyPanels, suspensionLines } from "./parachuteMesh";
 
-/** DVD-style bouncing airdrop parachute (waitlist /app chrome). */
-export default function DvdParachute() {
+const crateFaces = ["front", "right", "back", "left", "top", "bottom"] as const;
+
+function WoodenAirdrop({ reducedMotion }: { reducedMotion: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [modelReady, setModelReady] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let active = true;
+    let dispose: (() => void) | undefined;
+    setModelReady(false);
+
+    void import("./realisticParachute").then(({ mountRealisticParachute }) => {
+      if (!active) return;
+      dispose = mountRealisticParachute(canvas, reducedMotion, () => {
+        dispose?.();
+        dispose = undefined;
+        if (active) setModelReady(false);
+      });
+      setModelReady(true);
+    }).catch(() => {
+      // The CSS model remains visible if WebGL is unavailable.
+    });
+
+    return () => {
+      active = false;
+      dispose?.();
+    };
+  }, [reducedMotion]);
+
+  return (
+    <span className={styles.modelFrame}>
+      <canvas ref={canvasRef} className={styles.renderCanvas} data-ready={modelReady} />
+      {!modelReady && (
+        <span className={styles.perspective}>
+          <span className={styles.assembly}>
+            {suspensionLines.map((style) => <span key={style.transform} className={styles.rope} style={style} />)}
+            {canopyPanels.map((style) => <span key={style.transform} className={styles.panel} style={style} />)}
+            <span className={styles.crateStage}>
+              <span className={styles.crate}>
+                {crateFaces.map((face) => (
+                  <span key={face} className={`${styles.face} ${styles[face]}`}>
+                    {(face === "front" || face === "back") && <span className={styles.question}>?</span>}
+                  </span>
+                ))}
+              </span>
+            </span>
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** DVD-style bouncing airdrop parachute. */
+export default function DvdParachute({ woodenCrate = false }: { woodenCrate?: boolean }) {
   const reduceMotion = useReducedMotion();
   const ref = useRef<HTMLSpanElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
-  const state = useRef({
-    x: 64,
-    y: 120,
-    vx: 2.1,
-    vy: 1.75,
-    swing: 0,
-  });
 
   useEffect(() => {
     const el = ref.current;
-    const img = imgRef.current;
-    if (!el || !img) return;
+    const root = el?.parentElement;
+    if (!el || !root) return;
 
-    const size = () => {
-      const width = el.offsetWidth || 118;
-      const height = el.offsetHeight || 118;
-      return { w: width, h: height };
-    };
+    const speed = reduceMotion ? 42 : 126;
+    const vySpeed = speed * 0.85;
+    let vx = Math.random() > 0.5 ? speed : -speed;
+    let vy = Math.random() > 0.5 ? vySpeed : -vySpeed;
+    let x = 0;
+    let y = 0;
+    let maxX = 0;
+    let maxY = 0;
+    let frame = 0;
+    let previousTime: number | undefined;
+    const stationary = woodenCrate && reduceMotion;
 
-    const bounds = () => {
-      const { w, h } = size();
-      const root = (el.parentElement ?? el.offsetParent) as HTMLElement | null;
-      const maxX = Math.max(0, (root?.clientWidth ?? window.innerWidth) - w);
-      const maxY = Math.max(0, (root?.clientHeight ?? window.innerHeight) - h);
-      return { maxX, maxY };
-    };
-
-    let { maxX, maxY } = bounds();
-    const speed = reduceMotion ? 0.7 : 2.1;
-    state.current = {
-      x: Math.random() * maxX,
-      y: Math.random() * maxY,
-      vx: (Math.random() > 0.5 ? 1 : -1) * speed,
-      vy: (Math.random() > 0.5 ? 1 : -1) * (speed * 0.85),
-      swing: 0,
-    };
-    el.style.transform = `translate3d(${state.current.x}px, ${state.current.y}px, 0)`;
-
-    let raf = 0;
-    const tick = (now: number) => {
-      ({ maxX, maxY } = bounds());
-      let { x, y, vx, vy, swing } = state.current;
-      x += vx;
-      y += vy;
-      if (x <= 0) {
-        x = 0;
-        vx = Math.abs(vx);
-      } else if (x >= maxX) {
-        x = maxX;
-        vx = -Math.abs(vx);
-      }
-      if (y <= 0) {
-        y = 0;
-        vy = Math.abs(vy);
-      } else if (y >= maxY) {
-        y = maxY;
-        vy = -Math.abs(vy);
-      }
-      // Slow hang from the canopy. Wide enough that the crate actually travels.
-      const sway = Math.sin(now / 1300) * (reduceMotion ? 8 : 14);
-      swing += (sway - swing) * 0.08;
-      img.style.transformOrigin = "50% 8%";
-      img.style.transform = `rotate(${swing.toFixed(2)}deg)`;
-      state.current = { x, y, vx, vy, swing };
+    const paint = () => {
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      raf = window.requestAnimationFrame(tick);
     };
-    raf = window.requestAnimationFrame(tick);
 
-    const onResize = () => {
-      ({ maxX, maxY } = bounds());
-      state.current.x = Math.min(state.current.x, maxX);
-      state.current.y = Math.min(state.current.y, maxY);
+    const measure = () => {
+      maxX = Math.max(0, root.clientWidth - el.offsetWidth);
+      maxY = Math.max(0, root.clientHeight - el.offsetHeight);
+      x = stationary ? maxX * 0.84 : Math.min(x, maxX);
+      y = stationary ? maxY * 0.24 : Math.min(y, maxY);
+      paint();
     };
-    window.addEventListener("resize", onResize);
+
+    measure();
+    if (!stationary) {
+      x = Math.random() * maxX;
+      y = Math.random() * maxY;
+      paint();
+    }
+
+    const tick = (now: number) => {
+      const elapsed = Math.min((now - (previousTime ?? now)) / 1000, 0.04);
+      previousTime = now;
+      x += vx * elapsed;
+      y += vy * elapsed;
+      if (x < 0 || x > maxX) {
+        x = Math.max(0, Math.min(x, maxX));
+        vx = x === 0 ? Math.abs(vx) : -Math.abs(vx);
+      }
+      if (y < 0 || y > maxY) {
+        y = Math.max(0, Math.min(y, maxY));
+        vy = y === 0 ? Math.abs(vy) : -Math.abs(vy);
+      }
+      paint();
+      frame = window.requestAnimationFrame(tick);
+    };
+
+    const resize = new ResizeObserver(measure);
+    resize.observe(root);
+    resize.observe(el);
+    if (!stationary) frame = window.requestAnimationFrame(tick);
 
     return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
+      window.cancelAnimationFrame(frame);
+      resize.disconnect();
     };
-  }, [reduceMotion]);
+  }, [reduceMotion, woodenCrate]);
 
   return (
     <span
@@ -96,15 +136,19 @@ export default function DvdParachute() {
       aria-hidden
       className="pointer-events-none absolute left-0 top-0 z-[40] will-change-transform"
     >
-      <img
-        ref={imgRef}
-        src="/worm/parachute.png"
-        alt=""
-        width={840}
-        height={991}
-        draggable={false}
-        className="pointer-events-none h-auto w-[110px] select-none will-change-transform sm:w-[128px]"
-      />
+      <span className={`relative block ${styles.rig}`}>
+        {woodenCrate ? <WoodenAirdrop reducedMotion={Boolean(reduceMotion)} /> : (
+          <Image
+            src="/worm/parachute.png"
+            alt=""
+            width={840}
+            height={991}
+            sizes="(max-width: 639px) 110px, 128px"
+            draggable={false}
+            className="block h-auto w-[110px] select-none sm:w-[128px]"
+          />
+        )}
+      </span>
     </span>
   );
 }

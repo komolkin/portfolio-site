@@ -1,0 +1,177 @@
+.rig {
+  animation: parachute-sway 8s ease-in-out infinite;
+  transform-origin: 50% 8%;
+}
+
+.modelFrame {
+  --model-scale: 0.84;
+  position: relative;
+  display: block;
+  width: calc(146px * var(--model-scale));
+  height: calc(166px * var(--model-scale));
+}
+
+.renderCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.renderCanvas[data-ready="true"] {
+  opacity: 1;
+}
+
+.perspective {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 146px;
+  height: 166px;
+  perspective: 320px;
+  perspective-origin: 50% 45%;
+  transform: scale(var(--model-scale));
+  transform-origin: top left;
+}
+
+.assembly {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(-13deg) rotateY(-16deg);
+  animation: canopy-turn 8s ease-in-out infinite;
+}
+
+.panel,
+.rope {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 64px;
+  transform-origin: top left;
+}
+
+.panel {
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.rope {
+  background-color: #3a554b;
+}
+
+.crateStage {
+  --half-edge: 29px;
+  position: absolute;
+  top: 79%;
+  left: 50%;
+  width: calc(var(--half-edge) * 2);
+  height: calc(var(--half-edge) * 2);
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+}
+
+.crate {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: rotateX(-19deg) rotateY(-34deg);
+  transform-style: preserve-3d;
+  animation: crate-turn 9s ease-in-out infinite;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  border: 4px solid var(--frame);
+  background: repeating-linear-gradient(
+    0deg,
+    var(--plank) 0% 29%,
+    var(--seam) 29% 33.333%
+  );
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+
+.front,
+.back {
+  --frame: #a96835;
+  --plank: #774426;
+  --seam: #55321f;
+}
+
+.right,
+.left {
+  --frame: #85502c;
+  --plank: #633b25;
+  --seam: #47291b;
+}
+
+.top,
+.bottom {
+  --frame: #bd8149;
+  --plank: #a36a38;
+  --seam: #80502e;
+}
+
+.front { transform: translateZ(var(--half-edge)); }
+.right { transform: rotateY(90deg) translateZ(var(--half-edge)); }
+.back { transform: rotateY(180deg) translateZ(var(--half-edge)); }
+.left { transform: rotateY(-90deg) translateZ(var(--half-edge)); }
+.top { transform: rotateX(90deg) translateZ(var(--half-edge)); }
+.bottom { transform: rotateX(-90deg) translateZ(var(--half-edge)); }
+
+.front::before,
+.back::before {
+  position: absolute;
+  inset: -2px;
+  background:
+    radial-gradient(circle at 2px 2px, #e1bc7d 1px, transparent 1.5px),
+    radial-gradient(circle at calc(100% - 2px) 2px, #e1bc7d 1px, transparent 1.5px),
+    radial-gradient(circle at 2px calc(100% - 2px), #e1bc7d 1px, transparent 1.5px),
+    radial-gradient(circle at calc(100% - 2px) calc(100% - 2px), #e1bc7d 1px, transparent 1.5px);
+  content: "";
+}
+
+.right::before,
+.left::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 42%, var(--frame) 43% 57%, transparent 58%);
+  content: "";
+}
+
+.question {
+  color: #ebff9e;
+  font: 900 calc(var(--half-edge) * 1.52) / 1 system-ui, sans-serif;
+  text-shadow: 1px 1px #421f13, 2px 2px #421f13, 3px 3px #421f13;
+}
+
+@keyframes parachute-sway {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(12deg); }
+}
+
+@keyframes canopy-turn {
+  0%, 100% { transform: rotateX(-13deg) rotateY(-16deg); }
+  50% { transform: rotateX(-19deg) rotateY(17deg); }
+}
+
+@keyframes crate-turn {
+  0%, 100% { transform: rotateX(-19deg) rotateY(-34deg); }
+  50% { transform: rotateX(-24deg) rotateY(-52deg); }
+}
+
+@media (min-width: 640px) {
+  .modelFrame { --model-scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rig,
+  .assembly,
+  .crate { animation: none; }
+}
