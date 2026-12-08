@@ -125,7 +125,9 @@ export default function TimePredictionForm() {
 
       <div className={styles.actions}>
         {saved ? (
-          <p className={styles.saved} role="status">Your prediction is saved in this browser.</p>
+          <p className={styles.saved} role="status">
+            Predicted! We&apos;ll let you know when the <a href="/waitlist">Worm app</a> is ready and you can get reward!
+          </p>
         ) : (
           <ExpandableEmailForm
             label={candidate ? "Make your prediction" : "Choose Person of the Year"}
