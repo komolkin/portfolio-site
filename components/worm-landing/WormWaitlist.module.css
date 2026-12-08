@@ -80,13 +80,21 @@
 }
 
 .layoutSwitcher {
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 180ms ease-out;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .page:not([data-layout-hover]) .layoutSwitcher:not(:has(:focus-visible)) {
-    opacity: 0;
-    pointer-events: none;
+.page[data-layout-tap] .layoutSwitcher,
+.layoutSwitcher:has(:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .page[data-layout-hover] .layoutSwitcher {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 

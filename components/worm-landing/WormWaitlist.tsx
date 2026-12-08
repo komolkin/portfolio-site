@@ -19,12 +19,16 @@ const DONE_EVENT = "worm-waitlist-done";
 const LAYOUT_REVEAL_HEIGHT = 112;
 
 const LAYOUT_OPTIONS = [
-  { value: "inline-box", label: "Inline box" },
-  { value: "chrome-box", label: "Chrome box" },
-  { value: "parachute", label: "Parachute" },
+  { value: "inline-box", label: "Inline box", shortLabel: "Inline" },
+  { value: "chrome-box", label: "Chrome box", shortLabel: "Chrome" },
+  { value: "parachute", label: "Parachute", shortLabel: "Parachute" },
 ] as const;
 
 type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number]["value"];
+
+function nearPageBottom(pointerY: number) {
+  return window.innerHeight - pointerY <= LAYOUT_REVEAL_HEIGHT;
+}
 
 function readDoneFromStorage() {
   try {
@@ -174,10 +178,17 @@ export function WormWaitlist() {
       className={`fixed inset-0 z-[80] bg-white text-[#141416] ${allo.className} ${styles.page}`}
       onPointerMove={({ pointerType, currentTarget, clientY }) => {
         if (pointerType === "touch") return;
-        const nearBottom = window.innerHeight - clientY <= LAYOUT_REVEAL_HEIGHT;
-        currentTarget.toggleAttribute("data-layout-hover", nearBottom);
+        currentTarget.toggleAttribute("data-layout-hover", nearPageBottom(clientY));
       }}
       onPointerLeave={({ currentTarget }) => currentTarget.removeAttribute("data-layout-hover")}
+      onClick={({ nativeEvent, detail, clientY, currentTarget }) => {
+        if (detail === 0) return;
+        const touch = "pointerType" in nativeEvent && nativeEvent.pointerType === "touch";
+        const hoverDesktop = window.matchMedia("(min-width: 768px) and (hover: hover) and (pointer: fine)").matches;
+        if (touch || !hoverDesktop) {
+          currentTarget.toggleAttribute("data-layout-tap", nearPageBottom(clientY));
+        }
+      }}
     >
       {layout === "parachute" ? (
         <div className="pointer-events-none absolute inset-0 z-[40] overflow-hidden">
@@ -194,7 +205,7 @@ export function WormWaitlist() {
           className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{ transform: `translateX(${activeLayoutIndex * 100}%)` }}
         />
-        {LAYOUT_OPTIONS.map(({ value, label }) => (
+        {LAYOUT_OPTIONS.map(({ value, label, shortLabel }) => (
           <label key={value} className="relative cursor-pointer">
             <input
               type="radio"
@@ -205,7 +216,8 @@ export function WormWaitlist() {
               className="peer sr-only"
             />
             <span className="block rounded-full px-3 py-1.5 text-[#514f49] transition-colors duration-300 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#141416] motion-reduce:transition-none">
-              {label}
+              <span className="md:hidden">{shortLabel}</span>
+              <span className="hidden md:inline">{label}</span>
             </span>
           </label>
         ))}
