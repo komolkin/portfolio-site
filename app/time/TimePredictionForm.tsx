@@ -7,12 +7,12 @@ import ExpandableEmailForm from "@/components/worm-landing/ExpandableEmailForm";
 import styles from "./time.module.css";
 
 const candidates = [
-  { id: "james", name: "James Talarico", odds: 28.6 },
-  { id: "abdul", name: "Abdul El-Sayed", odds: 18 },
-  { id: "scott", name: "Scott Colom", odds: 18 },
-  { id: "adam", name: "Adam Hamilton", odds: 15 },
-  { id: "annie", name: "Annie Andrews", odds: 17 },
-  { id: "mary", name: "Mary Peltola", odds: 14 },
+  { id: "james", name: "James Talarico", odds: 28.6, portrait: "james-cutout.webp" },
+  { id: "abdul", name: "Abdul El-Sayed", odds: 18, portrait: "abdul-cutout.webp" },
+  { id: "scott", name: "Scott Colom", odds: 18, portrait: "scott-illustrated.webp" },
+  { id: "adam", name: "Adam Hamilton", odds: 15, portrait: "adam-illustrated.webp" },
+  { id: "annie", name: "Annie Andrews", odds: 17, portrait: "annie-illustrated.webp" },
+  { id: "mary", name: "Mary Peltola", odds: 14, portrait: "mary-cutout.webp" },
 ] as const;
 
 const predictionKey = "worm:time-2026:prediction";
@@ -71,7 +71,7 @@ export default function TimePredictionForm() {
   return (
     <div className={styles.form}>
       <fieldset className={styles.choices} aria-label="Your prediction" disabled={saved}>
-        {candidates.map(({ id, name, odds }, index) => (
+        {candidates.map(({ id, name, odds, portrait }, index) => (
           <label
             key={id}
             className={styles.choice}
@@ -112,7 +112,7 @@ export default function TimePredictionForm() {
               </span>
               <span className={styles.portrait}>
                 <Image
-                  src={`/time/portraits/${id}-cutout.webp`}
+                  src={`/time/portraits/${portrait}`}
                   alt=""
                   fill
                   sizes="(max-width: 767px) calc(45vw - 15px), 155px"
