@@ -138,7 +138,7 @@ function EarlyAccessForm({ onDone, large }: { onDone: () => void; large: boolean
   return (
     <ExpandableEmailForm
       label="Join the waitlist"
-      collapsedWidth={large ? "calc(clamp(180px, 17.9vw, 304px) + 1rem)" : undefined}
+      collapsedWidth={large ? "var(--inline-signup-width)" : undefined}
       expandedWidth={large ? "min(clamp(320px, 34vw, 560px), calc(100vw - 6.5rem))" : undefined}
       formHeight={large ? "var(--inline-signup-height)" : undefined}
       backButtonSize={large ? "var(--inline-signup-button-size)" : undefined}

@@ -1,5 +1,6 @@
 .page {
   --inline-signup-height: clamp(52px, 5.2vw, 88px);
+  --inline-signup-width: 168px;
   --inline-signup-button-size: calc(var(--inline-signup-height) - 1rem);
 }
 
@@ -61,6 +62,10 @@
 }
 
 @media (min-width: 768px) {
+  .page {
+    --inline-signup-width: calc(clamp(180px, 17.9vw, 304px) + 1rem);
+  }
+
   .inlineMain {
     padding-bottom: calc(4rem + 20px);
   }
