@@ -63,7 +63,7 @@
 
 @media (min-width: 768px) {
   .page {
-    --inline-signup-width: calc(clamp(180px, 17.9vw, 304px) + 1rem);
+    --inline-signup-width: clamp(160px, 17vw - 8px, 280px);
   }
 
   .inlineMain {
