@@ -12,7 +12,6 @@ import ChromeCrateModel from "@/components/worm-landing/ChromeCrateModel";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
 import { allo } from "@/lib/fonts";
-import AppleMark from "./AppleMark";
 import styles from "./WormWaitlist.module.css";
 
 const STORAGE_KEY = "worm_waitlist_submitted";
@@ -138,14 +137,13 @@ function EarlyAccessForm({ onDone, large }: { onDone: () => void; large: boolean
 
   return (
     <ExpandableEmailForm
-      label="Get Early Access"
+      label="Join the waitlist"
       collapsedWidth={large ? "calc(clamp(180px, 17.9vw, 304px) + 1rem)" : undefined}
       expandedWidth={large ? "min(clamp(320px, 34vw, 560px), calc(100vw - 6.5rem))" : undefined}
       formHeight={large ? "var(--inline-signup-height)" : undefined}
       backButtonSize={large ? "var(--inline-signup-button-size)" : undefined}
       inputClassName={large ? "pl-5 pr-[calc(var(--inline-signup-height)-0.25rem)] text-[17px] sm:pl-[clamp(22px,2vw,34px)] sm:text-[clamp(20px,1.875vw,30px)]" : undefined}
-      triggerIcon={large ? <AppleMark className="h-[1em] w-[0.8em] shrink-0" /> : undefined}
-      triggerClassName={`font-medium tracking-[-0.015em] ${large ? `gap-2.5 bg-[#efefef] text-[clamp(17px,1.65vw,28px)] text-black focus-visible:!outline-black ${styles.inlineSignupTrigger}` : "bg-black text-[17px] text-white"}`}
+      triggerClassName={`font-medium tracking-[-0.015em] ${large ? `bg-[#efefef] text-[clamp(17px,1.65vw,28px)] text-black focus-visible:!outline-black ${styles.inlineSignupTrigger}` : "bg-black text-[17px] text-white"}`}
       submitClassName={`grid place-items-center rounded-full bg-black text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-40 ${large ? "size-[var(--inline-signup-button-size)] [&>svg]:size-[clamp(1rem,1.4vw,1.5rem)]" : "size-9"}`}
       noValidate
       submitting={submitting}
