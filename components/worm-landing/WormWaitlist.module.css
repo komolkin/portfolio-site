@@ -42,12 +42,22 @@
   margin-bottom: 2rem;
 }
 
-.inlineTitle {
-  font-size: clamp(38px, 6vw, 64px);
-}
-
 .inlineCube {
   order: -1;
+}
+
+@media (width < 768px) {
+  .inlineTitle {
+    font-size: clamp(54px, 17vw, 88px);
+  }
+
+  .inlineTitle > span {
+    display: block;
+  }
+
+  .inlineCube {
+    --standalone-crate-scale: 1.38;
+  }
 }
 
 @media (min-width: 768px) {
