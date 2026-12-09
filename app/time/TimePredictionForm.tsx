@@ -2,14 +2,21 @@
 
 import { animate, useReducedMotion } from "framer-motion";
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import ExpandableEmailForm from "@/components/worm-landing/ExpandableEmailForm";
 import { candidates, type CandidateId } from "./candidates";
 import styles from "./time.module.css";
 
 const predictionKey = "worm:time-2026:prediction";
+const featuredCandidate = candidates.reduce((leader, candidate) =>
+  candidate.odds > leader.odds ? candidate : leader,
+);
+const ballotCandidates = [
+  featuredCandidate,
+  ...candidates.filter(({ id }) => id !== featuredCandidate.id),
+];
 
-export default function TimePredictionForm() {
+export default function TimePredictionForm({ children }: { children: ReactNode }) {
   const [picked, setPicked] = useState<CandidateId | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,11 +68,35 @@ export default function TimePredictionForm() {
 
   return (
     <div className={styles.form}>
+      <div className={styles.sidebar}>
+        {children}
+        <div className={styles.actions}>
+          {saved ? (
+            <p className={styles.saved} role="status">
+              Predicted! We&apos;ll let you know when the <a href="/waitlist">Worm app</a> is ready and you can get reward!
+            </p>
+          ) : (
+            <ExpandableEmailForm
+              label={candidate ? "Make your prediction" : "Choose Person of the Year"}
+              submitLabel="Save prediction"
+              collapsedWidth={270}
+              triggerClassName={styles.predictionTrigger}
+              triggerDisabled={!candidate}
+              submitClassName={styles.predictionSave}
+              maxLength={254}
+              onSubmit={submitPrediction}
+              onCollapse={() => setError(null)}
+            >
+              {error ? <p className={styles.error} role="alert">{error}</p> : null}
+            </ExpandableEmailForm>
+          )}
+        </div>
+      </div>
       <fieldset className={styles.choices} aria-label="Your prediction" disabled={saved}>
-        {candidates.map(({ id, name, odds, portrait }, index) => (
+        {ballotCandidates.map(({ id, name, odds, portrait }, index) => (
           <label
             key={id}
-            className={styles.choice}
+            className={index === 0 ? `${styles.choice} ${styles.featured}` : styles.choice}
             style={{ animationDelay: `${140 + index * 35}ms` }}
             onClick={(event) => {
               const { control } = event.currentTarget;
@@ -106,35 +137,13 @@ export default function TimePredictionForm() {
                   src={`/time/portraits/${portrait}`}
                   alt=""
                   fill
-                  sizes="(max-width: 767px) calc(45vw - 15px), 155px"
+                  sizes={index === 0 ? "(max-width: 600px) 90vw, (max-width: 840px) 540px, 465px" : "60px"}
                 />
               </span>
             </span>
           </label>
         ))}
       </fieldset>
-
-      <div className={styles.actions}>
-        {saved ? (
-          <p className={styles.saved} role="status">
-            Predicted! We&apos;ll let you know when the <a href="/waitlist">Worm app</a> is ready and you can get reward!
-          </p>
-        ) : (
-          <ExpandableEmailForm
-            label={candidate ? "Make your prediction" : "Choose Person of the Year"}
-            submitLabel="Save prediction"
-            collapsedWidth={270}
-            triggerClassName={styles.predictionTrigger}
-            triggerDisabled={!candidate}
-            submitClassName={styles.predictionSave}
-            maxLength={254}
-            onSubmit={submitPrediction}
-            onCollapse={() => setError(null)}
-          >
-            {error ? <p className={styles.error} role="alert">{error}</p> : null}
-          </ExpandableEmailForm>
-        )}
-      </div>
     </div>
   );
 }
