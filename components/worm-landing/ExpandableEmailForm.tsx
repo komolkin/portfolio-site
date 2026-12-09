@@ -61,6 +61,7 @@ function Spinner() {
 
 export default function ExpandableEmailForm({
   label,
+  emailPlaceholder = "Enter your email",
   submitLabel = "Submit email",
   collapsedWidth = 180,
   expandedWidth,
@@ -69,6 +70,7 @@ export default function ExpandableEmailForm({
   triggerClassName,
   triggerIcon,
   triggerDisabled = false,
+  autoExpandKey = null,
   submitClassName,
   inputClassName,
   onSubmit,
@@ -80,6 +82,7 @@ export default function ExpandableEmailForm({
   children,
 }: {
   label: string;
+  emailPlaceholder?: string;
   submitLabel?: string;
   collapsedWidth?: number | string;
   expandedWidth?: string;
@@ -88,6 +91,7 @@ export default function ExpandableEmailForm({
   triggerClassName?: string;
   triggerIcon?: ReactNode;
   triggerDisabled?: boolean;
+  autoExpandKey?: string | null;
   submitClassName?: string;
   inputClassName?: string;
   onSubmit: FormEventHandler<HTMLFormElement>;
@@ -98,23 +102,29 @@ export default function ExpandableEmailForm({
   maxLength?: number;
   children?: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(() => autoExpandKey !== null && !triggerDisabled);
+  const [previousAutoExpandKey, setPreviousAutoExpandKey] = useState(autoExpandKey);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const focusEmailOnExpand = useRef(false);
   const returnFocus = useRef(false);
   const useAquaTrigger = triggerClassName === undefined;
   const submitButtonProps = { type: "submit", disabled: submitting, "aria-label": submitLabel } as const;
   const submitButtonIcon = submitting ? <Spinner /> : <ArrowRight />;
   const backButtonSpace = backButtonSize ? `calc(${backButtonSize} + 10px)` : "50px";
 
-  if (triggerDisabled && expanded) {
+  if (autoExpandKey !== previousAutoExpandKey) {
+    setPreviousAutoExpandKey(autoExpandKey);
+    setExpanded(autoExpandKey !== null && !triggerDisabled);
+  } else if (triggerDisabled && expanded) {
     setExpanded(false);
   }
 
   useEffect(() => {
-    if (expanded) {
+    if (expanded && focusEmailOnExpand.current) {
+      focusEmailOnExpand.current = false;
       inputRef.current?.focus();
-    } else if (returnFocus.current) {
+    } else if (!expanded && returnFocus.current) {
       triggerRef.current?.focus();
       returnFocus.current = false;
     }
@@ -165,7 +175,10 @@ export default function ExpandableEmailForm({
             type="button"
             disabled={expanded || triggerDisabled}
             aria-hidden={expanded}
-            onClick={() => setExpanded(true)}
+            onClick={() => {
+              focusEmailOnExpand.current = true;
+              setExpanded(true);
+            }}
             className={`absolute inset-0 z-[2] flex items-center justify-center rounded-full transition-opacity ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${triggerClassName ?? "text-[17px] font-medium tracking-[-0.015em]"} ${expanded ? "pointer-events-none opacity-0 duration-200" : "opacity-100 delay-300 duration-500"}`}
           >
             {triggerIcon}
@@ -180,7 +193,7 @@ export default function ExpandableEmailForm({
             required
             maxLength={maxLength}
             disabled={!expanded || submitting}
-            placeholder="Enter your email"
+            placeholder={emailPlaceholder}
             aria-label="Email"
             aria-hidden={!expanded}
             className={`relative z-[2] h-full w-full min-w-0 appearance-none rounded-full bg-transparent text-[#141416] outline-none placeholder:text-[#8a8882] transition-opacity ease-out ${inputClassName ?? "pl-4 pr-12 text-[16px] sm:pl-5 sm:text-[15px]"} ${expanded ? "opacity-100 delay-200 duration-500" : "pointer-events-none opacity-0 duration-300"}`}

@@ -62,6 +62,7 @@ import {
 import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
+import CashOutShareDialog from "./CashOutShareDialog";
 import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
 import CashOutToast, { useCashOutToast } from "./CashOutToast";
 import { cashOutSound } from "./tradeSounds";
@@ -72,7 +73,7 @@ import MarketScreen, {
   type MarketScreenOption,
   type MarketScreenPick,
 } from "./MarketScreen";
-import { SHARED_MARKET_PARAM } from "./marketShareCards";
+import { SHARED_MARKET_PARAM, type CashOutResult } from "./marketShareCards";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import {
   MARKET_CARD_ACTION,
@@ -2340,8 +2341,8 @@ export default function MainFeed({
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
   const { message: feedToast, showToast: showFeedToast } = useTopToast();
-  const { notice: cashOutNotice, showCashOut } = useCashOutToast();
-  const pendingCashOutPayout = useRef<number | null>(null);
+  const { notice: cashOutNotice, shareResult, showCashOut, finishToast, dismissShare } = useCashOutToast();
+  const pendingCashOut = useRef<CashOutResult | null>(null);
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
@@ -2712,15 +2713,15 @@ export default function MainFeed({
       amount: payout,
       partial: remainingStake > 0,
     });
-    pendingCashOutPayout.current = payout;
+    pendingCashOut.current = { title, outcome: outcomeLabel ?? position.outcome, payout, soldStake };
     closeCashOut();
     return true;
   }
 
   function showCashOutAfterClose() {
-    const payout = pendingCashOutPayout.current;
-    pendingCashOutPayout.current = null;
-    if (payout !== null) showCashOut(payout);
+    const result = pendingCashOut.current;
+    pendingCashOut.current = null;
+    if (result) showCashOut(result);
   }
 
   const positionsRef = useRef(positions);
@@ -3196,7 +3197,7 @@ export default function MainFeed({
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
         pushedBack={Boolean(publicProfile && !activityMarket && !openMarket && !profileFollowList) && !reducedMotion}
-        cashOutToast={!marketStoryDialog && <CashOutToast notice={cashOutNotice} className="absolute inset-x-0 bottom-full z-[2] pb-1" />}
+        cashOutToast={!marketStoryDialog && <CashOutToast notice={cashOutNotice} onExited={finishToast} className="absolute inset-x-0 bottom-full z-[2] pb-1" />}
       />
 
       <SendWalletSheet
@@ -3312,7 +3313,7 @@ export default function MainFeed({
             {marketSheet}
           </AnimatePresence>
           <TopToast message={feedToast} />
-          <CashOutToast notice={cashOutNotice} className="absolute inset-x-0 bottom-[max(28px,env(safe-area-inset-bottom,0px))] z-[60]" />
+          <CashOutToast notice={cashOutNotice} onExited={finishToast} className="absolute inset-x-0 bottom-[max(28px,env(safe-area-inset-bottom,0px))] z-[60]" />
         </>,
         marketStoryDialog,
       )}
@@ -3320,6 +3321,7 @@ export default function MainFeed({
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
       {depositSource === "market" && marketStoryDialog ? createPortal(depositSheet, marketStoryDialog) : depositSheet}
       <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onClosed={showCashOutAfterClose} onConfirm={confirmCashOut} />
+      {shareResult && <CashOutShareDialog result={shareResult} onClose={dismissShare} />}
       {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
   );

@@ -16,12 +16,24 @@ export type MarketShareCard = {
   file: File;
 };
 
+export type CashOutResult = {
+  title: string;
+  outcome: string;
+  soldStake: number;
+  payout: number;
+};
+
 const ART_WIDTH = 720;
 const PADDING = 52;
 const CONTENT_WIDTH = ART_WIDTH - PADDING * 2;
 const ACCENT = "#baff54";
 const SHARE_WORDMARK = "/worm-app-3/share-wordmark.png";
 const WORDMARK_WIDTH = 140;
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+export function cashOutProfitLabel({ payout, soldStake }: CashOutResult) {
+  return `+${dollars.format(payout - soldStake)}`;
+}
 
 function loadArtwork(src: string | undefined) {
   return new Promise<HTMLImageElement | null>((resolve) => {
@@ -78,6 +90,66 @@ function fitTitle(context: CanvasRenderingContext2D, title: string, font: string
   }
   context.font = `700 22px ${font}`;
   return { lines: wrapText(context, title), lineHeight: 24 };
+}
+
+async function exportPng(canvas: HTMLCanvasElement, filename: string) {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Could not export the share card.");
+  return new File([blob], filename, { type: blob.type });
+}
+
+export async function makeCashOutShareCard(result: CashOutResult, font: string) {
+  const [wordmark] = await Promise.all([loadArtwork(SHARE_WORDMARK), document.fonts.ready]);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = MARKET_SHARE_FORMATS[0].width;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the share card.");
+  const scale = canvas.width / ART_WIDTH;
+  context.scale(scale, scale);
+
+  const tint = context.createRadialGradient(660, 60, 12, 660, 60, 680);
+  tint.addColorStop(0, "#285839");
+  tint.addColorStop(1, "#0c2019");
+  context.fillStyle = tint;
+  context.fillRect(0, 0, ART_WIDTH, ART_WIDTH);
+  context.strokeStyle = "#baff5425";
+  context.lineWidth = 2;
+  for (const radius of [108, 146, 184, 222, 260]) {
+    context.beginPath();
+    context.ellipse(695, 79, radius * 1.15, radius, -Math.PI / 5, 0, 2 * Math.PI);
+    context.stroke();
+  }
+
+  if (wordmark) {
+    drawLogo(context, wordmark, PADDING + WORDMARK_WIDTH / 2, 80, WORDMARK_WIDTH);
+  } else {
+    context.font = `700 36px ${font}`;
+    context.fillStyle = "#fff";
+    context.fillText("Worm", PADDING, 92);
+  }
+
+  context.fillStyle = "#ecffe2";
+  context.font = `600 30px ${font}`;
+  context.fillText("Realized profit", PADDING, 215);
+  context.fillStyle = ACCENT;
+  context.font = `700 110px ${font}`;
+  context.fillText(cashOutProfitLabel(result), PADDING, 327, CONTENT_WIDTH);
+
+  const title = fitTitle(context, result.title, font, 41, 4);
+  context.fillStyle = "#fff";
+  title.lines.forEach((line, index) => {
+    context.fillText(line, PADDING, 417 + index * (title.lineHeight + 4), CONTENT_WIDTH);
+  });
+
+  context.fillStyle = "#d2f3da50";
+  context.fillRect(PADDING, 600, CONTENT_WIDTH, 1);
+  context.font = `600 26px ${font}`;
+  context.fillStyle = "#ecffe2";
+  context.fillText(result.outcome, PADDING, 654, CONTENT_WIDTH * 0.36);
+  context.textAlign = "right";
+  context.fillText(`Cashed out ${dollars.format(result.payout)}`, ART_WIDTH - PADDING, 654, CONTENT_WIDTH * 0.62);
+
+  return exportPng(canvas, "worm-cash-out.png");
 }
 
 function drawTitle(context: CanvasRenderingContext2D, title: string, font: string, bottom: number, large: boolean, extraLeading = 0) {
@@ -241,11 +313,9 @@ async function renderCard(
     drawPhotoOdds(context, pick, font, oddsBaseline);
   }
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("Could not export the share card.");
   return {
     format,
-    file: new File([blob], `worm-${market.id}-${format.id}.png`, { type: blob.type }),
+    file: await exportPng(canvas, `worm-${market.id}-${format.id}.png`),
   };
 }
 

@@ -1,0 +1,105 @@
+.footer {
+  --footer-text: #191918;
+  --footer-muted: #595956;
+  --footer-line: #d7d7d4;
+  color: var(--footer-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.footer[data-theme="dark"] {
+  --footer-text: #f1edea;
+  --footer-muted: #bdb1a7;
+  --footer-line: #39332e;
+}
+
+.inner {
+  width: min(1120px, calc(100% - clamp(32px, 8vw, 96px)));
+  margin-inline: auto;
+  padding-block-end: max(32px, env(safe-area-inset-bottom));
+}
+
+.wordmark {
+  width: 100%;
+  height: auto;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 2.7fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 44px);
+  margin-top: clamp(32px, 6vw, 74px);
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.groups h2 {
+  margin-bottom: 12px;
+  color: var(--footer-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.groups ul {
+  display: grid;
+  gap: 10px;
+}
+
+.socials {
+  display: grid;
+  grid-template-columns: repeat(5, 24px);
+  gap: 8px;
+  align-self: start;
+  width: max-content;
+  margin-left: -3px;
+  background: url("/worm/footer-social-links.svg") center no-repeat;
+}
+
+.socials a {
+  height: 28px;
+  border-radius: 4px;
+}
+
+.socials a:hover {
+  box-shadow: inset 0 0 0 1px var(--footer-line);
+}
+
+.footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.risk,
+.copyright {
+  color: var(--footer-muted);
+  font-size: 13px;
+}
+
+.copyright {
+  margin-top: clamp(28px, 5vw, 64px);
+}
+
+@media (max-width: 760px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .groups {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+  .risk {
+    max-width: 60ch;
+  }
+}
