@@ -619,6 +619,25 @@ export function AmountSheetHeader({
   );
 }
 
+const amountSheetBalanceFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+export function AmountSheetBalance({ amount, tone = "light", className = "" }: {
+  amount: number;
+  tone?: "light" | "dark";
+  className?: string;
+}) {
+  return (
+    <p className={`text-[13px] font-medium tabular-nums ${tone === "light" ? "text-black/45" : "text-white/45"} ${className}`}>
+      Balance: {amountSheetBalanceFormat.format(amount)}
+    </p>
+  );
+}
+
 export function AmountKeypad({
   onKey,
   className = "",

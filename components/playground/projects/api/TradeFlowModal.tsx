@@ -22,8 +22,8 @@ import type { UserPlacedTrade } from "./userTrades";
 import type { PolymarketWalletPosition } from "@/lib/polymarketscan";
 import type { SharePositionPayload } from "./SharePositionModal";
 import { GifThumb, TakeComposer } from "./richMessage";
-import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
-import DepositModal, { WORM_DEPOSIT_METHODS } from "./DepositModal";
+import { AmountKeypad, AmountSheetBalance, SheetPager, applyAmountKey, ui } from "./ui";
+import DepositModal, { WORM_DEPOSIT_OPTIONS } from "./DepositModal";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
 import { DrawerDollarSign } from "@/components/worm-app-3/DrawerDollarSign";
 import drawerDollarStyles from "@/components/worm-app-3/DrawerDollarSign.module.css";
@@ -970,7 +970,7 @@ export default function TradeFlowModal({
               <DepositModal
                 embedded
                 theme={theme}
-                paymentMethods={useMarketSheetMotion ? WORM_DEPOSIT_METHODS : undefined}
+                {...(useMarketSheetMotion ? WORM_DEPOSIT_OPTIONS : undefined)}
                 balance={depositBalance ?? 0}
                 wallet=""
                 predictionAmount={depositAndPredict ? amount : undefined}
@@ -1060,14 +1060,7 @@ export default function TradeFlowModal({
                   </p>
                   <div className="mt-2 grid place-items-center">
                     {!amountValid && depositBalance !== undefined && (
-                      <p className={`col-start-1 row-start-1 text-[13px] font-medium tabular-nums ${muted}`}>
-                        Balance: {depositBalance.toLocaleString("en-US", {
-                          style: "currency",
-                          currency: "USD",
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 2,
-                        })}
-                      </p>
+                      <AmountSheetBalance amount={depositBalance} tone={theme} className="col-start-1 row-start-1" />
                     )}
                     <p
                       className={`col-start-1 row-start-1 text-[20px] font-medium transition-opacity duration-200 ${muted} ${

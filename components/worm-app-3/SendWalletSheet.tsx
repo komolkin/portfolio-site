@@ -3,6 +3,7 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { SuccessReceipt } from "@/components/playground/projects/api/SuccessReceipt";
+import { AmountSheetBalance } from "@/components/playground/projects/api/ui";
 import { DrawerDollarAmount } from "./DrawerDollarSign";
 import drawerDollarStyles from "./DrawerDollarSign.module.css";
 import { MARKET_COLORS } from "./marketColors";
@@ -103,7 +104,7 @@ function SendWalletForm({ balanceCents, onClose, onSend }: {
                 className={`${fieldClass} tabular-nums`}
               />
             </label>
-            <p className="text-sm text-black/55">Available balance {dollars.format(balanceCents / 100)}</p>
+            <AmountSheetBalance amount={balanceCents / 100} />
             {error && <p id={errorId} role="alert" className="text-sm" style={{ color: MARKET_COLORS.loss.text }}>{error}</p>}
             <button type="submit" disabled={balanceCents <= 0 || !recipient || !amount.trim()} className={primaryClass}>Review transfer</button>
           </form>

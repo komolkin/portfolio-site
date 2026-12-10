@@ -32,7 +32,19 @@ const TOSS_SOUND: Preset = {
   ],
 };
 
-export default function ChromeCrateModel({ standalone = false }: { standalone?: boolean }) {
+type ChromeCrateModelProps = {
+  standalone?: boolean;
+  interactive?: boolean;
+  className?: string;
+  onReady?: () => void;
+};
+
+export default function ChromeCrateModel({
+  standalone = false,
+  interactive = true,
+  className,
+  onReady,
+}: ChromeCrateModelProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const turn = useMotionValue(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -41,12 +53,12 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
   const nextBurst = useRef(0);
 
   useEffect(() => {
-    if (!standalone || reducedMotion) return;
+    if (!standalone || !interactive || reducedMotion) return;
     for (const artwork of BROWSE_CATEGORY_ARTWORK) {
       const image = new window.Image();
       image.src = artwork;
     }
-  }, [standalone, reducedMotion]);
+  }, [standalone, interactive, reducedMotion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -74,11 +86,15 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
     };
   }, [reducedMotion, standalone, turn]);
 
+  useEffect(() => {
+    if (model !== "loading") onReady?.();
+  }, [model, onReady]);
+
   const finishBurst = useCallback((burstId: number) => {
     setBursts((current) => current.filter(({ id }) => id !== burstId));
   }, []);
 
-  function spinOnReveal(event: AnimationEvent<HTMLButtonElement>) {
+  function spinOnReveal(event: AnimationEvent<HTMLElement>) {
     if (reducedMotion || event.target !== event.currentTarget) return;
 
     const reveal = event.currentTarget.getAnimations().find(
@@ -141,7 +157,12 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
     </span>
   );
 
-  return standalone ? (
+  if (!standalone) return crateModel;
+  if (!interactive) {
+    return <span className={className} onAnimationStart={spinOnReveal}>{crateModel}</span>;
+  }
+
+  return (
     <>
       <button
         type="button"
@@ -159,5 +180,5 @@ export default function ChromeCrateModel({ standalone = false }: { standalone?: 
         <CategoryConfetti key={burst.id} burst={burst} onComplete={finishBurst} />
       ))}
     </>
-  ) : crateModel;
+  );
 }

@@ -18,12 +18,13 @@ export function SuccessReceipt({
   note?: string;
 }) {
   const muted = light ? "text-black/55" : "text-white/60";
+  const surface = light ? "bg-[#f0f0f0]" : "bg-white/[0.08]";
 
   return (
     <div className="mx-auto w-full max-w-[300px] shrink-0">
-      <dl className={`divide-y text-left text-[14px] ${light ? "divide-black/[0.08]" : "divide-white/[0.06]"}`}>
+      <dl className={`grid gap-1.5 rounded-2xl px-4 py-3 text-left text-[14px] ${surface}`}>
         {rows.map(({ label, value }) => (
-          <div key={label} className="flex items-center justify-between gap-3 py-3">
+          <div key={label} className="flex items-center justify-between gap-3">
             <dt className={muted}>{label}</dt>
             <dd className="min-w-0 text-right font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
           </div>

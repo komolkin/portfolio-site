@@ -33,10 +33,11 @@ import {
 } from "./sheetMotion";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "@/components/playground/projects/api/PositionSuccess";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "@/components/playground/projects/api/SheetButtonLoader";
-import DepositModal, { WORM_DEPOSIT_METHODS } from "@/components/playground/projects/api/DepositModal";
+import DepositModal, { WORM_DEPOSIT_OPTIONS } from "@/components/playground/projects/api/DepositModal";
 import {
   AmountKeypad,
   AmountSheetHeader,
+  AmountSheetBalance,
   SheetPager,
   applyAmountKey,
 } from "@/components/playground/projects/api/ui";
@@ -418,7 +419,7 @@ export function ComboSheet({
                 <DepositModal
                   embedded
                   theme="light"
-                  paymentMethods={WORM_DEPOSIT_METHODS}
+                  {...WORM_DEPOSIT_OPTIONS}
                   wallet=""
                   balance={balance}
                   predictionAmount={depositDraft.stake}
@@ -501,9 +502,7 @@ export function ComboSheet({
                     </p>
                     <div className="mt-2 grid place-items-center text-black/55">
                       {!stakeValid && (
-                        <p className="col-start-1 row-start-1 text-[13px] font-medium tabular-nums">
-                          Balance: {formatUsd(balance)}
-                        </p>
+                        <AmountSheetBalance amount={balance} className="col-start-1 row-start-1" />
                       )}
                       <p
                         className={`col-start-1 row-start-1 text-[20px] font-medium transition-opacity duration-200 ${

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { motion, useIsPresent, useReducedMotion } from "framer-motion";
 import {
   SHEET_BACKDROP_CLASS,
@@ -22,6 +22,7 @@ import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoad
 import { SuccessReceipt } from "./SuccessReceipt";
 
 export const DEMO_WALLET_ADDRESS = "0xA1b2C3d4E5f6789012345678901234567890AbCd";
+const DEMO_SOLANA_ADDRESS = "ECJ1Xv5gErEUjCoCpdc8zHCq1cPbnaYU6m4KkKwA1Lka";
 
 const CLOSE_THRESHOLD_PX = 72;
 const MIN_AMOUNT = 10;
@@ -43,14 +44,14 @@ const WIN_SPARKLES = [
   { bottom: "-8%", left: "48%", size: 7, delay: "300ms", color: "#FFFFFFB3" },
 ] as const;
 
-type Step = "amount" | "method" | "pay" | "processing" | "success";
+type Step = "amount" | "pay" | "processing" | "success";
 type Method = "apple" | "card" | "bank" | "crypto";
-export const WORM_DEPOSIT_METHODS = ["apple", "crypto"] as const;
+export const WORM_DEPOSIT_OPTIONS = { paymentMethods: ["apple", "crypto"], cryptoNetwork: "Solana" } as const;
 
 const METHODS: {
   id: Method;
   label: string;
-  detail: string;
+  detail?: string;
   instant: boolean;
 }[] = [
   { id: "apple", label: "Apple Pay", detail: "Instant", instant: true },
@@ -69,7 +70,6 @@ const METHODS: {
   {
     id: "crypto",
     label: "Crypto",
-    detail: "USDC on Polygon",
     instant: false,
   },
 ];
@@ -263,6 +263,7 @@ export default function DepositModal({
   embedded = false,
   backLabel,
   paymentMethods,
+  cryptoNetwork = "Polygon",
   predictionAmount,
   onPaymentStart,
   onClose,
@@ -275,6 +276,7 @@ export default function DepositModal({
   embedded?: boolean;
   backLabel?: string;
   paymentMethods?: readonly Method[];
+  cryptoNetwork?: "Polygon" | "Solana";
   predictionAmount?: number;
   onPaymentStart?: (button: HTMLButtonElement) => void;
   onClose: () => void;
@@ -299,6 +301,9 @@ export default function DepositModal({
   const [stepDir, setStepDir] = useState<1 | -1>(1);
   const [amountDigits, setAmountDigits] = useState("");
   const [method, setMethod] = useState<Method | null>("apple");
+  const [methodsExpanded, setMethodsExpanded] = useState(false);
+  const methodListId = useId();
+  const methodTriggerRef = useRef<HTMLButtonElement>(null);
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardCvc, setCardCvc] = useState("");
@@ -322,8 +327,10 @@ export default function DepositModal({
   onCloseRef.current = onClose;
   onCompleteRef.current = onComplete;
 
-  const cryptoAddress =
-    wallet && wallet.startsWith("0x")
+  const isSolanaDeposit = cryptoNetwork === "Solana";
+  const cryptoAddress = isSolanaDeposit
+    ? DEMO_SOLANA_ADDRESS
+    : wallet?.startsWith("0x")
       ? wallet
       : DEMO_WALLET_ADDRESS;
   const forPrediction = predictionAmount !== undefined;
@@ -338,6 +345,7 @@ export default function DepositModal({
     method === "card" ? cardReady : method === "crypto" ? true : Boolean(method);
 
   const goTo = (next: Step, dir: 1 | -1 = 1) => {
+    setMethodsExpanded(false);
     setStepDir(dir);
     setStep(next);
   };
@@ -376,8 +384,9 @@ export default function DepositModal({
     if (!isPresent) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (step === "method") {
-        goTo("amount", -1);
+      if (step === "amount" && methodsExpanded) {
+        setMethodsExpanded(false);
+        methodTriggerRef.current?.focus();
         return;
       }
       if (step === "pay") {
@@ -389,7 +398,7 @@ export default function DepositModal({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [step, isPresent]);
+  }, [step, isPresent, methodsExpanded]);
 
   useEffect(() => {
     if (!isPresent || step !== "amount" || forPrediction) return;
@@ -397,7 +406,10 @@ export default function DepositModal({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^\d$/.test(e.key)) pressKeyRef.current(e.key);
       else if (e.key === "Backspace") pressKeyRef.current("back");
-      else if (e.key === "Enter" && amountValidRef.current) goTo("pay");
+      else if (e.key === "Enter" && amountValidRef.current) {
+        if (e.target instanceof Element && e.target.closest("[data-payment-methods]")) return;
+        goTo("pay");
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -419,7 +431,8 @@ export default function DepositModal({
 
   const pickMethod = (next: Method) => {
     setMethod(next);
-    goTo("amount", -1);
+    setMethodsExpanded(false);
+    methodTriggerRef.current?.focus();
   };
 
   const pressKey = (key: string) => {
@@ -475,15 +488,13 @@ export default function DepositModal({
   };
 
   const ariaLabel =
-    step === "method"
-      ? "Choose payment method"
-      : step === "pay"
-        ? "Confirm deposit"
-        : step === "processing"
-          ? "Depositing"
-          : step === "success"
-            ? "Deposited"
-            : "Deposit";
+    step === "pay"
+      ? "Confirm deposit"
+      : step === "processing"
+        ? "Depositing"
+        : step === "success"
+          ? "Deposited"
+          : "Deposit";
 
   const showPaymentLoader = step === "processing" && (loaderOrigin !== null || onPaymentStart !== undefined);
   const content = (
@@ -519,19 +530,58 @@ export default function DepositModal({
                 </TextMorph>
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => goTo("method")}
-              className={`flex w-full shrink-0 items-center gap-3 rounded-[20px] border ${border} px-3.5 py-3 text-left transition-colors ${hover}`}
-            >
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${inset}`}>
-                <MethodGlyph id={method ?? "apple"} />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
-                {methodLabel(method ?? "apple")}
-              </span>
-              <ChevronIcon className={`h-4 w-4 shrink-0 rotate-90 ${muted}`} />
-            </button>
+            <div data-payment-methods className={`shrink-0 overflow-hidden rounded-[20px] border ${border}`}>
+              <button
+                ref={methodTriggerRef}
+                type="button"
+                aria-expanded={methodsExpanded}
+                aria-controls={methodListId}
+                onClick={() => setMethodsExpanded((expanded) => !expanded)}
+                className={`flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors ${hover}`}
+              >
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${inset}`}>
+                  <MethodGlyph id={method ?? "apple"} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
+                  {methodLabel(method ?? "apple")}
+                </span>
+                <ChevronIcon className={`h-4 w-4 shrink-0 motion-safe:transition-transform ${methodsExpanded ? "-rotate-90" : "rotate-90"} ${muted}`} />
+              </button>
+              <div
+                id={methodListId}
+                role="group"
+                aria-label="Payment methods"
+                aria-hidden={!methodsExpanded}
+                className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 ${methodsExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+              >
+                <div className={`min-h-0 overflow-hidden ${methodsExpanded ? "" : "invisible"}`}>
+                  {METHODS.filter(({ id }) => !paymentMethods || paymentMethods.includes(id)).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={item.id === method}
+                      onClick={() => pickMethod(item.id)}
+                      className={`flex w-full items-center gap-3 border-t ${border} px-3.5 py-2.5 text-left transition-colors ${hover}`}
+                    >
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${inset}`}>
+                        <MethodGlyph id={item.id} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold">{item.label}</span>
+                        <span className={`mt-0.5 block text-[12px] ${subtle}`}>
+                          {item.id === "crypto" ? `USDC on ${cryptoNetwork}` : item.detail}
+                        </span>
+                      </span>
+                      {item.id === method && (
+                        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={`size-4 shrink-0 ${muted}`}>
+                          <path d="m3.5 8 3 3 6-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
             {!forPrediction && <AmountKeypad onKey={pressKey} className="mt-3" tone={theme} />}
             <button
               type="button"
@@ -548,53 +598,6 @@ export default function DepositModal({
                   ? `Minimum ${formatUsdShort(MIN_AMOUNT)}`
                   : `Deposit ${formatUsdShort(amount)}`}
             </button>
-          </div>
-        )}
-        {step === "method" && (
-          <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-5 pb-5 pt-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="Back"
-                onClick={() => goTo("amount", -1)}
-                className={`flex h-9 w-9 items-center justify-center rounded-full ${backButton}`}
-              >
-                <BackIcon className="h-4 w-4" />
-              </button>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[20px] font-semibold tracking-[-0.02em]">
-                  Pay with
-                </h2>
-                <p className={`mt-0.5 text-[13px] ${muted}`}>
-                  {formatUsdMoney(amount)}
-                </p>
-              </div>
-            </div>
-            <div className={`overflow-hidden rounded-[20px] ${surface}`}>
-              {METHODS.filter(({ id }) => !paymentMethods || paymentMethods.includes(id)).map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => pickMethod(item.id)}
-                  className={`flex w-full items-center gap-3 px-3.5 py-3.5 text-left transition-colors ${hover} ${
-                    index > 0 ? `border-t ${border}` : ""
-                  }`}
-                >
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${inset}`}>
-                    <MethodGlyph id={item.id} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">
-                      {item.label}
-                    </span>
-                    <span className={`mt-0.5 block text-[12px] ${subtle}`}>
-                      {item.detail}
-                    </span>
-                  </span>
-                  <ChevronIcon className={`h-4 w-4 shrink-0 ${subtle}`} />
-                </button>
-              ))}
-            </div>
           </div>
         )}
         {step === "pay" && method && (
@@ -728,9 +731,9 @@ export default function DepositModal({
             {method === "crypto" && (
               <div className={`rounded-[20px] ${surface} px-3.5 py-3.5`}>
                 <p className={`text-[12px] font-medium ${muted}`}>
-                  Send USDC on Polygon
+                  {isSolanaDeposit ? "USDC on Solana" : "Send USDC on Polygon"}
                 </p>
-                <p className="mt-2 break-all font-mono text-[13px] leading-snug ">
+                <p className="mt-2 break-all font-mono text-[13px] leading-snug">
                   {cryptoAddress}
                 </p>
                 <button
@@ -741,10 +744,12 @@ export default function DepositModal({
                   <CopyIcon className="h-4 w-4" />
                   {copied ? "Copied" : "Copy address"}
                 </button>
-                <p className={`mt-3 text-[12px] leading-snug ${subtle}`}>
-                  Only send USDC on Polygon to {shortWallet(cryptoAddress)}.
-                  This demo credits you as soon as you confirm.
-                </p>
+                {!isSolanaDeposit && (
+                  <p className={`mt-3 text-[12px] leading-snug ${subtle}`}>
+                    Only send USDC on Polygon to {shortWallet(cryptoAddress)}.
+                    This demo credits you as soon as you confirm.
+                  </p>
+                )}
               </div>
             )}
             <div className={`rounded-[20px] ${surface} px-3.5 py-1`}>

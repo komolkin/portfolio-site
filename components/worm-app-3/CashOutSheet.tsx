@@ -14,7 +14,6 @@ import styles from "./CashOutSheet.module.css";
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const profitFormat = { style: "currency", currency: "USD", signDisplay: "exceptZero" } as const;
 const TICK_INTERVAL = 10;
-const sliderTicks = Array.from({ length: 100 / TICK_INTERVAL + 1 }, (_, index) => index * TICK_INTERVAL);
 
 export type CashOutQuote = {
   position: PlacedPosition;
@@ -82,25 +81,35 @@ function CashOutAmount({ quote, percent, actionLabel, onPercentChange, onConfirm
           )}
         </p>
       </div>
-      <div className={styles.sliderControl}>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={percent}
-          aria-label="Percentage to cash out"
-          aria-valuetext={`${percent}%`}
-          onChange={(event) => changePercent(event.currentTarget.valueAsNumber)}
-          className={styles.slider}
-        />
-        <div aria-hidden="true" className={styles.rail}>
-          <div className={styles.ticks}>
-            {sliderTicks.map((tick) => <span key={tick} className="size-1 rounded-full bg-black/20" />)}
-          </div>
-          <div className={styles.fill} style={{ "--progress": percent / 100 } as CSSProperties}>
-            <span className={styles.badge}>
-              <span className={styles.badgeValue}>{percent}%</span>
-            </span>
+      <div className="shrink-0">
+        <div className="flex items-center justify-between text-[15px] font-semibold leading-none">
+          <span aria-hidden="true" className="tabular-nums">
+            <span className="text-black/60">{actionLabel}</span> {percent}%
+          </span>
+          <button
+            type="button"
+            aria-label="Max cash-out percentage"
+            className="rounded-lg px-2 py-1 text-slate-600 hover:bg-black/[0.05] motion-safe:transition-transform motion-safe:active:scale-95"
+            onClick={() => onPercentChange(100)}
+          >
+            Max
+          </button>
+        </div>
+        <div className={styles.sliderControl}>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={percent}
+            aria-label="Percentage to cash out"
+            aria-valuetext={`${percent}%`}
+            onChange={(event) => changePercent(event.currentTarget.valueAsNumber)}
+            className={styles.slider}
+          />
+          <div aria-hidden="true" className={styles.rail} style={{ "--progress": percent / 100 } as CSSProperties}>
+            <span className={styles.fill} />
+            <span className={styles.thumb} />
+            <span className={styles.remaining} />
           </div>
         </div>
       </div>

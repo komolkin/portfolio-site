@@ -53,7 +53,7 @@ import { SHEET_ENTER_SPRING, SHEET_EXIT_EASE, SHEET_EXIT_TRANSITION, SHEET_INSTA
 import BookmarkIcon from "./BookmarkIcon";
 import { MARKET_COLORS } from "./marketColors";
 import TradeFlowModal from "@/components/playground/projects/api/TradeFlowModal";
-import DepositModal, { WORM_DEPOSIT_METHODS } from "@/components/playground/projects/api/DepositModal";
+import DepositModal, { WORM_DEPOSIT_OPTIONS } from "@/components/playground/projects/api/DepositModal";
 import {
   ComboSheet,
   comboMultiplier,
@@ -2718,7 +2718,7 @@ export default function MainFeed({
       amount: payout,
       partial,
     });
-    pendingCashOut.current = { title, outcome: outcomeLabel ?? position.outcome, stickerStyle: position.stickerStyle, payout, soldStake, partial };
+    pendingCashOut.current = { title, outcome: outcomeLabel ?? position.outcome, payout, soldStake, partial };
     closeCashOut();
     return true;
   }
@@ -2923,7 +2923,7 @@ export default function MainFeed({
     <div className="absolute inset-0 z-50">
       <DepositModal
         theme="light"
-        paymentMethods={WORM_DEPOSIT_METHODS}
+        {...WORM_DEPOSIT_OPTIONS}
         wallet=""
         balance={balance}
         sheetHeight={MARKET_SHEET_HEIGHT}

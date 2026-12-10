@@ -1,5 +1,5 @@
 import type { MarketScreenMarket, MarketScreenPick } from "./MarketScreen";
-import { outcomeStickerImageSrc, rasterStickerWord, type OutcomeStickerStyle } from "./OutcomeSticker";
+import { cashOutBackgrounds, getCashOutBackground } from "./cashOutShareBackgrounds";
 
 export const MARKET_SHARE_FORMATS = [
   { id: "square", label: "Square", width: 1080, height: 1080 },
@@ -9,7 +9,9 @@ export const MARKET_SHARE_FORMATS = [
 ] as const;
 
 export const SHARED_MARKET_PARAM = "market";
-export const CASH_OUT_SHARE_BACKGROUND = "#202124";
+export const CASH_OUT_RETURN_COLOR = "rgba(255, 255, 255, 0.68)";
+export const CASH_OUT_FOOTER_FONT = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+export const CASH_OUT_SHARE_SIZE = { width: 1080, height: 1350 } as const;
 
 type ShareFormat = (typeof MARKET_SHARE_FORMATS)[number];
 
@@ -21,7 +23,6 @@ export type MarketShareCard = {
 export type CashOutResult = {
   title: string;
   outcome: string;
-  stickerStyle?: OutcomeStickerStyle;
   soldStake: number;
   payout: number;
 };
@@ -30,12 +31,18 @@ const ART_WIDTH = 720;
 const PADDING = 52;
 const CONTENT_WIDTH = ART_WIDTH - PADDING * 2;
 const ACCENT = "#baff54";
-const SHARE_WORDMARK = "/worm-app-3/share-wordmark.png";
+export const SHARE_WORDMARK = "/worm-app-3/share-wordmark.png";
 const WORDMARK_WIDTH = 140;
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const cashOutDollars = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+const cashOutPercent = new Intl.NumberFormat("en-US", {
+  style: "percent", signDisplay: "always", maximumFractionDigits: 2,
+});
 
-export function cashOutProfitLabel({ payout, soldStake }: CashOutResult) {
-  return `+${dollars.format(payout - soldStake)}`;
+export function cashOutReturnLabel({ payout, soldStake }: CashOutResult) {
+  const amounts = `${cashOutDollars.format(soldStake)} → ${cashOutDollars.format(payout)}`;
+  return soldStake > 0 ? `${amounts} (${cashOutPercent.format((payout - soldStake) / soldStake)})` : amounts;
 }
 
 function loadArtwork(src: string | undefined) {
@@ -101,23 +108,20 @@ async function exportPng(canvas: HTMLCanvasElement, filename: string) {
   return new File([blob], filename, { type: blob.type });
 }
 
-export async function makeCashOutShareCard(result: CashOutResult, font: string) {
-  const word = rasterStickerWord(result.outcome);
-  const [outcomeSticker] = await Promise.all([
-    loadArtwork(word ? outcomeStickerImageSrc(word, result.stickerStyle) : undefined),
-    document.fonts.ready,
-  ]);
+export async function makeCashOutShareCard(result: CashOutResult, phrase: string, font: string, backgroundIndex: number) {
+  const [wordmark] = await Promise.all([loadArtwork(SHARE_WORDMARK), document.fonts.ready]);
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = MARKET_SHARE_FORMATS[0].width;
+  canvas.width = CASH_OUT_SHARE_SIZE.width;
+  canvas.height = CASH_OUT_SHARE_SIZE.height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not create the share card.");
   const scale = canvas.width / ART_WIDTH;
+  const artHeight = canvas.height / scale;
   context.scale(scale, scale);
 
-  context.fillStyle = CASH_OUT_SHARE_BACKGROUND;
-  context.fillRect(0, 0, ART_WIDTH, ART_WIDTH);
+  context.drawImage(getCashOutBackground(backgroundIndex), 0, 0, ART_WIDTH, artHeight);
 
-  const title = fitTitle(context, result.title, font, 41, 4);
+  const title = fitTitle(context, result.title, font, 44, 4);
   const lineStep = title.lineHeight + 4;
   context.textBaseline = "top";
   context.fillStyle = "#fff";
@@ -125,19 +129,27 @@ export async function makeCashOutShareCard(result: CashOutResult, font: string) 
     context.fillText(line, PADDING, PADDING + index * lineStep, CONTENT_WIDTH);
   });
 
-  const outcomeTop = PADDING + title.lines.length * lineStep + 20;
-  if (outcomeSticker) {
-    const stickerWidth = 128;
-    drawLogo(context, outcomeSticker, PADDING + stickerWidth / 2, outcomeTop + 32, stickerWidth);
-  } else {
-    context.fillStyle = "#ecffe2";
-    context.font = `700 38px ${font}`;
-    context.fillText(result.outcome, PADDING, outcomeTop, CONTENT_WIDTH);
+  context.save();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = cashOutBackgrounds[backgroundIndex].headlineColor;
+  context.font = `700 96px ${font}`;
+  context.fillText(phrase, ART_WIDTH / 2, artHeight / 2, CONTENT_WIDTH);
+  context.restore();
+
+  const summaryBottom = artHeight - PADDING;
+  const summaryWidth = CONTENT_WIDTH - WORDMARK_WIDTH - 24;
+  if (wordmark) {
+    const wordmarkHeight = WORDMARK_WIDTH * wordmark.naturalHeight / wordmark.naturalWidth;
+    drawLogo(context, wordmark, ART_WIDTH - PADDING - WORDMARK_WIDTH / 2, summaryBottom - wordmarkHeight / 2, WORDMARK_WIDTH);
   }
   context.textBaseline = "bottom";
-  context.fillStyle = ACCENT;
-  context.font = `700 110px ${font}`;
-  context.fillText(cashOutProfitLabel(result), PADDING, ART_WIDTH - PADDING, CONTENT_WIDTH - 144);
+  context.fillStyle = "#fff";
+  context.font = `400 25px ${CASH_OUT_FOOTER_FONT}`;
+  context.fillText(result.outcome, PADDING, summaryBottom - 31, summaryWidth);
+  context.fillStyle = CASH_OUT_RETURN_COLOR;
+  context.font = `400 24px ${CASH_OUT_FOOTER_FONT}`;
+  context.fillText(cashOutReturnLabel(result), PADDING, summaryBottom, summaryWidth);
 
   return exportPng(canvas, "worm-cash-out.png");
 }
