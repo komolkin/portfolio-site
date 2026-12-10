@@ -6,7 +6,7 @@ export const cashOutBackgrounds = [
   { name: "Dusk", dark: "#111e33", light: "#5265ab", headlineColor: "#c5ceff" },
 ] as const;
 
-const rasterSize = { width: 288, height: 360 };
+export const cashOutShaderSize = { width: 288, height: 360 };
 const rendered = new Map<number, HTMLCanvasElement>();
 
 const vertexSource = `
@@ -24,23 +24,24 @@ const fragmentSource = `
   uniform vec3 dark;
   uniform vec3 light;
   uniform float pattern;
+  uniform float phase;
 
   void main() {
     float bands;
     if (pattern < 0.5) {
-      bands = 0.5 + 0.5 * sin((uv.x + uv.y * 0.84 + 0.10 * sin(uv.y * 6.0)) * 29.0);
+      bands = 0.5 + 0.5 * sin((uv.x + uv.y * 0.84 + 0.10 * sin(uv.y * 6.0)) * 29.0 - phase);
     } else if (pattern < 1.5) {
       float fold = uv.y + 0.32 * sin(uv.x * 4.3 + uv.y * 2.4);
-      bands = 0.5 + 0.5 * sin(fold * 22.0);
+      bands = 0.5 + 0.5 * sin(fold * 22.0 + phase);
     } else if (pattern < 2.5) {
       float ripple = length((uv - vec2(0.90, 0.16)) * vec2(0.85, 1.0));
-      bands = 0.5 + 0.5 * cos(ripple * 31.0 - uv.x * 2.0);
+      bands = 0.5 + 0.5 * cos(ripple * 31.0 - uv.x * 2.0 - phase);
     } else if (pattern < 3.5) {
       float arc = length((uv - vec2(-0.15, 0.28)) * vec2(1.0, 0.63));
-      bands = 0.5 + 0.5 * cos(arc * 25.0 + uv.y * 3.0);
+      bands = 0.5 + 0.5 * cos(arc * 25.0 + uv.y * 3.0 - phase);
     } else {
       float wave = uv.x * 0.7 - uv.y + 0.17 * cos(uv.x * 6.0 + uv.y * 5.0);
-      bands = 0.5 + 0.5 * sin(wave * 18.0);
+      bands = 0.5 + 0.5 * sin(wave * 18.0 + phase);
     }
     float lightFalloff = 1.0 - smoothstep(0.22, 1.08, length(uv - vec2(0.58, 0.65)));
     float sheen = pow(bands, 2.4) * (0.18 + 0.43 * lightFalloff);
@@ -63,44 +64,62 @@ function rgb(hex: string) {
   return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255] as const;
 }
 
-function paintShader(target: CanvasRenderingContext2D, index: number, background: typeof cashOutBackgrounds[number]) {
+export function createCashOutShader(size = cashOutShaderSize) {
   const stage = document.createElement("canvas");
-  stage.width = rasterSize.width;
-  stage.height = rasterSize.height;
+  stage.width = size.width;
+  stage.height = size.height;
   const gl = stage.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
-  if (!gl) return false;
+  if (!gl) return null;
 
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
   const program = gl.createProgram();
   const buffer = gl.createBuffer();
-  try {
-    if (!vertex || !fragment || !program || !buffer) return false;
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
-
-    gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const position = gl.getAttribLocation(program, "position");
-    gl.enableVertexAttribArray(position);
-    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform3f(gl.getUniformLocation(program, "dark"), ...rgb(background.dark));
-    gl.uniform3f(gl.getUniformLocation(program, "light"), ...rgb(background.light));
-    gl.uniform1f(gl.getUniformLocation(program, "pattern"), index);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (gl.isContextLost()) return false;
-    target.drawImage(stage, 0, 0);
-    return true;
-  } finally {
+  function dispose() {
+    if (!gl) return;
     gl.deleteBuffer(buffer);
     gl.deleteProgram(program);
     gl.deleteShader(vertex);
     gl.deleteShader(fragment);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
+  if (!vertex || !fragment || !program || !buffer) {
+    dispose();
+    return null;
+  }
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    dispose();
+    return null;
+  }
+
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const position = gl.getAttribLocation(program, "position");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  const dark = gl.getUniformLocation(program, "dark");
+  const light = gl.getUniformLocation(program, "light");
+  const pattern = gl.getUniformLocation(program, "pattern");
+  const phase = gl.getUniformLocation(program, "phase");
+
+  return {
+    draw(target: CanvasRenderingContext2D, index: number, angle: number) {
+      if (gl.isContextLost()) return false;
+      const background = cashOutBackgrounds[index];
+      gl.uniform3f(dark, ...rgb(background.dark));
+      gl.uniform3f(light, ...rgb(background.light));
+      gl.uniform1f(pattern, index);
+      gl.uniform1f(phase, angle);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      target.drawImage(stage, 0, 0, target.canvas.width, target.canvas.height);
+      return true;
+    },
+    dispose,
+  };
 }
 
 export function getCashOutBackground(index: number) {
@@ -109,11 +128,14 @@ export function getCashOutBackground(index: number) {
 
   const background = cashOutBackgrounds[index];
   const canvas = document.createElement("canvas");
-  canvas.width = rasterSize.width;
-  canvas.height = rasterSize.height;
+  canvas.width = cashOutShaderSize.width;
+  canvas.height = cashOutShaderSize.height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not create the share background.");
-  if (!paintShader(context, index, background)) {
+  const shader = createCashOutShader();
+  const painted = shader?.draw(context, index, 0);
+  shader?.dispose();
+  if (!painted) {
     const gradient = context.createRadialGradient(canvas.width / 2, 0, 0, canvas.width / 2, 0, canvas.height);
     gradient.addColorStop(0, background.light);
     gradient.addColorStop(1, background.dark);

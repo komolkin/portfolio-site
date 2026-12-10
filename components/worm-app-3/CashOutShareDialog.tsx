@@ -8,13 +8,16 @@ import { positionSuccessSweep } from "@/components/playground/projects/api/Posit
 import { allo } from "@/lib/fonts";
 import { MARKET_CARD_ACTION, MARKET_MEDIA_ACTION } from "./MarketCardPresentation";
 import { CASH_OUT_FOOTER_FONT, CASH_OUT_RETURN_COLOR, CASH_OUT_SHARE_SIZE, SHARE_WORDMARK, cashOutReturnLabel, makeCashOutShareCard, type CashOutResult } from "./marketShareCards";
-import { cashOutBackgrounds } from "./cashOutShareBackgrounds";
+import { cashOutBackgrounds, createCashOutShader } from "./cashOutShareBackgrounds";
 import { SHEET_ENTER_SPRING, SHEET_EXIT_TRANSITION } from "./sheetMotion";
 
-type Preview = { file: File; url: string; result: CashOutResult };
+type Preview = { file: File; url: string; foregroundUrl: string; result: CashOutResult };
 const sharePhrases = ["Called it!", "Nailed it!", "Told you so!", "Right on cue.", "Good call."] as const;
 const cardGap = 8;
 const sideCardScale = 0.88;
+const shaderPreviewSize = { width: 144, height: 180 };
+const shaderCycleMs = 18000;
+const shaderFrameMs = 1000 / 24;
 const cardFrame = { aspectRatio: `${CASH_OUT_SHARE_SIZE.width} / ${CASH_OUT_SHARE_SIZE.height}` };
 const cardActionClass = `${MARKET_CARD_ACTION} ${MARKET_MEDIA_ACTION} min-w-0 flex-1 disabled:opacity-40 disabled:active:scale-100`;
 
@@ -22,26 +25,28 @@ function wrapCardIndex(index: number) {
   return (index + sharePhrases.length) % sharePhrases.length;
 }
 
-function ShareCardArt({ result, index, preview }: { result: CashOutResult; index: number; preview?: Preview }) {
+function ShareCardArt({ result, index, preview, animated }: {
+  result: CashOutResult;
+  index: number;
+  preview?: Preview;
+  animated: boolean;
+}) {
   const phrase = sharePhrases[index];
   const returnLabel = cashOutReturnLabel(result);
   const background = cashOutBackgrounds[index];
-  if (preview?.result === result) {
-    return (
+  const content = preview?.result === result ? (
       <Image
-        src={preview.url}
+        src={animated ? preview.foregroundUrl : preview.url}
         alt={`Worm · ${result.title} · ${phrase} · ${result.outcome} · ${returnLabel}`}
         width={CASH_OUT_SHARE_SIZE.width}
         height={CASH_OUT_SHARE_SIZE.height}
         unoptimized
         loading="eager"
         draggable={false}
-        className="size-full"
+        className="relative size-full"
       />
-    );
-  }
-  return (
-    <div className="flex h-full flex-col justify-between gap-2 p-6" style={{ background: `radial-gradient(circle at 50% 0%, ${background.light}, ${background.dark} 85%)` }}>
+  ) : (
+    <div className="relative flex h-full flex-col justify-between gap-2 p-6">
       <p className="line-clamp-4 text-lg font-semibold leading-snug">{result.title}</p>
       <p
         className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-[38px] font-bold leading-none tracking-tight"
@@ -54,6 +59,20 @@ function ShareCardArt({ result, index, preview }: { result: CashOutResult; index
         <p className="tabular-nums" style={{ color: CASH_OUT_RETURN_COLOR }}>{returnLabel}</p>
       </div>
       <Image src={SHARE_WORDMARK} alt="Worm" width={400} height={110} className="absolute bottom-6 right-6 h-auto w-16" draggable={false} />
+    </div>
+  );
+  return (
+    <div className="h-full" style={{ background: `radial-gradient(circle at 50% 0%, ${background.light}, ${background.dark} 85%)` }}>
+      {animated && (
+        <canvas
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 size-full"
+          data-share-shader={index}
+          width={shaderPreviewSize.width}
+          height={shaderPreviewSize.height}
+        />
+      )}
+      {content}
     </div>
   );
 }
@@ -83,6 +102,7 @@ export default function CashOutShareDialog({ result, onClose }: {
   // Keep the side previews at their original height while the track follows the vertical swipe.
   const sideExitY = useTransform(dragY, (y) => -y);
   const reducedMotion = useReducedMotion();
+  const [shaderAvailable, setShaderAvailable] = useState(false);
   const [entranceFinished, setEntranceFinished] = useState(false);
   const [selected, setSelected] = useState(0);
   const [previews, setPreviews] = useState<Record<number, Preview>>({});
@@ -117,6 +137,41 @@ export default function CashOutShareDialog({ result, onClose }: {
     return () => cancelAnimationFrame(frame);
   }, [reducedMotion]);
 
+  useEffect(() => {
+    const track = trackRef.current;
+    if (reducedMotion || !track) return;
+    const shader = createCashOutShader(shaderPreviewSize);
+    if (!shader) return;
+
+    setShaderAvailable(true);
+    let frame = 0;
+    let start: number | undefined;
+    let nextDraw: number | undefined;
+    const render = (now: number) => {
+      start ??= now;
+      nextDraw ??= now;
+      if (now >= nextDraw) {
+        nextDraw += shaderFrameMs;
+        if (nextDraw < now) nextDraw = now + shaderFrameMs;
+        const phase = ((now - start) % shaderCycleMs) / shaderCycleMs * Math.PI * 2;
+        for (const canvas of track.querySelectorAll<HTMLCanvasElement>("canvas[data-share-shader]")) {
+          const context = canvas.getContext("2d");
+          if (context && !shader.draw(context, Number(canvas.dataset.shareShader), phase)) {
+            setShaderAvailable(false);
+            return;
+          }
+        }
+      }
+      frame = requestAnimationFrame(render);
+    };
+
+    frame = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(frame);
+      shader.dispose();
+    };
+  }, [reducedMotion]);
+
   useLayoutEffect(() => {
     dragX.jump(0);
     moving.current = false;
@@ -130,11 +185,12 @@ export default function CashOutShareDialog({ result, onClose }: {
       for (const index of [0, 1, sharePhrases.length - 1, 2, 3]) {
         if (!active) break;
         try {
-          const file = await makeCashOutShareCard(result, sharePhrases[index], allo.style.fontFamily, index);
+          const { file, foreground } = await makeCashOutShareCard(result, sharePhrases[index], allo.style.fontFamily, index);
           if (!active) break;
           const url = URL.createObjectURL(file);
-          urls.push(url);
-          setPreviews((current) => ({ ...current, [index]: { file, url, result } }));
+          const foregroundUrl = URL.createObjectURL(foreground);
+          urls.push(url, foregroundUrl);
+          setPreviews((current) => ({ ...current, [index]: { file, url, foregroundUrl, result } }));
         } catch {
           if (active) setMessage("Couldn’t prepare a share image.");
         }
@@ -284,7 +340,7 @@ export default function CashOutShareDialog({ result, onClose }: {
                   className={`absolute inset-y-0 w-full overflow-hidden rounded-[24px] shadow-[0_20px_64px_rgba(0,0,0,0.28)] motion-safe:transition-opacity ${offset ? "pointer-events-none" : ""} ${offset && !carouselReady ? "opacity-0" : ""}`}
                   style={{ left: `calc(${offset * 100}% + ${offset * cardGap}px)`, scale, originX, x, y }}
                 >
-                  <ShareCardArt result={result} index={index} preview={previews[index]} />
+                  <ShareCardArt result={result} index={index} preview={previews[index]} animated={!reducedMotion && shaderAvailable} />
                 </motion.div>
               );
             })}

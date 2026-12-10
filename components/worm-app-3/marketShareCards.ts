@@ -119,8 +119,6 @@ export async function makeCashOutShareCard(result: CashOutResult, phrase: string
   const artHeight = canvas.height / scale;
   context.scale(scale, scale);
 
-  context.drawImage(getCashOutBackground(backgroundIndex), 0, 0, ART_WIDTH, artHeight);
-
   const title = fitTitle(context, result.title, font, 44, 4);
   const lineStep = title.lineHeight + 4;
   context.textBaseline = "top";
@@ -151,7 +149,11 @@ export async function makeCashOutShareCard(result: CashOutResult, phrase: string
   context.font = `400 24px ${CASH_OUT_FOOTER_FONT}`;
   context.fillText(cashOutReturnLabel(result), PADDING, summaryBottom, summaryWidth);
 
-  return exportPng(canvas, "worm-cash-out.png");
+  const foreground = await exportPng(canvas, "worm-cash-out.png");
+  context.globalCompositeOperation = "destination-over";
+  context.drawImage(getCashOutBackground(backgroundIndex), 0, 0, ART_WIDTH, artHeight);
+  const file = await exportPng(canvas, "worm-cash-out.png");
+  return { file, foreground };
 }
 
 function drawTitle(context: CanvasRenderingContext2D, title: string, font: string, bottom: number, large: boolean, extraLeading = 0) {
