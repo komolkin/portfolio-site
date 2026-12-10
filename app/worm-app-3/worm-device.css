@@ -1,3 +1,24 @@
+.worm-app-3-stage {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.worm-app-3-stage :where(*) {
+  outline-style: none !important;
+}
+
+.worm-app-3-stage,
+.worm-app-3-stage :where(*) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.worm-app-3-stage :is(input:not([type="range"]), textarea, [contenteditable]:not([contenteditable="false"]), [contenteditable]:not([contenteditable="false"]) *) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 .worm-app-3-device {
   width: 100%;
   height: 100%;

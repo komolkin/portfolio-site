@@ -153,6 +153,7 @@ export default function PositionSuccess({
             ]}
             onAction={onShare}
             action={<><ShareIcon className="size-5 shrink-0" />{shareLabel}</>}
+            actionClassName={`w-full ${light ? "bg-black/[0.06] text-black hover:bg-black/[0.1]" : "bg-white/10 text-white backdrop-blur-md hover:bg-white/[0.16]"}`}
             note={shareNote}
           />
         </div>

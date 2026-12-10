@@ -61,9 +61,10 @@ export default function ProfileFollowSheet({
   );
 }
 
-export function ProfileListSheet({ open, title, onClose, onClosed, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false }: {
+export function ProfileListSheet({ open, title, headerDetails, onClose, onClosed, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false }: {
   open: boolean;
   title: string;
+  headerDetails?: ReactNode;
   onClose: () => void;
   onClosed?: () => void;
   children: ReactNode;
@@ -205,6 +206,7 @@ export function ProfileListSheet({ open, title, onClose, onClosed, children, fad
               <header className={`relative z-10 shrink-0 px-5 pb-5 pt-2 text-center ${swipeToDismiss ? "touch-none" : ""}`}>
                 <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
                 <h2 id={titleId} className="mt-4 text-[17px] font-semibold">{title}</h2>
+                {headerDetails}
                 <button
                   ref={closeButtonRef}
                   type="button"

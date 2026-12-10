@@ -1,0 +1,111 @@
+.sliderControl {
+  --track-inset: 5px;
+  --thumb-width: 66px;
+  position: relative;
+  height: 52px;
+  flex-shrink: 0;
+  container-type: inline-size;
+}
+
+.slider {
+  position: absolute;
+  z-index: 1;
+  inset: 0 var(--track-inset);
+  width: calc(100% - 2 * var(--track-inset));
+  height: 100%;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb-width);
+  height: 42px;
+}
+
+.slider::-moz-range-thumb {
+  width: var(--thumb-width);
+  height: 42px;
+  border: 0;
+}
+
+.rail {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: #eef0f3;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+  pointer-events: none;
+}
+
+.ticks {
+  position: absolute;
+  inset: 0 calc(var(--track-inset) + var(--thumb-width) / 2 - 2px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fill {
+  position: absolute;
+  inset: var(--track-inset) auto var(--track-inset) var(--track-inset);
+  display: flex;
+  max-width: calc(100% - 2 * var(--track-inset));
+  padding: 4px;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #7aaff7, #547ce6);
+}
+
+.fill::before {
+  content: "";
+  width: calc((100cqi - 2 * var(--track-inset) - var(--thumb-width)) * var(--progress));
+}
+
+.badge {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex-shrink: 0;
+  padding-inline: 10px;
+  place-items: center;
+  border-radius: inherit;
+  color: #244fa8;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge::before {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+  border-radius: inherit;
+  background: white;
+  content: "";
+}
+
+.slider:active + .rail .badge::before {
+  width: 28px;
+  height: 28px;
+}
+
+.slider:active + .rail .badgeValue {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badge::before {
+    transition: width 160ms ease-out, height 160ms ease-out;
+  }
+
+  .badgeValue {
+    transition: opacity 120ms ease-out;
+  }
+}

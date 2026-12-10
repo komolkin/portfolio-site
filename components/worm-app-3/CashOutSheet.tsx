@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import NumberFlow from "@number-flow/react";
 import { TextMorph } from "torph/react";
+import { playTick } from "@/lib/sfx";
+import { DrawerDollarAmount } from "./DrawerDollarSign";
+import drawerDollarStyles from "./DrawerDollarSign.module.css";
+import { OutcomeSticker } from "./OutcomeSticker";
 import { cashOutValue, type PlacedPosition } from "./PositionFooter";
 import { ProfileListSheet } from "./ProfileFollowSheet";
+import styles from "./CashOutSheet.module.css";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const profitFormat = { style: "currency", currency: "USD", signDisplay: "exceptZero" } as const;
+const TICK_INTERVAL = 10;
+const sliderTicks = Array.from({ length: 100 / TICK_INTERVAL + 1 }, (_, index) => index * TICK_INTERVAL);
 
 export type CashOutQuote = {
   position: PlacedPosition;
@@ -26,53 +35,87 @@ export function cashOutAmounts({ position, currentPercent }: CashOutQuote, perce
   };
 }
 
-function CashOutAmount({ quote, onConfirm }: {
+function CashOutAmount({ quote, percent, actionLabel, onPercentChange, onConfirm }: {
   quote: CashOutQuote;
+  percent: number;
+  actionLabel: string;
+  onPercentChange: (percent: number) => void;
   onConfirm: (percent: number) => boolean;
 }) {
   const [quoteExpired, setQuoteExpired] = useState(false);
-  const { payout, soldStake, valid } = cashOutAmounts(quote, 100);
+  const { payout, soldStake, remainingStake, valid } = cashOutAmounts(quote, percent);
   const payoutLabel = payout === 0 ? "$0" : dollars.format(payout);
   const profit = Math.round((payout - soldStake) * 100) / 100;
+  const positionValue = cashOutValue(quote.position, quote.currentPercent);
+  const remainingValue = cashOutValue({ ...quote.position, stake: remainingStake }, quote.currentPercent);
+
+  function changePercent(nextPercent: number) {
+    const ticksCrossed = nextPercent > percent
+      ? Math.floor(nextPercent / TICK_INTERVAL) - Math.floor(percent / TICK_INTERVAL)
+      : Math.ceil(percent / TICK_INTERVAL) - Math.ceil(nextPercent / TICK_INTERVAL);
+    if (ticksCrossed > 0) playTick(0.65, ticksCrossed);
+    onPercentChange(nextPercent);
+  }
 
   return (
-    <form className="flex min-h-[404px] flex-col gap-3 pb-1 pt-2" onSubmit={(event) => {
+    <form className="flex min-h-[328px] flex-col gap-3 pb-1 pt-2" onSubmit={(event) => {
       event.preventDefault();
-      if (valid && !quoteExpired && !onConfirm(100)) setQuoteExpired(true);
+      if (valid && !quoteExpired && !onConfirm(percent)) setQuoteExpired(true);
     }}>
-      <p className="grid flex-1 place-items-center py-3 text-center text-[44px] font-semibold leading-none tracking-tight tabular-nums">
-        {payoutLabel}
-      </p>
-      <div className="rounded-2xl bg-black/[0.06] px-4 py-2.5">
-        <table aria-label="Cash-out overview" className="w-full text-sm tabular-nums [&_td]:py-1 [&_td]:text-right [&_th]:py-1 [&_th]:text-left [&_th]:font-medium">
-          <tbody>
-            <tr>
-              <th scope="row">Cash out total</th>
-              <td className="font-semibold">{dollars.format(payout)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Fee</th>
-              <td>{dollars.format(0)}</td>
-            </tr>
-            <tr>
-              <th scope="row">{profit < 0 ? "Loss" : "Profit"}</th>
-              <td className={`font-semibold ${profit > 0 ? "text-green-700" : profit < 0 ? "text-red-700" : ""}`}>
-                {dollars.format(profit)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-3 text-center tabular-nums">
+        <p className={`${drawerDollarStyles.amount} w-full break-words font-semibold leading-none tracking-tight`}>
+          <DrawerDollarAmount value={payoutLabel} />
+        </p>
+        <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-1 text-[13px] leading-snug text-black/60">
+          <span className="whitespace-nowrap">
+            {profit < 0 ? "Est. Loss" : "Est. Profit"}{" "}
+            <span className={`font-semibold ${profit > 0 ? "text-green-700" : profit < 0 ? "text-red-700" : "text-black"}`}>
+              <NumberFlow value={profit} locales="en-US" format={profitFormat} trend={0} />
+            </span>
+          </span>
+          {percent < 100 && (
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true">· </span><s>{dollars.format(positionValue)}</s>{" "}
+              <span aria-hidden="true" className="text-black">→</span><span className="sr-only">to</span>{" "}
+              <span className="font-semibold text-black">{dollars.format(remainingValue)}</span>
+            </span>
+          )}
+        </p>
       </div>
-      {quoteExpired && (
+      <div className={styles.sliderControl}>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={percent}
+          aria-label="Percentage to cash out"
+          aria-valuetext={`${percent}%`}
+          onChange={(event) => changePercent(event.currentTarget.valueAsNumber)}
+          className={styles.slider}
+        />
+        <div aria-hidden="true" className={styles.rail}>
+          <div className={styles.ticks}>
+            {sliderTicks.map((tick) => <span key={tick} className="size-1 rounded-full bg-black/20" />)}
+          </div>
+          <div className={styles.fill} style={{ "--progress": percent / 100 } as CSSProperties}>
+            <span className={styles.badge}>
+              <span className={styles.badgeValue}>{percent}%</span>
+            </span>
+          </div>
+        </div>
+      </div>
+      {quoteExpired ? (
         <p role="alert" className="text-sm text-black/65">This position changed. Close the sheet and try again.</p>
+      ) : percent > 0 && !valid && (
+        <p role="status" className="text-sm text-black/65">Choose a larger percentage or cash out the full position.</p>
       )}
       <button
         type="submit"
         disabled={!valid || quoteExpired}
-        aria-label={`Cash out ${payoutLabel}`}
+        aria-label={actionLabel}
         className="flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform motion-safe:active:scale-95 disabled:bg-black/[0.06] disabled:text-black/35 disabled:active:scale-100"
       >
-        <TextMorph as="span" numbers duration={240}>{`Cash out ${payoutLabel}`}</TextMorph>
+        <TextMorph as="span" duration={240}>{actionLabel}</TextMorph>
       </button>
     </form>
   );
@@ -84,9 +127,40 @@ export default function CashOutSheet({ quote, onClose, onClosed, onConfirm }: {
   onClosed?: () => void;
   onConfirm: (percent: number) => boolean;
 }) {
+  const position = quote?.position;
+  const [selection, setSelection] = useState({ position, percent: 100 });
+  if (selection.position !== position) setSelection({ position, percent: 100 });
+
+  const { percent } = selection;
+  const actionLabel = percent === 100 ? "Cash out" : "Reduce";
+
   return (
-    <ProfileListSheet open={quote !== null} title="Cash out" onClose={onClose} onClosed={onClosed} fitContent>
-      {quote && <CashOutAmount quote={quote} onConfirm={onConfirm} />}
+    <ProfileListSheet
+      open={quote !== null}
+      title={actionLabel}
+      onClose={onClose}
+      onClosed={onClosed}
+      fitContent
+      headerDetails={quote && (
+        <div className="mx-auto mt-2 flex max-w-[280px] flex-col items-center gap-2">
+          <p className="line-clamp-2 text-xs font-medium leading-snug text-black/60">{quote.title}</p>
+          <OutcomeSticker
+            label={quote.position.outcomeLabel ?? quote.position.outcome}
+            stickerStyle={quote.position.stickerStyle}
+            size="md"
+          />
+        </div>
+      )}
+    >
+      {quote && (
+        <CashOutAmount
+          quote={quote}
+          percent={percent}
+          actionLabel={actionLabel}
+          onPercentChange={(percent) => setSelection({ position, percent })}
+          onConfirm={onConfirm}
+        />
+      )}
     </ProfileListSheet>
   );
 }

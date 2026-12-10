@@ -12,6 +12,8 @@ import {
   SHEET_INSTANT_TRANSITION,
 } from "@/components/worm-app-3/sheetMotion";
 import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
+import { DrawerDollarAmount, DrawerDollarSign } from "@/components/worm-app-3/DrawerDollarSign";
+import drawerDollarStyles from "@/components/worm-app-3/DrawerDollarSign.module.css";
 import NumberFlow from "@number-flow/react";
 import { TextMorph } from "torph/react";
 import { instrumentSans } from "@/lib/fonts";
@@ -233,10 +235,10 @@ function DepositedHero({ value, light }: { value: number; light: boolean }) {
           </span>
         ))}
         <p
-          className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${instrumentSans.className}`}
+          className={`relative z-10 inline-flex items-baseline ${light ? drawerDollarStyles.amount : "text-[64px]"} font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${instrumentSans.className}`}
           style={{ color: light ? MARKET_COLORS.gain.display : MARKET_COLORS.gain.accent }}
         >
-          $
+          {light ? <DrawerDollarSign /> : "$"}
           <NumberFlow
             value={shown}
             trend={1}
@@ -503,16 +505,17 @@ export default function DepositModal({
             />
             <div className={`flex items-center justify-center py-6 ${light ? "min-h-fit flex-1" : "shrink-0"}`}>
               <p
-                className={`inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight ${instrumentSans.className}`}
+                className={`inline-flex items-baseline ${light ? drawerDollarStyles.amount : "text-[64px]"} font-semibold leading-none tracking-tight ${instrumentSans.className}`}
                 aria-live="polite"
               >
+                {light && <DrawerDollarSign />}
                 <TextMorph
                   as="span"
                   numbers
                   duration={220}
                   ease={{ stiffness: 480, damping: 36 }}
                 >
-                  {formatUsdShort(amount)}
+                  {light ? amount.toLocaleString("en-US") : formatUsdShort(amount)}
                 </TextMorph>
               </p>
             </div>
@@ -614,9 +617,9 @@ export default function DepositModal({
                 You deposit
               </p>
               <p
-                className={`mt-3 text-[64px] font-semibold leading-none tracking-tight ${instrumentSans.className}`}
+                className={`mt-3 ${light ? drawerDollarStyles.amount : "text-[64px]"} font-semibold leading-none tracking-tight ${instrumentSans.className}`}
               >
-                {formatUsdMoney(amount)}
+                {light ? <DrawerDollarAmount value={formatUsdMoney(amount)} /> : formatUsdMoney(amount)}
               </p>
             </div>
             <div className="flex flex-col gap-4">

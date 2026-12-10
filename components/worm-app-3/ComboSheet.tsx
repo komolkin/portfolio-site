@@ -20,6 +20,8 @@ import {
 import { TextMorph } from "torph/react";
 import { allo } from "@/lib/fonts";
 import { hapticSuccess, hapticTap } from "@/lib/haptics";
+import { DrawerDollarSign } from "./DrawerDollarSign";
+import drawerDollarStyles from "./DrawerDollarSign.module.css";
 import { playTradeConfirm, playTradeSuccess } from "./tradeSounds";
 import { MARKET_COLORS } from "./marketColors";
 import {
@@ -484,16 +486,17 @@ export function ComboSheet({
                   <div className="flex flex-1 flex-col items-center justify-center py-2">
                     <p className="text-[15px] font-semibold text-black/55">Stake</p>
                     <p
-                      className="mt-1 inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight tabular-nums text-black"
+                      className={`${drawerDollarStyles.amount} mt-1 inline-flex items-baseline justify-center font-semibold leading-none tracking-tight tabular-nums text-black`}
                       aria-live="polite"
                     >
+                      <DrawerDollarSign />
                       <TextMorph
                         as="span"
                         numbers
                         duration={220}
                         ease={{ stiffness: 480, damping: 36 }}
                       >
-                        {formatUsd(stake)}
+                        {formatUsd(stake).slice(1)}
                       </TextMorph>
                     </p>
                     <div className="mt-2 grid place-items-center text-black/55">

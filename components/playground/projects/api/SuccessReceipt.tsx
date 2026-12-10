@@ -7,12 +7,14 @@ export function SuccessReceipt({
   rows,
   onAction,
   action,
+  actionClassName = `w-[min(100%,220px)] ${light ? "bg-black text-white hover:bg-black/90" : "bg-white text-black hover:bg-white/90"}`,
   note,
 }: {
   light?: boolean;
   rows: readonly ReceiptRow[];
   onAction: () => void;
   action: ReactNode;
+  actionClassName?: string;
   note?: string;
 }) {
   const muted = light ? "text-black/55" : "text-white/60";
@@ -30,7 +32,7 @@ export function SuccessReceipt({
       <button
         type="button"
         onClick={onAction}
-        className={`mx-auto mt-5 flex h-[52px] w-[min(100%,220px)] items-center justify-center gap-2 rounded-[18px] text-[16px] font-semibold transition-[transform,colors] duration-150 ease-out active:scale-[0.94] ${light ? "bg-black text-white hover:bg-black/90" : "bg-white text-black hover:bg-white/90"}`}
+        className={`mx-auto mt-5 flex h-[52px] items-center justify-center gap-2 rounded-[18px] text-[16px] font-semibold transition-[transform,background-color] duration-150 ease-out active:scale-[0.94] ${actionClassName}`}
       >
         {action}
       </button>

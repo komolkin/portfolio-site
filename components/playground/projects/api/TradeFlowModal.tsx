@@ -25,6 +25,8 @@ import { GifThumb, TakeComposer } from "./richMessage";
 import { AmountKeypad, SheetPager, applyAmountKey, ui } from "./ui";
 import DepositModal, { WORM_DEPOSIT_METHODS } from "./DepositModal";
 import SheetButtonLoader, { CONFIRM_LOADER_MS, getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
+import { DrawerDollarSign } from "@/components/worm-app-3/DrawerDollarSign";
+import drawerDollarStyles from "@/components/worm-app-3/DrawerDollarSign.module.css";
 import { MARKET_COLORS } from "@/components/worm-app-3/marketColors";
 import PositionSuccess, { positionSuccessPalette, positionSuccessSweep } from "./PositionSuccess";
 import {
@@ -355,10 +357,10 @@ function ToWinHero({
           );
         })}
         <p
-          className={`relative z-10 inline-flex items-baseline text-[64px] font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${appFont}`}
+          className={`relative z-10 inline-flex items-baseline ${light ? drawerDollarStyles.amount : "text-[64px]"} font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${appFont}`}
           style={{ color: light ? MARKET_COLORS.gain.text : "#00D54B" }}
         >
-          $
+          {light ? <DrawerDollarSign /> : "$"}
           <NumberFlow
             value={shown}
             trend={1}
@@ -1041,10 +1043,10 @@ export default function TradeFlowModal({
                 <div className="min-h-0 flex-1" aria-hidden />
                 <motion.div animate={amountFeedback} className="flex shrink-0 flex-col items-center py-1">
                   <p
-                    className={`inline-flex items-baseline justify-center text-[56px] font-semibold leading-none tracking-tight ${needsDeposit && amount === 0 ? muted : ink} ${appFont}`}
+                    className={`inline-flex items-baseline justify-center ${light ? drawerDollarStyles.amount : "text-[56px]"} font-semibold leading-none tracking-tight ${needsDeposit && amount === 0 ? muted : ink} ${appFont}`}
                     aria-live="polite"
                   >
-                    $
+                    {light ? <DrawerDollarSign /> : "$"}
                     <TextMorph
                       as="span"
                       numbers

@@ -273,15 +273,24 @@ export function playPreset(preset: Preset) {
   })();
 }
 
-function burst(hz: number, peak: number) {
+function burst(hz: number, peak: number, count = 1) {
   playPreset({
     masterGain: 1,
-    layers: [{ kind: "noise", filterType: "bandpass", filterFrequency: hz + Math.random() * JITTER_HZ, filterQ: 5, attack: 0.001, decay: 0.006, peak }],
+    layers: Array.from({ length: count }, (_, index) => ({
+      kind: "noise",
+      filterType: "bandpass",
+      filterFrequency: hz + Math.random() * JITTER_HZ,
+      filterQ: 5,
+      attack: 0.001,
+      decay: 0.006,
+      peak,
+      offset: index * 0.018,
+    })),
   });
 }
 
 export const playClick = (intensity = 1) => burst(1400, 0.2 * intensity);
-export const playTick = (intensity = 1) => burst(5200, 0.2 * intensity);
+export const playTick = (intensity = 1, count = 1) => burst(5200, 0.2 * intensity, count);
 
 /** Wiring knobs — frequencies, gains, and call sites are the lines that change per project. */
 export const PRESS_PRESET: Preset = {

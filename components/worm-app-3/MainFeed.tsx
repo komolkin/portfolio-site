@@ -64,7 +64,7 @@ import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
 import CashOutShareDialog from "./CashOutShareDialog";
 import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
-import CashOutToast, { useCashOutToast } from "./CashOutToast";
+import CashOutToast, { useCashOutToast, type CashOutFeedback } from "./CashOutToast";
 import { cashOutSound } from "./tradeSounds";
 import type { WormAppIcon } from "./appIcons";
 import MarketScreen, {
@@ -73,7 +73,7 @@ import MarketScreen, {
   type MarketScreenOption,
   type MarketScreenPick,
 } from "./MarketScreen";
-import { SHARED_MARKET_PARAM, type CashOutResult } from "./marketShareCards";
+import { SHARED_MARKET_PARAM } from "./marketShareCards";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import {
   MARKET_CARD_ACTION,
@@ -1801,7 +1801,7 @@ function PredictionStories({
               aria-label="Previous story"
               disabled={activeIndex === 0}
               onClick={() => openStory(activeIndex - 1)}
-              className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white disabled:hidden"
+              className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation disabled:hidden"
             />
             <button
               type="button"
@@ -1814,7 +1814,7 @@ function PredictionStories({
                   openStory(activeIndex + 1);
                 }
               }}
-              className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+              className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation"
             />
           </motion.div>
         )}
@@ -2342,7 +2342,7 @@ export default function MainFeed({
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
   const { message: feedToast, showToast: showFeedToast } = useTopToast();
   const { notice: cashOutNotice, shareResult, showCashOut, finishToast, dismissShare } = useCashOutToast();
-  const pendingCashOut = useRef<CashOutResult | null>(null);
+  const pendingCashOut = useRef<CashOutFeedback | null>(null);
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
@@ -2461,7 +2461,12 @@ export default function MainFeed({
   const [comboOpen, setComboOpen] = useState(false);
   const [comboShakeKey, setComboShakeKey] = useState(0);
   const [openMarket, setOpenMarket] = useState<Market | null>(null);
-  const [cashOutQuote, setCashOutQuote] = useState<CashOutQuote | null>(null);
+  const [cashOutTarget, setCashOutTarget] = useState<{ position: PlacedPosition; market: Market | undefined } | null>(null);
+  const cashOutQuote: CashOutQuote | null = cashOutTarget && {
+    position: cashOutTarget.position,
+    title: cashOutTarget.market?.question ?? cashOutTarget.position.marketId,
+    currentPercent: currentPositionOdds(cashOutTarget.position, cashOutTarget.market, simulatedOdds[cashOutTarget.position.marketId]),
+  };
   const [marketStoryDialog, setMarketStoryDialog] = useState<HTMLDialogElement | null>(null);
   /** Market ids whose outcome sticker is held until the success sheet closes. */
   const [heldStickers, setHeldStickers] = useState<Set<string>>(
@@ -2666,11 +2671,10 @@ export default function MainFeed({
     const position = positionsRef.current[marketId];
     if (!position) return;
     const market = POSITION_MARKETS.find((item) => item.id === marketId);
-    const currentPercent = currentPositionOdds(position, market, liveOddsRef.current[position.marketId]);
-    setCashOutQuote({ position, currentPercent, title: market?.question ?? marketId });
+    setCashOutTarget({ position, market });
   }, []);
 
-  const closeCashOut = useCallback(() => setCashOutQuote(null), []);
+  const closeCashOut = useCallback(() => setCashOutTarget(null), []);
 
   function confirmCashOut(percent: number) {
     if (!cashOutQuote) return false;
@@ -2678,10 +2682,11 @@ export default function MainFeed({
     if (positionsRef.current[position.marketId] !== position) return false;
     const { soldStake, remainingStake, payout, valid } = cashOutAmounts(cashOutQuote, percent);
     if (!valid) return false;
-    cashOutSound.preload();
+    const partial = remainingStake > 0;
+    if (!partial) cashOutSound.preload();
 
     const remaining = { ...positionsRef.current };
-    if (remainingStake > 0) remaining[position.marketId] = { ...position, stake: remainingStake };
+    if (partial) remaining[position.marketId] = { ...position, stake: remainingStake };
     else delete remaining[position.marketId];
     positionsRef.current = remaining;
 
@@ -2696,7 +2701,7 @@ export default function MainFeed({
         image: market?.thumb,
         payout,
         at,
-        partial: remainingStake > 0,
+        partial,
       },
       ...previous,
     ]);
@@ -2711,9 +2716,9 @@ export default function MainFeed({
       image: market?.thumb,
       outcome: outcomeLabel ?? position.outcome,
       amount: payout,
-      partial: remainingStake > 0,
+      partial,
     });
-    pendingCashOut.current = { title, outcome: outcomeLabel ?? position.outcome, payout, soldStake };
+    pendingCashOut.current = { title, outcome: outcomeLabel ?? position.outcome, stickerStyle: position.stickerStyle, payout, soldStake, partial };
     closeCashOut();
     return true;
   }

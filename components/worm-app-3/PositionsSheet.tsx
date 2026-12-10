@@ -11,6 +11,7 @@ import { ComboPickEmblem, type ComboSheetPick } from "./ComboSheet";
 import { OutcomeSticker } from "./OutcomeSticker";
 import CategoryEmptyArtwork from "./CategoryEmptyArtwork";
 import CloseIcon from "./CloseIcon";
+import drawerDollarStyles from "./DrawerDollarSign.module.css";
 import { cashOutValue, PositionProgress, PositionValueSummary, type PlacedPosition } from "./PositionFooter";
 import {
   SHEET_BACKDROP_CLASS,
@@ -360,9 +361,9 @@ export default function PositionsSheet({
                     </button>
                     <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Predictions</h2>
                     <div className="mt-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
-                      <p className="whitespace-nowrap text-[48px] font-semibold leading-none tracking-tight tabular-nums">
+                      <p className={`${drawerDollarStyles.amount} whitespace-nowrap font-semibold leading-none tracking-tight tabular-nums`}>
                         <span className="sr-only">Open positions value: </span>
-                        <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} />
+                        <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} className={drawerDollarStyles.numberFlow} />
                       </p>
                       <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
                         <NumberFlow

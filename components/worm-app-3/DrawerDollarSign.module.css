@@ -1,0 +1,13 @@
+.amount {
+  font-size: 56px;
+}
+
+.sign,
+.numberFlow::part(currency) {
+  position: relative;
+  top: -0.26em;
+  margin-inline-end: 0.12em;
+  color: rgb(0 0 0 / 38%);
+  font-size: 0.54em;
+  line-height: 1;
+}

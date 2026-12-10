@@ -22,7 +22,7 @@ const STICKER_MATERIALS = {
   "Heavy Metal": { slug: "heavy-metal", name: "Heavy Metal" },
 } satisfies Record<OutcomeStickerStyle, { slug: string; name: string }>;
 
-function rasterStickerWord(label: string) {
+export function rasterStickerWord(label: string) {
   const word = label.trim().toLowerCase();
   return word === "yes" || word === "no" ? word : null;
 }
