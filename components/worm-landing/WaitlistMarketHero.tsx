@@ -85,11 +85,7 @@ export default function WaitlistMarketHero({ completedDeadline, onDone }: {
         <GlimmScope ref={sweep} {...positionSuccessSweep} palette={positionSuccessPalette} brightness={1} pageEffect={false}>
           {completed ? (
             <section className={styles.marketConfirmation} aria-labelledby="waitlist-predicted-title">
-              <span className={styles.marketConfirmationCheck} aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
-                  <path d="m5 12 4.5 4.5L19 7" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
+              <Image src="/worm/predicted-checkmark.webp" alt="" width={92} height={92} className={styles.marketConfirmationCheck} />
               <h2 id="waitlist-predicted-title" ref={confirmation} tabIndex={-1}>Predicted</h2>
               <p>{marketTitle}</p>
               <p className={styles.marketConfirmationDate}>{completed.label}</p>

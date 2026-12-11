@@ -101,14 +101,7 @@
 }
 
 .marketConfirmationCheck {
-  display: grid;
-  width: 52px;
-  height: 52px;
-  place-items: center;
-  margin-bottom: 20px;
-  border-radius: 50%;
-  background: #141416;
-  color: #fff;
+  margin-bottom: 10px;
 }
 
 .marketConfirmation h2 {
