@@ -37,8 +37,11 @@ export type EditableShareCard = {
   defaultHeadline: string;
   summaryLabel: string;
   summaryValue?: string;
+  readSummaryValue?: () => string | undefined;
   marketId?: string;
 };
+
+export type PositionShareAmounts = { stake: number; currentValue: number };
 
 const ART_WIDTH = 720;
 const PADDING = 52;
@@ -54,9 +57,13 @@ const cashOutPercent = new Intl.NumberFormat("en-US", {
   style: "percent", signDisplay: "always", maximumFractionDigits: 2,
 });
 
+function positionReturnLabel(stake: number, value: number) {
+  const amounts = `${cashOutDollars.format(stake)} → ${cashOutDollars.format(value)}`;
+  return stake > 0 ? `${amounts} (${cashOutPercent.format((value - stake) / stake)})` : amounts;
+}
+
 export function cashOutReturnLabel({ payout, soldStake }: CashOutResult) {
-  const amounts = `${cashOutDollars.format(soldStake)} → ${cashOutDollars.format(payout)}`;
-  return soldStake > 0 ? `${amounts} (${cashOutPercent.format((payout - soldStake) / soldStake)})` : amounts;
+  return positionReturnLabel(soldStake, payout);
 }
 
 export function cashOutOutcomeLabel({ outcome, resolvedOutcome }: CashOutResult) {
@@ -68,12 +75,18 @@ export function activePositionShareCard(
   outcome: string,
   stake: number,
   currentValue: number,
+  readAmounts?: () => PositionShareAmounts | undefined,
 ): EditableShareCard {
+  const readSummaryValue = readAmounts && (() => {
+    const amounts = readAmounts();
+    return amounts && positionReturnLabel(amounts.stake, amounts.currentValue);
+  });
   return {
     ...market,
     defaultHeadline: "I’m in!",
     summaryLabel: `Predicted: ${outcome}`,
-    summaryValue: `${cashOutDollars.format(stake)} staked · ${cashOutDollars.format(currentValue)} current value`,
+    summaryValue: readSummaryValue?.() ?? positionReturnLabel(stake, currentValue),
+    readSummaryValue,
   };
 }
 
@@ -142,10 +155,9 @@ async function exportPng(canvas: HTMLCanvasElement, filename: string) {
 
 export function fitCashOutHeadline(context: CanvasRenderingContext2D, headline: string, font: string, imageHeight: number) {
   const paragraphs = headline.split("\n").slice(0, CASH_OUT_HEADLINE_LINE_LIMIT);
-  const longestLine = Math.max(1, ...paragraphs.map((line) => line.length));
   const artHeight = imageHeight * ART_WIDTH / CASH_OUT_SHARE_SIZE.width;
   const maxTextHeight = artHeight - CASH_OUT_HEADLINE_BOTTOM - 304;
-  let size = Math.max(42, Math.min(CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_HEADLINE_MAX_SIZE * 10 / longestLine));
+  let size = CASH_OUT_HEADLINE_MAX_SIZE;
   while (true) {
     context.font = `700 ${size}px ${font}`;
     const lines = paragraphs.flatMap((line) => wrapText(context, line));

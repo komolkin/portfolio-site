@@ -37,7 +37,7 @@ import type { ClosedPositionRow } from "./PositionsSheet";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
-import { activePositionShareCard, type EditableShareCard } from "./marketShareCards";
+import { activePositionShareCard, type EditableShareCard, type PositionShareAmounts } from "./marketShareCards";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -732,7 +732,11 @@ export default function MarketScreen({
   onTrade?: (option: MarketScreenOption) => void;
   onCashOut: (position: PlacedPosition) => void;
   onAdjustPosition?: (marketId: string, delta: number) => number;
-  shareEditor?: { onAddToStories?: AddShareCardToStories };
+  shareEditor?: {
+    onAddToStories?: AddShareCardToStories;
+    onRequestSignIn?: (onSuccess: () => void) => void;
+    readAmounts?: (marketId: string, outcome: PlacedPosition["outcome"]) => PositionShareAmounts | undefined;
+  };
 }) {
   const [tab, setTab] = useState<(typeof marketTabs)[number][0]>("context");
   const tabsId = useId();
@@ -935,6 +939,7 @@ export default function MarketScreen({
           position.outcomeLabel ?? position.outcome,
           position.stake,
           cashOutValue(position, primaryPosition.currentPercent),
+          () => shareEditor.readAmounts?.(position.marketId, position.outcome),
         ));
       } else {
         setShareCard({ ...base, defaultHeadline: "What do you think?", summaryLabel: "Market odds", summaryValue: odds });
@@ -1562,7 +1567,9 @@ export default function MarketScreen({
                 <ShareCardEditor
                   card={shareCard}
                   embedded
+                  backLabel="Back to market"
                   onAddToStories={shareEditor?.onAddToStories}
+                  onRequestSignIn={shareEditor?.onRequestSignIn}
                   onClose={() => setShareOpen(false)}
                 />
               ) : (

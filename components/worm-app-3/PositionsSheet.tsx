@@ -381,7 +381,7 @@ export default function PositionsSheet({
                       </div>
                     )}
                     {showPositionTabs && (
-                      <div role="tablist" aria-label="Position status" className="isolate flex items-center justify-center gap-1">
+                      <div role="tablist" aria-label="Position status" className="isolate my-2 flex items-center justify-center gap-1">
                         {positionTabs.map((label, index) => (
                           <button
                             key={label}

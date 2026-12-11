@@ -15,7 +15,7 @@ export default function YourCashOutStories({ avatarSrc, stories, onAddPrediction
   const [preview, setPreview] = useState<{ story: CashOutStory; url: string }>();
   const active = activeIndex === null ? undefined : stories[activeIndex];
   const hasStories = stories.length > 0;
-  const avatar = <Image src={avatarSrc} alt="" width={62} height={62} className="size-[62px] rounded-full object-cover" />;
+  const avatar = <Image src={avatarSrc} alt="" width={62} height={62} unoptimized className="size-[62px] rounded-full object-cover" />;
   const addBadge = (
     <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 grid size-6 place-items-center rounded-full border-2 border-[#E8E8E8] bg-black text-white">
       <svg viewBox="0 0 16 16" fill="none" className="size-3.5">

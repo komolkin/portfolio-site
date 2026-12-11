@@ -294,7 +294,7 @@ export default function ProfileTab({
               className="absolute inset-0 flex items-start bg-[#E8E8E8] pl-[18px] pr-[160px] pt-[calc(var(--profile-top-inset)+4px)]"
             >
               <div className="flex h-[42px] min-w-0 items-center gap-2.5">
-                <Image src={avatarSrc} alt="" width={36} height={36} className="size-9 shrink-0 rounded-full object-cover" />
+                <Image src={avatarSrc} alt="" width={36} height={36} unoptimized className="size-9 shrink-0 rounded-full object-cover" />
                 <span className="truncate text-lg font-semibold leading-tight tracking-tight">{username}</span>
               </div>
             </motion.div>
@@ -318,7 +318,7 @@ export default function ProfileTab({
             className="px-0.5 pb-5 pt-1"
             style={{ marginTop: -PROFILE_HEADER_COMPACT, minHeight: PROFILE_HEADER_EXPANDED }}
           >
-            <Image src={avatarSrc} alt={profileName} width={76} height={76} className="size-[76px] rounded-full object-cover" />
+            <Image src={avatarSrc} alt={profileName} width={76} height={76} unoptimized className="size-[76px] rounded-full object-cover" />
             <h1 className="mt-4 truncate text-[34px] font-semibold leading-tight tracking-tight">{username}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
                 <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">

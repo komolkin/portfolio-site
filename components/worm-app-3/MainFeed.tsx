@@ -2702,6 +2702,14 @@ export default function MainFeed({
     else switchFeedTab("search");
   }
 
+  function readPositionShareAmounts(marketId: string, outcome: Outcome) {
+    const position = positionsRef.current[marketId];
+    if (!position || position.outcome !== outcome) return;
+    const market = POSITION_MARKETS.find(({ id }) => id === marketId);
+    const odds = currentPositionOdds(position, market, liveOddsRef.current[marketId]);
+    return { stake: position.stake, currentValue: cashOutValue(position, odds) };
+  }
+
   function selectPosition(marketId: string) {
     if (positionsMode !== "story") {
       if (openPositionMarket(marketId)) closePositions();
@@ -2716,6 +2724,7 @@ export default function MainFeed({
       position.outcomeLabel ?? position.outcome,
       position.stake,
       cashOutValue(position, currentPercent),
+      () => readPositionShareAmounts(marketId, position.outcome),
     ));
     closePositions();
   }
@@ -2998,7 +3007,11 @@ export default function MainFeed({
       onToggleBookmark={() => toggleBookmark(openMarket.id)}
       market={openMarketScreen.market}
       pick={openMarketScreen.pick}
-      shareEditor={{ onAddToStories: isSignedIn ? addCashOutStory : undefined }}
+      shareEditor={{
+        onAddToStories: addCashOutStory,
+        onRequestSignIn: isSignedIn ? undefined : onOpenSignIn,
+        readAmounts: readPositionShareAmounts,
+      }}
       topPredictions={<RankedMarketPositions market={openMarket} onOpenProfile={openPredictorProfile} />}
       activePositions={getActivePositions(openMarket)}
       cashOutHistory={marketHistory}
@@ -3100,7 +3113,10 @@ export default function MainFeed({
             };
           });
         }}
-        onShare={() => {}}
+        shareEditor={{
+          onAddToStories: isSignedIn ? addCashOutStory : undefined,
+          readAmounts: () => readPositionShareAmounts(tradeFlow.market.id, tradeFlow.outcome),
+        }}
       />
     </div>
   ) : null;

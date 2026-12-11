@@ -9,6 +9,7 @@ import {
   type CSSProperties,
 } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import NumberFlow from "@number-flow/react";
 import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { accentPair } from "glimm";
@@ -46,6 +47,10 @@ import {
   SHEET_INSTANT_TRANSITION,
 } from "@/components/worm-app-3/sheetMotion";
 import { playTradeConfirm, playTradeSuccess } from "@/components/worm-app-3/tradeSounds";
+import type { AddShareCardToStories } from "@/components/worm-app-3/CashOutShareDialog";
+import { activePositionShareCard, type EditableShareCard, type PositionShareAmounts } from "@/components/worm-app-3/marketShareCards";
+
+const ShareCardEditor = dynamic(() => import("@/components/worm-app-3/CashOutShareDialog").then((module) => module.ShareCardEditor));
 
 const SUCCESS_GLIMM_NO = accentPair(MARKET_COLORS.loss.accent, "#6B4EFF");
 const CLOSE_THRESHOLD_PX = 72;
@@ -395,6 +400,7 @@ export default function TradeFlowModal({
   onClose,
   onComplete,
   onShare,
+  shareEditor,
 }: {
   market: PolymarketMarketData;
   initialOutcome: string | null;
@@ -421,7 +427,8 @@ export default function TradeFlowModal({
     position: PolymarketWalletPosition,
     stickerStyle: OutcomeStickerStyle,
   ) => void;
-  onShare: (payload: SharePositionPayload) => void;
+  onShare?: (payload: SharePositionPayload) => void;
+  shareEditor?: { onAddToStories?: AddShareCardToStories; readAmounts?: () => PositionShareAmounts | undefined };
 }) {
   const light = theme === "light";
   const useMarketSheetMotion = light && sheetHeight !== undefined;
@@ -430,7 +437,9 @@ export default function TradeFlowModal({
   const inputCap = canDraftBeforeDeposit ? Math.max(amountCap, MAX_UNFUNDED_TRADE_DRAFT) : amountCap;
   const appFont = light ? allo.className : instrumentSans.className;
   const oddsSides = useMemo(() => getMarketOddsSides(market), [market]);
-  const [step, setStep] = useState<"amount" | "confirm" | "success" | "deposit">("amount");
+  const [step, setStep] = useState<"amount" | "confirm" | "success" | "deposit" | "share">("amount");
+  const [shareCard, setShareCard] = useState<EditableShareCard>();
+  const sharingRef = useRef(false);
   const [stickerStyle, setStickerStyle] = useState(initialStickerStyle ?? "Bubbly");
   const [stepDir, setStepDir] = useState<1 | -1>(1);
   const [confirmation, setConfirmation] = useState<{
@@ -527,6 +536,11 @@ export default function TradeFlowModal({
     setStepDir(dir);
     setStep(next);
   }, []);
+
+  const closeShare = useCallback(() => {
+    sharingRef.current = false;
+    goTo("success", -1);
+  }, [goTo]);
 
   const closeSheet = () => {
     if (confirmingRef.current) return;
@@ -681,7 +695,8 @@ export default function TradeFlowModal({
       if (targetDialog && !targetDialog.contains(sheetRef.current)) return;
       const typing = Boolean(target?.closest("input, textarea, [contenteditable]"));
       if (e.key === "Escape") {
-        if (step === "confirm" && !light) goTo("amount", -1);
+        if (step === "share") closeShare();
+        else if (step === "confirm" && !light) goTo("amount", -1);
         else closeSheetRef.current();
         return;
       }
@@ -693,11 +708,11 @@ export default function TradeFlowModal({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [step, light, goTo]);
+  }, [step, light, goTo, closeShare]);
 
   const openShare = () => {
     if (!completed) return;
-    onShare({
+    onShare?.({
       title: market.title,
       subtitle: outcomeLabel ?? completed.trade.outcome,
       image: market.image,
@@ -734,6 +749,24 @@ export default function TradeFlowModal({
     }
     openShare();
   };
+
+  function sharePrediction() {
+    if (!shareEditor) {
+      void nativeShare();
+      return;
+    }
+    if (!completed || closeTimerRef.current !== null || !open) return;
+
+    sharingRef.current = true;
+    setShareCard(activePositionShareCard(
+      { title: market.title, marketId: market.marketId },
+      outcomeLabel ?? completed.trade.outcome,
+      completed.trade.amountUsd,
+      completed.position.valueUsd,
+      shareEditor.readAmounts,
+    ));
+    goTo("share");
+  }
 
   const sheetScrollRef = useRef<HTMLDivElement>(null);
   const pendingSheetDragRef = useRef(false);
@@ -857,6 +890,8 @@ export default function TradeFlowModal({
       <GlimmScope
         ref={glimmScopeRef}
         {...positionSuccessSweep}
+        // Keep the share preview's canvases out of Glimm's HTML canvas surface.
+        pageEffect={!shareCard}
         palette={outcomeIsNo ? SUCCESS_GLIMM_NO : positionSuccessPalette}
         brightness={light ? 1 : 0.88}
       >
@@ -896,7 +931,7 @@ export default function TradeFlowModal({
             ? "Trade amount"
             : step === "confirm"
               ? "Confirm trade"
-              : step === "deposit" ? "Deposit" : "Trade placed"
+              : step === "deposit" ? "Deposit" : step === "share" ? "Share prediction" : "Trade placed"
         }
         className={`absolute inset-x-0 bottom-0 flex flex-col overflow-hidden ${appFont} ${
           light
@@ -943,7 +978,9 @@ export default function TradeFlowModal({
           }}
         />
         <div
-          className={`relative flex shrink-0 touch-none flex-col px-5 pb-1 pt-2 transition-opacity duration-200 ${
+          className={`relative shrink-0 touch-none flex-col px-5 pb-1 pt-2 transition-opacity duration-200 ${
+            step === "share" ? "hidden" : "flex"
+          } ${
             success && !light ? "pointer-events-none opacity-0" : ""
           }`}
         >
@@ -1215,8 +1252,10 @@ export default function TradeFlowModal({
                 detailLabel="Chance"
                 detail={`${Math.round(completed.trade.price * 100)}%`}
                 payout={formatUsdCents(completed.position.shares)}
-                onClose={closeSheet}
-                onShare={() => void nativeShare()}
+                onClose={() => {
+                  if (!sharingRef.current) closeSheet();
+                }}
+                onShare={sharePrediction}
                 shareNote={useMarketSheetMotion ? undefined : "Share and earn 30% of trading fees"}
                 scrollRef={sheetScrollRef}
               >
@@ -1277,6 +1316,15 @@ export default function TradeFlowModal({
                     </div>
                   ) : null}
               </PositionSuccess>
+            )}
+            {step === "share" && shareCard && (
+              <ShareCardEditor
+                card={shareCard}
+                embedded
+                backLabel="Back to prediction"
+                onAddToStories={shareEditor?.onAddToStories}
+                onClose={closeShare}
+              />
             )}
           </SheetPager>
         </div>

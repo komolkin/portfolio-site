@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useDragControls, useReducedMotion } from "fram
 import Image from "next/image";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { allo, caveat, instrumentSans } from "@/lib/fonts";
-import CloseIcon from "./CloseIcon";
+import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import { MARKET_FLAT_SECONDARY_ACTION } from "./MarketCardPresentation";
 import { CASH_OUT_HEADLINE_BOTTOM, CASH_OUT_HEADLINE_LINE_LIMIT, CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_SHARE_SIZE, DEFAULT_CASH_OUT_HEADLINE, cashOutOutcomeLabel, cashOutReturnLabel, fitCashOutHeadline, makeEditableShareForeground, makeEditableShareCard, SHARED_MARKET_PARAM, type CashOutResult, type EditableShareCard } from "./marketShareCards";
 import { cashOutBackgrounds, createCashOutShader, getCashOutBackground } from "./cashOutShareBackgrounds";
@@ -65,10 +65,12 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
   return <ShareCardEditor card={card} onAddToStories={onAddToStories} onClose={onClose} />;
 }
 
-export function ShareCardEditor({ card, embedded = false, onAddToStories, onClose }: {
+export function ShareCardEditor({ card: initialCard, embedded = false, backLabel = "Back", onAddToStories, onRequestSignIn, onClose }: {
   card: EditableShareCard;
   embedded?: boolean;
+  backLabel?: string;
   onAddToStories?: AddShareCardToStories;
+  onRequestSignIn?: (onSuccess: () => void) => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -85,6 +87,11 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const [closing, setClosing] = useState(false);
   const [addingToStories, setAddingToStories] = useState(false);
+  const [sharingImage, setSharingImage] = useState(false);
+  const [positionSnapshot, setPositionSnapshot] = useState<{ card: EditableShareCard; value: string }>();
+  const card = useMemo(() => positionSnapshot?.card === initialCard
+    ? { ...initialCard, summaryValue: positionSnapshot.value }
+    : initialCard, [initialCard, positionSnapshot]);
   const [cardHeight, setCardHeight] = useState<number>(CASH_OUT_SHARE_SIZE.height);
   const [shaderAvailable, setShaderAvailable] = useState(false);
   const [background, setBackground] = useState<Background>(0);
@@ -96,7 +103,6 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
   const [photo, setPhoto] = useState<{ file: File; url: string }>();
   const [shareImageFile, setShareImageFile] = useState<ShareImage>();
   const [message, setMessage] = useState("");
-  const [manualLink, setManualLink] = useState("");
   const cardHeadline = headline.trim() || card.defaultHeadline;
   const headlineFont = headlineFonts[fontIndex];
   const fontFamily = headlineFont.family;
@@ -113,22 +119,20 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
     : undefined;
 
   useLayoutEffect(() => {
-    if (embedded) {
-      backRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    dialog.autofocus = true;
-    dialog.showModal();
-    return () => dialog.close();
+    const dialog = embedded ? null : dialogRef.current;
+    dialog?.showModal();
+    backRef.current?.focus({ preventScroll: true });
+    return () => dialog?.close();
   }, [embedded]);
 
   useLayoutEffect(() => {
     const card = cardRef.current;
     if (!card) return;
     const measure = () => {
-      if (card.clientWidth > 0) setCardHeight(Math.round(CASH_OUT_SHARE_SIZE.width * card.clientHeight / card.clientWidth));
+      const { clientHeight, clientWidth } = card;
+      if (clientHeight > 0 && clientWidth > 0) {
+        setCardHeight(Math.round(CASH_OUT_SHARE_SIZE.width * clientHeight / clientWidth));
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -218,7 +222,9 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
     const context = foregroundCanvasRef.current?.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, CASH_OUT_SHARE_SIZE.width, cardHeight);
-    if (foreground?.card === card) context.drawImage(foreground.canvas, 0, 0, CASH_OUT_SHARE_SIZE.width, cardHeight);
+    if (foreground?.card === card && foreground.canvas.height === cardHeight) {
+      context.drawImage(foreground.canvas, 0, 0);
+    }
   }, [card, cardHeight, foreground]);
 
   useEffect(() => {
@@ -256,25 +262,11 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
     return url.href;
   }
 
-  async function copyMarketLink() {
-    const url = getMarketLink();
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setManualLink("");
-      setMessage("Link copied.");
-    } catch {
-      setManualLink(url);
-      setMessage("Select the link to copy it.");
-    }
-  }
-
-  function saveImage() {
-    if (!activeShareImage) return;
-    const url = URL.createObjectURL(activeShareImage);
+  function saveImage(file: File) {
+    const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
-    link.download = activeShareImage.name;
+    link.download = file.name;
     document.body.append(link);
     link.click();
     link.remove();
@@ -286,11 +278,26 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
     else setClosing(true);
   }
 
+  async function imageAtShareTime(image: File) {
+    const value = card.readSummaryValue?.();
+    const source = presetIndex ?? photoUrl;
+    if (value === undefined || value === card.summaryValue || source === undefined) return image;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = CASH_OUT_SHARE_SIZE.width;
+    canvas.height = cardHeight;
+    await makeEditableShareForeground(canvas, { ...card, summaryValue: value }, allo.style.fontFamily);
+    const file = await makeEditableShareCard(canvas, cardHeadline, fontFamily, source, image.name);
+    setPositionSnapshot({ card: initialCard, value });
+    return file;
+  }
+
   async function shareImage() {
-    if (!activeShareImage || closing) return;
-    const file = activeShareImage;
+    if (!activeShareImage || closing || sharingImage || addingToStories) return;
+    setSharingImage(true);
     setMessage("");
     try {
+      const file = await imageAtShareTime(activeShareImage);
       if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
         const url = getMarketLink();
         const withLink = { files: [file], url };
@@ -298,7 +305,7 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
         return;
       }
       if (card.marketId) {
-        saveImage();
+        saveImage(file);
         return;
       }
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
@@ -310,42 +317,57 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setMessage("Couldn’t share the image. Try again.");
+    } finally {
+      setSharingImage(false);
     }
   }
 
-  async function addToStories() {
-    if (!onAddToStories || !activeShareImage || addingToStories || closing) return;
-    setAddingToStories(true);
-    setMessage("");
-    try {
-      await onAddToStories(activeShareImage, `${card.title} · ${cardHeadline}`);
-      dismissEditor();
-    } catch {
-      setMessage("Couldn’t add the card to Stories. Try again.");
-      setAddingToStories(false);
-    }
+  function addToStories() {
+    if (!onAddToStories || !activeShareImage || addingToStories || sharingImage || closing) return;
+    const image = activeShareImage;
+    const saveToStories = async () => {
+      setAddingToStories(true);
+      setMessage("");
+      try {
+        await onAddToStories(await imageAtShareTime(image), `${card.title} · ${cardHeadline}`);
+        dismissEditor();
+      } catch {
+        setMessage("Couldn’t add the card to Stories. Try again.");
+        setAddingToStories(false);
+      }
+    };
+    if (onRequestSignIn) onRequestSignIn(() => void saveToStories());
+    else void saveToStories();
   }
 
   const editor = (
     <>
       <header
-        className={`relative shrink-0 touch-none pt-2.5 ${embedded ? "h-12" : "h-7"}`}
+        className="shrink-0 touch-none pb-1 pt-2.5"
         onPointerDown={(event) => {
-          if (!embedded && event.isPrimary && event.button === 0) dragControls.start(event);
+          if (!embedded && event.isPrimary && event.button === 0 && !(event.target instanceof Element && event.target.closest("button"))) {
+            dragControls.start(event);
+          }
         }}
       >
         <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
-        <h2 id={titleId} className="sr-only">{card.marketId ? "Share market" : "Share cash-out"}</h2>
-        {embedded && (
-          <button ref={backRef} type="button" aria-label="Back to market" className="absolute right-0 top-2 grid size-8 place-items-center rounded-full bg-black/[0.06]" onClick={onClose}>
-            <CloseIcon className="size-4" />
+        <div className="relative flex h-10 items-center justify-center">
+          <button
+            ref={backRef}
+            type="button"
+            aria-label={backLabel}
+            className="absolute left-0 grid size-9 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
+            onClick={dismissEditor}
+          >
+            <SheetBackIcon className="size-4" />
           </button>
-        )}
+          <h2 id={titleId} className="text-[17px] font-semibold tracking-[-0.01em]">Share</h2>
+        </div>
       </header>
-      <div className="flex w-full flex-1 flex-col [container-type:inline-size]">
+      <div className="flex min-h-0 w-full flex-1 flex-col [container-type:inline-size]">
         <div
           ref={cardRef}
-          className="relative min-h-[max(260px,100cqw)] flex-1 overflow-hidden rounded-[24px]"
+          className="relative min-h-0 flex-1 overflow-clip rounded-[24px]"
           style={{
             background: preset ? `radial-gradient(circle at 50% 0%, ${preset.light}, ${preset.dark} 85%)` : "#17171b",
           }}
@@ -450,13 +472,14 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
             <input ref={photoInputRef} type="file" accept="image/*" hidden onChange={choosePhoto} />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={choosePhoto} />
           </div>
+          {message && <p role="status" className="text-center text-sm text-black/65">{message}</p>}
           <div className={`grid gap-2 ${onAddToStories ? "grid-cols-2" : ""}`}>
             {onAddToStories && (
               <button
                 type="button"
                 className={`${secondaryActionClass} gap-1.5 rounded-[18px] px-2 text-sm font-semibold`}
-                disabled={!activeShareImage || addingToStories}
-                onClick={() => void addToStories()}
+                disabled={!activeShareImage || addingToStories || sharingImage}
+                onClick={addToStories}
               >
                 {addingToStories ? "Adding…" : "Add to Stories"}
               </button>
@@ -464,20 +487,12 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
             <button
               type="button"
               className={`${secondaryActionClass} gap-1.5 rounded-[18px] px-2 text-sm font-semibold`}
-              disabled={!activeShareImage || addingToStories}
+              disabled={!activeShareImage || addingToStories || sharingImage}
               onClick={() => void shareImage()}
             >
               Share to...
             </button>
           </div>
-          {card.marketId && (
-            <div className="flex justify-center gap-5">
-              <button type="button" className="text-sm font-semibold text-black/65" onClick={() => void copyMarketLink()}>Copy link</button>
-              <button type="button" className="text-sm font-semibold text-black/65 disabled:opacity-40" onClick={saveImage} disabled={!activeShareImage}>Save image</button>
-            </div>
-          )}
-          {manualLink && <input readOnly aria-label="Market link" value={manualLink} onFocus={(event) => event.currentTarget.select()} className="w-full rounded-lg bg-black/[0.06] px-3 py-2 text-sm" />}
-          {message && <p role="status" className="text-center text-sm text-black/65">{message}</p>}
         </div>
       </div>
     </>
@@ -488,7 +503,7 @@ export function ShareCardEditor({ card, embedded = false, onAddToStories, onClos
       <section
         data-no-sheet-drag
         aria-labelledby={titleId}
-        className="flex h-full flex-col overflow-y-auto overscroll-contain bg-white px-4 pb-2"
+        className="flex h-full flex-col overflow-y-auto overscroll-contain bg-white px-4 pb-[max(20px,env(safe-area-inset-bottom))]"
       >
         {editor}
       </section>
