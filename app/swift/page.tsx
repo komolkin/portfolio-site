@@ -4,9 +4,9 @@ import WormLandingFooter from "@/components/worm-landing/WormLandingFooter";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
 import { instrumentSans } from "@/lib/fonts";
 import SwiftBallot from "./SwiftBallot";
+import { marketTitle } from "./market";
 import styles from "./swift.module.css";
 
-const marketTitle = "Taylor Swift pregnant by...?";
 const condensedFont = Barlow_Condensed({
   subsets: ["latin"],
   weight: "600",

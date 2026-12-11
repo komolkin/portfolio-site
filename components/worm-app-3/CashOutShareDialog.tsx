@@ -3,11 +3,13 @@
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { allo, caveat, instrumentSans } from "@/lib/fonts";
+import { allo } from "@/lib/fonts";
 import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import { MARKET_FLAT_SECONDARY_ACTION } from "./MarketCardPresentation";
-import { CASH_OUT_HEADLINE_BOTTOM, CASH_OUT_HEADLINE_LINE_LIMIT, CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_SHARE_SIZE, DEFAULT_CASH_OUT_HEADLINE, cashOutOutcomeLabel, cashOutReturnLabel, fitCashOutHeadline, makeEditableShareForeground, makeEditableShareCard, SHARED_MARKET_PARAM, type CashOutResult, type EditableShareCard } from "./marketShareCards";
+import { CASH_OUT_HEADLINE_BOTTOM, CASH_OUT_HEADLINE_LINE_LIMIT, CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_SHARE_SIZE, cashOutShareCard, fitCashOutHeadline, makeEditableShareForeground, makeEditableShareCard, SHARED_MARKET_PARAM, type CashOutResult, type EditableShareCard } from "./marketShareCards";
 import { cashOutBackgrounds, createCashOutShader, getCashOutBackground } from "./cashOutShareBackgrounds";
+import type { CashOutStoryContent } from "./cashOutStories";
+import { shareCardFonts } from "./shareCardFonts";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -29,13 +31,6 @@ const headlineLimit = 100;
 const shaderPreviewSize = { width: 144, height: 180 };
 const shaderCycleMs = 18000;
 const shaderFrameMs = 1000 / 24;
-const headlineFonts = [
-  { name: "Allo", family: allo.style.fontFamily },
-  { name: "Georgia", family: "Georgia, serif" },
-  { name: "Caveat", family: caveat.style.fontFamily },
-  { name: "Courier New", family: '"Courier New", monospace' },
-  { name: "Instrument Sans", family: instrumentSans.style.fontFamily },
-];
 const secondaryActionClass = `${MARKET_FLAT_SECONDARY_ACTION} flex h-[52px] items-center justify-center transition-[transform,background-color] duration-150 ease-out enabled:active:scale-[0.94]`;
 const editorActionClass = `${secondaryActionClass} w-[52px] shrink-0 rounded-full`;
 
@@ -48,19 +43,14 @@ function PhotoIcon() {
   );
 }
 
-export type AddShareCardToStories = (image: File, title: string) => Promise<void>;
+export type AddShareCardToStories = (content: CashOutStoryContent) => Promise<void>;
 
 export default function CashOutShareDialog({ result, onAddToStories, onClose }: {
   result: CashOutResult;
   onAddToStories: AddShareCardToStories;
   onClose: () => void;
 }) {
-  const card = useMemo(() => ({
-    title: result.title,
-    defaultHeadline: DEFAULT_CASH_OUT_HEADLINE,
-    summaryLabel: cashOutOutcomeLabel(result),
-    summaryValue: cashOutReturnLabel(result),
-  }), [result]);
+  const card = useMemo(() => cashOutShareCard(result), [result]);
 
   return <ShareCardEditor card={card} onAddToStories={onAddToStories} onClose={onClose} />;
 }
@@ -104,7 +94,7 @@ export function ShareCardEditor({ card: initialCard, embedded = false, backLabel
   const [shareImageFile, setShareImageFile] = useState<ShareImage>();
   const [message, setMessage] = useState("");
   const cardHeadline = headline.trim() || card.defaultHeadline;
-  const headlineFont = headlineFonts[fontIndex];
+  const headlineFont = shareCardFonts[fontIndex];
   const fontFamily = headlineFont.family;
   const presetIndex = typeof background === "number" ? background : undefined;
   const preset = presetIndex === undefined ? undefined : cashOutBackgrounds[presetIndex];
@@ -324,12 +314,19 @@ export function ShareCardEditor({ card: initialCard, embedded = false, backLabel
 
   function addToStories() {
     if (!onAddToStories || !activeShareImage || addingToStories || sharingImage || closing) return;
-    const image = activeShareImage;
     const saveToStories = async () => {
       setAddingToStories(true);
       setMessage("");
       try {
-        await onAddToStories(await imageAtShareTime(image), `${card.title} · ${cardHeadline}`);
+        await onAddToStories({
+          title: card.title,
+          marketId: card.marketId,
+          headline: cardHeadline,
+          fontId: headlineFont.id,
+          background,
+          summaryLabel: card.summaryLabel,
+          summaryValue: card.readSummaryValue?.() ?? card.summaryValue,
+        });
         dismissEditor();
       } catch {
         setMessage("Couldn’t add the card to Stories. Try again.");
@@ -428,7 +425,7 @@ export function ShareCardEditor({ card: initialCard, embedded = false, backLabel
               style={{ fontFamily }}
               onClick={() => {
                 setMessage("");
-                setFontIndex((index) => (index + 1) % headlineFonts.length);
+                setFontIndex((index) => (index + 1) % shareCardFonts.length);
               }}
             >
               Aa

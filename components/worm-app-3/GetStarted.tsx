@@ -32,6 +32,7 @@ export default function GetStarted({
       <div className="pointer-events-none relative z-[3] mt-auto mx-auto flex w-full max-w-[430px] shrink-0 flex-col gap-3.5 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
         <motion.button
           type="button"
+          aria-haspopup="dialog"
           onClick={() => {
             hapticTap();
             onStart();

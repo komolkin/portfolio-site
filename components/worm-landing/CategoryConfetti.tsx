@@ -14,7 +14,21 @@ export type ConfettiBurst = {
   y: number;
   width: number;
   height: number;
+  framed: boolean;
 };
+
+export function createConfettiBurst(id: number, source: HTMLElement, frame?: HTMLElement): ConfettiBurst {
+  const bounds = source.getBoundingClientRect();
+  const frameBounds = frame?.getBoundingClientRect();
+  return {
+    id,
+    x: bounds.left + bounds.width / 2 - (frameBounds?.left ?? 0),
+    y: bounds.top + bounds.height * 0.42 - (frameBounds?.top ?? 0),
+    width: frameBounds?.width ?? window.innerWidth,
+    height: frameBounds?.height ?? window.innerHeight,
+    framed: Boolean(frameBounds),
+  };
+}
 
 function launchParticle(particle: Element, burst: ConfettiBurst, index: number) {
   const { x, y, width, height } = burst;
@@ -78,8 +92,8 @@ export default function CategoryConfetti({
     return () => animations.forEach((animation) => animation.cancel());
   }, [burst, onComplete]);
 
-  return createPortal(
-    <div ref={layerRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[90] overflow-hidden">
+  const layer = (
+    <div ref={layerRef} aria-hidden="true" className={`pointer-events-none inset-0 z-[90] overflow-hidden ${burst.framed ? "absolute" : "fixed"}`}>
       {Array.from({ length: PARTICLE_COUNT }, (_, index) => {
         const artwork = BROWSE_CATEGORY_ARTWORK[(burst.id + index) % BROWSE_CATEGORY_ARTWORK.length];
         return (
@@ -101,7 +115,7 @@ export default function CategoryConfetti({
           </span>
         );
       })}
-    </div>,
-    document.body,
+    </div>
   );
+  return burst.framed ? layer : createPortal(layer, document.body);
 }

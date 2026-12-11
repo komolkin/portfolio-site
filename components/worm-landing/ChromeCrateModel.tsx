@@ -1,10 +1,10 @@
 "use client";
 
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState, type AnimationEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type AnimationEvent, type MouseEvent, type Ref } from "react";
 import { BROWSE_CATEGORY_ARTWORK } from "@/components/worm-app-3/browseCategories";
 import { playPress, playPreset, type Preset } from "@/lib/sfx";
-import CategoryConfetti, { type ConfettiBurst } from "./CategoryConfetti";
+import CategoryConfetti, { createConfettiBurst, type ConfettiBurst } from "./CategoryConfetti";
 import styles from "./DvdParachute.module.css";
 import { canopyPanels, suspensionLines } from "./parachuteMesh";
 
@@ -32,11 +32,17 @@ const TOSS_SOUND: Preset = {
   ],
 };
 
+export type ChromeCrateSpinHandle = {
+  spin: (onComplete?: () => void) => void;
+};
+
 type ChromeCrateModelProps = {
   standalone?: boolean;
   interactive?: boolean;
   className?: string;
   onReady?: () => void;
+  spinOnReady?: boolean;
+  spinRef?: Ref<ChromeCrateSpinHandle>;
 };
 
 export default function ChromeCrateModel({
@@ -44,13 +50,34 @@ export default function ChromeCrateModel({
   interactive = true,
   className,
   onReady,
+  spinOnReady = false,
+  spinRef,
 }: ChromeCrateModelProps) {
   const reducedMotion = Boolean(useReducedMotion());
   const turn = useMotionValue(0);
+  const tapped = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [model, setModel] = useState<"loading" | "ready" | "fallback">("loading");
+  const modelVisible = model !== "loading";
   const [bursts, setBursts] = useState<ConfettiBurst[]>([]);
   const nextBurst = useRef(0);
+
+  const spin = useCallback((onComplete?: () => void) => {
+    tapped.current = true;
+    if (reducedMotion) {
+      onComplete?.();
+      return;
+    }
+
+    playPreset(TOSS_SOUND);
+    animate(turn, turn.get() + 360, {
+      duration: 0.85,
+      ease: [0.22, 0.72, 0.24, 1],
+      onComplete,
+    });
+  }, [reducedMotion, turn]);
+
+  useImperativeHandle(spinRef, () => ({ spin }), [spin]);
 
   useEffect(() => {
     if (!standalone || !interactive || reducedMotion) return;
@@ -90,6 +117,16 @@ export default function ChromeCrateModel({
     if (model !== "loading") onReady?.();
   }, [model, onReady]);
 
+  useEffect(() => {
+    if (!standalone || !spinOnReady || !modelVisible || reducedMotion || tapped.current) return;
+
+    const spin = animate(turn, [0, 360], {
+      duration: 1.05,
+      ease: [0.35, 0, 0.25, 1],
+    });
+    return () => spin.stop();
+  }, [standalone, spinOnReady, modelVisible, reducedMotion, turn]);
+
   const finishBurst = useCallback((burstId: number) => {
     setBursts((current) => current.filter(({ id }) => id !== burstId));
   }, []);
@@ -112,19 +149,8 @@ export default function ChromeCrateModel({
   function spinCube(event: MouseEvent<HTMLButtonElement>) {
     if (reducedMotion) return;
     if (event.detail === 0) playPress();
-    playPreset(TOSS_SOUND);
-    animate(turn, turn.get() + 360, {
-      duration: 0.85,
-      ease: [0.22, 0.72, 0.24, 1],
-    });
-    const button = event.currentTarget.getBoundingClientRect();
-    const burst = {
-      id: nextBurst.current++,
-      x: button.left + button.width / 2,
-      y: button.top + button.height * 0.42,
-      width: window.innerWidth,
-      height: window.innerHeight,
-    };
+    spin();
+    const burst = createConfettiBurst(nextBurst.current++, event.currentTarget);
     setBursts((current) => [...current.slice(-2), burst]);
   }
 

@@ -64,8 +64,9 @@ import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
 import CashOutShareDialog, { ShareCardEditor } from "./CashOutShareDialog";
-import { readCashOutStories, saveCashOutStory, type CashOutStory } from "./cashOutStories";
-import YourCashOutStories from "./YourCashOutStories";
+import { readCashOutStories, removeCashOutStory, saveCashOutStory, type CashOutStory, type CashOutStoryContent } from "./cashOutStories";
+import { YourStorySlide, YourStoryTile } from "./YourCashOutStories";
+import { StoryMarketTitle, StoryPlaybackControls, StoryPredictionStatus, StoryProgress } from "./StoryPlayback";
 import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
 import CashOutToast, { useCashOutToast, type CashOutFeedback } from "./CashOutToast";
 import { cashOutSound } from "./tradeSounds";
@@ -76,7 +77,7 @@ import MarketScreen, {
   type MarketScreenOption,
   type MarketScreenPick,
 } from "./MarketScreen";
-import { activePositionShareCard, SHARED_MARKET_PARAM, type EditableShareCard } from "./marketShareCards";
+import { activePositionShareCard, cashOutShareCard, SHARED_MARKET_PARAM, type EditableShareCard } from "./marketShareCards";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import {
   MARKET_CARD_ACTION,
@@ -1293,9 +1294,14 @@ const STORY_GROUPS: readonly StoryGroup[] = [
     .map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
 ];
 const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
-  group.predictions.map((prediction, cardIndex) => ({ group, prediction, cardIndex })),
+  group.predictions.map((prediction, cardIndex) => ({
+    kind: "prediction" as const,
+    id: storyId(group.user.avatar, prediction.marketId),
+    group,
+    prediction,
+    cardIndex,
+  })),
 );
-const STORY_DURATION_SECONDS = 8;
 const FOLLOWED_PROFILES_KEY = "worm-app-3:followed-story-profiles";
 
 function storyId(avatar: string, marketId: string) {
@@ -1349,10 +1355,22 @@ function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, bac
   );
 }
 
+function findPersonalStoryMarket(story: CashOutStory) {
+  const title = "headline" in story ? story.title : story.title.split(" · ", 1)[0];
+  const market = ("marketId" in story && story.marketId
+    ? POSITION_MARKETS.find(({ id }) => id === story.marketId)
+    : undefined)
+    ?? POSITION_MARKETS.find(({ question }) => question === title)
+    ?? MARKETS.find(({ match }) => match?.title === title);
+  return market?.parentMarketId ? MARKETS.find(({ id }) => id === market.parentMarketId) ?? market : market;
+}
+
 function PredictionStories({
   cashOutStories,
+  username,
   followedProfiles,
   onAddPrediction,
+  onRemoveStory,
   onOpenMarket,
   onPredict,
   onStoryViewed,
@@ -1363,8 +1381,10 @@ function PredictionStories({
   viewed,
 }: {
   cashOutStories: readonly CashOutStory[];
+  username: string;
   followedProfiles: readonly string[];
   onAddPrediction?: () => void;
+  onRemoveStory: (id: string) => Promise<void>;
   onOpenMarket: (market: Market, storyDialog: HTMLDialogElement) => void;
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
   onStoryViewed: (id: string) => void;
@@ -1374,9 +1394,15 @@ function PredictionStories({
   positions: Readonly<Partial<Record<string, PlacedPosition>>>;
   viewed: readonly string[];
 }) {
-  const [activeStory, setActiveStory] = useState<{ index: number; stickerStyle?: OutcomeStickerStyle } | null>(null);
-  const activeIndex = activeStory?.index ?? null;
+  const storyFeed = useMemo(() => [
+    ...cashOutStories.map((story, cardIndex) => ({ kind: "personal" as const, id: `personal:${story.id}`, story, cardIndex })),
+    ...PREDICTION_STORIES,
+  ], [cashOutStories]);
+  const [activeStory, setActiveStory] = useState<{ id: string; stickerStyle?: OutcomeStickerStyle } | null>(null);
+  const storyIndex = storyFeed.findIndex(({ id }) => id === activeStory?.id);
+  const activeIndex = storyIndex < 0 ? null : storyIndex;
   const [manuallyPaused, setManuallyPaused] = useState(false);
+  const [storyActionsOpen, setStoryActionsOpen] = useState(false);
   const [profilePage, setProfilePage] = useState<"story" | "profile" | "returning">("story");
   const [openingMask, setOpeningMask] = useState<[string, string] | null>(null);
   const [direction, setDirection] = useState(1);
@@ -1391,24 +1417,27 @@ function PredictionStories({
   const [storyGestureActive, setStoryGestureActive] = useState(false);
   const storyPull = useMotionValue(0);
   const storyBackdrop = useTransform(storyPull, [0, 240], ["rgba(0,0,0,0.75)", "rgba(0,0,0,0)"]);
-  const active = activeIndex === null ? null : PREDICTION_STORIES[activeIndex];
+  const entry = activeIndex === null ? undefined : storyFeed[activeIndex];
+  const active = entry?.kind === "prediction" ? entry : undefined;
+  const personal = entry?.kind === "personal" ? entry : undefined;
   const viewing = activeIndex !== null;
   const featuredPrediction = active?.group.kind === "featured" ? active.group.predictions[active.cardIndex] : null;
   const isFeatured = active?.group.kind === "featured";
-  const lastStoryIndex = PREDICTION_STORIES.length - 1;
+  const lastStoryIndex = storyFeed.length - 1;
   const isLastStory = activeIndex === lastStoryIndex;
   const activeUser = active?.group.user;
   const activeProfile = active?.group.kind === "user" ? active.group.user : null;
   const StoryAuthor = isFeatured ? "div" : "button";
-  const market = active && MARKETS.find((item) => item.id === active.prediction.marketId);
+  const market = personal
+    ? findPersonalStoryMarket(personal.story)
+    : active && MARKETS.find((item) => item.id === active.prediction.marketId);
   const storyPosition = active?.group.kind === "user" ? active.group.predictions[active.cardIndex] : null;
   const storyValue = storyPosition && market
     ? cashOutValue(storyPosition, storyPosition.outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent)
     : null;
   const position = market ? positions[market.id] : undefined;
   const profileCoveringStory = profilePage !== "story";
-  const playbackPaused = paused || manuallyPaused || profileCoveringStory || storyGestureActive;
-  const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/10 backdrop-blur-md transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
+  const playbackPaused = paused || manuallyPaused || profileCoveringStory || storyGestureActive || storyActionsOpen;
   const storyTapAreaTop = "top-[calc(max(10px,env(safe-area-inset-top))+64px)]";
 
   useLayoutEffect(() => {
@@ -1437,17 +1466,48 @@ function PredictionStories({
   };
 
   function openStory(index: number, automatic = false) {
+    const story = storyFeed[index];
+    if (!story) return;
     if (!automatic) hapticTap();
-    const story = PREDICTION_STORIES[index];
-    const outcome = story?.group.kind === "user" ? story.group.predictions[story.cardIndex].outcome : null;
+    const outcome = story.kind === "prediction" && story.group.kind === "user"
+      ? story.group.predictions[story.cardIndex].outcome
+      : null;
     const styles = outcome ? outcomeStickerStylesForLabel(outcome) : undefined;
     const stickerStyle = styles?.[Math.floor(Math.random() * styles.length)];
     setDirection(activeIndex !== null && index < activeIndex ? -1 : 1);
-    setActiveStory({ index, stickerStyle });
+    setStoryActionsOpen(false);
+    setActiveStory({ id: story.id, stickerStyle });
+  }
+
+  function openFromAvatar(index: number, button: HTMLButtonElement) {
+    const avatar = button.firstElementChild?.getBoundingClientRect();
+    const frame = button.closest(".worm-app-3-device")?.getBoundingClientRect();
+    if (avatar && frame) {
+      const x = avatar.left - frame.left + avatar.width / 2;
+      const y = avatar.top - frame.top + avatar.height / 2;
+      const origin = `at ${x}px ${y}px`;
+      const radius = Math.ceil(Math.hypot(frame.width, frame.height));
+      setOpeningMask([`circle(${avatar.width / 2}px ${origin})`, `circle(${radius}px ${origin})`]);
+    }
+    openStory(index);
+  }
+
+  async function removePersonalStory(story: CashOutStory, index: number) {
+    const next = storyFeed[index + 1] ?? storyFeed[index - 1];
+    await onRemoveStory(story.id);
+    if (!dialogRef.current?.open) return;
+    setStoryActionsOpen(false);
+    if (!next) {
+      dialogRef.current.close();
+      return;
+    }
+    setDirection(index === lastStoryIndex ? -1 : 1);
+    setActiveStory((current) => current?.id === `personal:${story.id}` ? { id: next.id } : current);
+    closeStoryButtonRef.current?.focus({ preventScroll: true });
   }
 
   function startStoryGesture(event: React.PointerEvent<HTMLDivElement>) {
-    if (paused || profileCoveringStory || dismissingStory.current || !event.isPrimary || event.button !== 0) return;
+    if (paused || profileCoveringStory || storyActionsOpen || dismissingStory.current || !event.isPrimary || event.button !== 0) return;
     suppressStoryClick.current = false;
     const target = event.target as Element;
     if (target.closest("[data-story-control]")) return;
@@ -1502,30 +1562,24 @@ function PredictionStories({
         className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {onAddPrediction && (
-          <YourCashOutStories avatarSrc={PROFILE_AVATAR_SRC} stories={cashOutStories} onAddPrediction={onAddPrediction} />
+          <YourStoryTile
+            avatarSrc={PROFILE_AVATAR_SRC}
+            hasStories={cashOutStories.length > 0}
+            onOpenStory={(button) => openFromAvatar(0, button)}
+            onAddPrediction={onAddPrediction}
+          />
         )}
         {STORY_GROUPS.map(({ kind, user, predictions }) => {
           const unread = predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
           const first = unread ?? predictions[0];
-          const index = PREDICTION_STORIES.findIndex(({ prediction }) => prediction === first);
+          const index = storyFeed.findIndex((story) => story.kind === "prediction" && story.prediction === first);
           const seen = !unread;
           return (
             <button
               key={user.name}
               type="button"
               aria-label={user.name + (seen ? ", viewed story" : ", new story")}
-              onClick={(event) => {
-                const avatar = event.currentTarget.firstElementChild?.getBoundingClientRect();
-                const frame = event.currentTarget.closest(".worm-app-3-device")?.getBoundingClientRect();
-                if (avatar && frame) {
-                  const x = avatar.left - frame.left + avatar.width / 2;
-                  const y = avatar.top - frame.top + avatar.height / 2;
-                  const origin = `at ${x}px ${y}px`;
-                  const radius = Math.ceil(Math.hypot(frame.width, frame.height));
-                  setOpeningMask([`circle(${avatar.width / 2}px ${origin})`, `circle(${radius}px ${origin})`]);
-                }
-                openStory(index);
-              }}
+              onClick={(event) => openFromAvatar(index, event.currentTarget)}
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 rounded-xl text-center active:scale-95"
             >
               <span
@@ -1587,6 +1641,7 @@ function PredictionStories({
           if (event.target !== event.currentTarget) return;
           setActiveStory(null);
           setManuallyPaused(false);
+          setStoryActionsOpen(false);
           setOpeningMask(null);
           setProfilePage("story");
           storyPointer.current = null;
@@ -1599,11 +1654,12 @@ function PredictionStories({
         }}
         onCancel={(event) => {
           if (event.target !== event.currentTarget) return;
-          if (paused || profileCoveringStory) event.preventDefault();
+          if (paused || profileCoveringStory || storyActionsOpen) event.preventDefault();
+          if (storyActionsOpen) setStoryActionsOpen(false);
           if (profileCoveringStory) closePublicProfile();
         }}
         onKeyDown={(event) => {
-          if (paused || profileCoveringStory || activeIndex === null) return;
+          if (paused || profileCoveringStory || storyActionsOpen || activeIndex === null) return;
           if (event.key === "ArrowLeft" && activeIndex > 0) openStory(activeIndex - 1);
           if (event.key === "ArrowRight" && !isLastStory) {
             openStory(activeIndex + 1);
@@ -1611,7 +1667,7 @@ function PredictionStories({
         }}
         className={`worm-app-3-device fixed inset-0 m-auto max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 text-white backdrop:bg-transparent ${allo.className}`}
       >
-        {active && (
+        {entry && (
           <motion.div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
@@ -1621,7 +1677,7 @@ function PredictionStories({
             transition={{ duration: reducedMotion ? 0 : 0.38, ease: "easeOut" }}
           />
         )}
-        {active && activeUser && market && activeIndex !== null && (
+        {entry && activeIndex !== null && (
           <motion.div
             ref={storyContentRef}
             className="relative h-full touch-none bg-black"
@@ -1644,40 +1700,23 @@ function PredictionStories({
             }}
             transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div
-              role="group"
-              aria-label={`Prediction ${active.cardIndex + 1} of ${active.group.predictions.length}`}
-              className="pointer-events-none absolute inset-x-5 top-[max(10px,env(safe-area-inset-top))] z-20 flex gap-1"
-            >
-              {active.group.predictions.map((prediction, index) => (
-                <span key={storyId(activeUser.avatar, prediction.marketId)} aria-hidden className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
-                  {index === active.cardIndex ? (
-                    <span
-                      className="block h-full origin-left rounded-full bg-white"
-                      style={{
-                        animation: `worm-story-progress ${STORY_DURATION_SECONDS}s linear both`,
-                        animationPlayState: playbackPaused ? "paused" : "running",
-                      }}
-                      onAnimationEnd={() => {
-                        if (playbackPaused || !dialogRef.current?.open) return;
-                        onStoryViewed(storyId(activeUser.avatar, active.prediction.marketId));
-                        if (!isLastStory) {
-                          openStory(activeIndex + 1, true);
-                        } else {
-                          dialogRef.current.close();
-                        }
-                      }}
-                    />
-                  ) : index < active.cardIndex ? (
-                    <span className="block h-full rounded-full bg-white" />
-                  ) : null}
-                </span>
-              ))}
-            </div>
-            <div className="relative h-full [perspective:900px]">
+            <StoryProgress
+              ids={entry.kind === "personal"
+                ? cashOutStories.map(({ id }) => `personal:${id}`)
+                : entry.group.predictions.map(({ marketId }) => storyId(entry.group.user.avatar, marketId))}
+              index={entry.cardIndex}
+              paused={playbackPaused}
+              onComplete={() => {
+                if (playbackPaused || !dialogRef.current?.open) return;
+                if (entry.kind === "prediction") onStoryViewed(entry.id);
+                if (!isLastStory) openStory(activeIndex + 1, true);
+                else dialogRef.current.close();
+              }}
+            />
+            <div className="relative h-full [container-type:inline-size] [perspective:900px]">
               <AnimatePresence initial={false} custom={direction}>
                   <motion.div
-                      key={storyId(activeUser.avatar, market.id)}
+                      key={entry.id}
                       custom={direction}
                       variants={{
                         enter: (dir: number) => ({ x: `${dir * 85}%`, rotateY: dir * 60, originX: dir > 0 ? 0 : 1 }),
@@ -1690,137 +1729,130 @@ function PredictionStories({
                       transition={{ duration: reducedMotion ? 0 : 0.28, ease: [0.25, 0.65, 0.35, 1] }}
                       className="absolute inset-0 flex flex-col overflow-hidden bg-black px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[calc(max(10px,env(safe-area-inset-top))+12px)] [backface-visibility:hidden]"
                   >
-                      <Image
-                        key={market.id}
-                        src={active.prediction.image ?? (isFeatured ? market.breakingNews?.image : undefined) ?? market.backdrop ?? market.thumb}
-                        alt=""
-                        fill
-                        sizes="430px"
-                        draggable={false}
-                        className="object-cover opacity-60"
-                        style={isFeatured ? { objectPosition: market.imagePosition } : undefined}
-                      />
-                      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95" />
-                      <button
-                        type="button"
-                        aria-label={`Open market: ${market.question}`}
-                        onClick={(event) => {
-                          const dialog = dialogRef.current;
-                          if (!dialog?.open) return;
-                          hapticTap();
-                          storyTriggerRef.current = event.currentTarget;
-                          onOpenMarket(market, dialog);
-                        }}
-                        className={`absolute inset-x-1/4 bottom-24 ${storyTapAreaTop} touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white`}
-                      />
-                      <StoryAuthor
-                        type={isFeatured ? undefined : "button"}
-                        data-story-control={isFeatured ? undefined : true}
-                        aria-label={isFeatured ? undefined : `View ${activeUser.name}’s profile`}
-                        aria-describedby={storyValue === null ? undefined : `worm-story-value-${activeIndex}`}
-                        onClick={isFeatured ? undefined : (event) => {
-                          hapticTap();
-                          if (event.currentTarget instanceof HTMLButtonElement) storyTriggerRef.current = event.currentTarget;
-                          setProfilePage("profile");
-                        }}
-                        className={`relative flex h-11 w-fit max-w-[calc(100%-104px)] shrink-0 items-center gap-3 rounded-full text-left ${isFeatured ? "" : "transition-transform active:scale-95"}`}
-                      >
-                        <Image
-                          src={activeUser.avatarSrc ?? `/worm-app-3/stories/${activeUser.avatar}.webp`}
-                          alt=""
-                          width={36}
-                          height={36}
-                          unoptimized
-                          className="size-9 shrink-0 rounded-full object-cover"
+                      {personal ? (
+                        <YourStorySlide
+                          story={personal.story}
+                          avatarSrc={PROFILE_AVATAR_SRC}
+                          username={username}
+                          marketArtwork={market?.backdrop ?? market?.thumb}
+                          actionsOpen={storyActionsOpen}
+                          setActionsOpen={setStoryActionsOpen}
+                          onRemoveStory={() => removePersonalStory(personal.story, activeIndex)}
                         />
-                        <span className="min-w-0 leading-tight">
-                          <span className="block truncate text-[16px] font-semibold">{activeUser.name}{isFeatured ? "" : " predicted"}</span>
-                          {storyPosition && storyValue !== null && (
-                            <span id={`worm-story-value-${activeIndex}`} className="mt-0.5 block whitespace-nowrap text-xs font-medium tabular-nums text-white/75">
-                              {predictionDollars.format(storyPosition.stake)} → {predictionDollars.format(storyValue)}
-                            </span>
-                          )}
-                        </span>
-                      </StoryAuthor>
-                      <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
-                        <h2 className="text-balance text-[30px] font-semibold leading-tight">{market.question}</h2>
-                        {featuredPrediction ? (
-                          <ChanceGauge
-                            percent={market.yesPercent}
-                            caption={oddsSpikeCaption(featuredPrediction.previousYesPercent, market.yesPercent)}
-                            breaking
-                            paused={playbackPaused}
+                      ) : active && activeUser && market && (
+                        <>
+                          <Image
+                            key={market.id}
+                            src={active.prediction.image ?? (isFeatured ? market.breakingNews?.image : undefined) ?? market.backdrop ?? market.thumb}
+                            alt=""
+                            fill
+                            sizes="430px"
+                            draggable={false}
+                            className="object-cover opacity-60"
+                            style={isFeatured ? { objectPosition: market.imagePosition } : undefined}
                           />
-                        ) : storyPosition && (
-                          <OutcomeSticker label={storyPosition.outcome} size="xl" stickerStyle={activeStory?.stickerStyle} />
-                        )}
-                      </div>
-                      {position ? (
-                        <div className="pointer-events-none relative flex h-[52px] items-center justify-center gap-3 rounded-[18px] bg-white/[0.06] text-[16px] font-semibold">
-                          <span>You predicted</span>
-                          <OutcomeSticker label={position.outcome} size="md" stickerStyle={position.stickerStyle} />
-                        </div>
-                      ) : (
-                        <div className="pointer-events-none relative grid grid-cols-2 gap-2.5">
-                          {(["Yes", "No"] as const).map((outcome) => (
-                            <button
-                              key={outcome}
-                              type="button"
-                              onClick={() => {
-                                const dialog = dialogRef.current;
-                                if (dialog) onPredict(market, outcome, 0, dialog);
-                              }}
-                              className={`pointer-events-auto ${MARKET_CARD_ACTION} ${MARKET_MEDIA_ACTION}`}
-                            >
-                              {outcome} {outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent}%
-                            </button>
-                          ))}
-                        </div>
+                          <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/95" />
+                          <StoryAuthor
+                            type={isFeatured ? undefined : "button"}
+                            data-story-control={isFeatured ? undefined : true}
+                            aria-label={isFeatured ? undefined : `View ${activeUser.name}’s profile`}
+                            aria-describedby={storyValue === null ? undefined : `worm-story-value-${activeIndex}`}
+                            onClick={isFeatured ? undefined : (event) => {
+                              hapticTap();
+                              if (event.currentTarget instanceof HTMLButtonElement) storyTriggerRef.current = event.currentTarget;
+                              setProfilePage("profile");
+                            }}
+                            className={`relative flex h-11 w-fit max-w-[calc(100%-104px)] shrink-0 items-center gap-3 rounded-full text-left ${isFeatured ? "" : "transition-transform active:scale-95"}`}
+                          >
+                            <Image
+                              src={activeUser.avatarSrc ?? `/worm-app-3/stories/${activeUser.avatar}.webp`}
+                              alt=""
+                              width={36}
+                              height={36}
+                              unoptimized
+                              className="size-9 shrink-0 rounded-full object-cover"
+                            />
+                            <span className="min-w-0 leading-tight">
+                              <span className="block truncate text-[16px] font-semibold">{activeUser.name}{isFeatured ? "" : " predicted"}</span>
+                              {storyPosition && storyValue !== null && (
+                                <span id={`worm-story-value-${activeIndex}`} className="mt-0.5 block whitespace-nowrap text-xs font-medium tabular-nums text-white/75">
+                                  {predictionDollars.format(storyPosition.stake)} → {predictionDollars.format(storyValue)}
+                                </span>
+                              )}
+                            </span>
+                          </StoryAuthor>
+                          <StoryMarketTitle title={market.question} />
+                          <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+                            {featuredPrediction ? (
+                              <ChanceGauge
+                                percent={market.yesPercent}
+                                caption={oddsSpikeCaption(featuredPrediction.previousYesPercent, market.yesPercent)}
+                                breaking
+                                paused={playbackPaused}
+                              />
+                            ) : storyPosition && (
+                              <OutcomeSticker label={storyPosition.outcome} size="xl" stickerStyle={activeStory?.stickerStyle} />
+                            )}
+                          </div>
+                          {position ? (
+                            <StoryPredictionStatus outcome={position.outcome} stickerStyle={position.stickerStyle} />
+                          ) : (
+                            <div className="pointer-events-none relative grid grid-cols-2 gap-2.5">
+                              {(["Yes", "No"] as const).map((outcome) => (
+                                <button
+                                  key={outcome}
+                                  type="button"
+                                  onClick={() => {
+                                    const dialog = dialogRef.current;
+                                    if (dialog) onPredict(market, outcome, 0, dialog);
+                                  }}
+                                  className={`pointer-events-auto ${MARKET_CARD_ACTION} ${MARKET_MEDIA_ACTION}`}
+                                >
+                                  {outcome} {outcome === "Yes" ? market.yesPercent : 100 - market.yesPercent}%
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {market && (
+                        <button
+                          type="button"
+                          aria-label={`Open market: ${market.match?.title ?? market.question}`}
+                          disabled={storyActionsOpen}
+                          onClick={(event) => {
+                            const dialog = dialogRef.current;
+                            if (!dialog?.open) return;
+                            hapticTap();
+                            storyTriggerRef.current = event.currentTarget;
+                            onOpenMarket(market, dialog);
+                          }}
+                          className={`absolute inset-x-1/4 bottom-24 ${storyTapAreaTop} z-[1] touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white`}
+                        />
                       )}
                   </motion.div>
               </AnimatePresence>
             </div>
-            <div data-story-control className="absolute right-5 top-[calc(max(10px,env(safe-area-inset-top))+12px)] z-20 flex gap-2">
-              <button
-                type="button"
-                aria-label={manuallyPaused ? "Play story" : "Pause story"}
-                onClick={() => {
-                  hapticTap();
-                  setManuallyPaused((current) => !current);
-                }}
-                className={storyControlClass}
-              >
-                <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="currentColor">
-                  {manuallyPaused ? (
-                    <path d="M7 4.8a.8.8 0 0 1 1.23-.67l8 5.2a.8.8 0 0 1 0 1.34l-8 5.2A.8.8 0 0 1 7 15.2Z" />
-                  ) : (
-                    <>
-                      <rect x="5.5" y="4.5" width="3" height="11" rx="1" />
-                      <rect x="11.5" y="4.5" width="3" height="11" rx="1" />
-                    </>
-                  )}
-                </svg>
-              </button>
-              <button
-                ref={closeStoryButtonRef}
-                type="button"
-                aria-label="Close story"
-                onClick={() => dialogRef.current?.close()}
-                className={storyControlClass}
-              >
-                <CloseIcon />
-              </button>
-            </div>
+            <StoryPlaybackControls
+              paused={manuallyPaused}
+              onToggle={() => {
+                hapticTap();
+                setManuallyPaused((current) => !current);
+              }}
+              onClose={() => dialogRef.current?.close()}
+              closeRef={closeStoryButtonRef}
+            />
             <button
               type="button"
               aria-label="Previous story"
-              disabled={activeIndex === 0}
+              disabled={activeIndex === 0 || storyActionsOpen}
               onClick={() => openStory(activeIndex - 1)}
               className={`absolute bottom-24 left-0 ${storyTapAreaTop} z-10 w-1/4 touch-manipulation disabled:hidden`}
             />
             <button
               type="button"
               aria-label={isLastStory ? "Close story viewer" : "Next story"}
+              disabled={storyActionsOpen}
               onClick={() => {
                 if (isLastStory) {
                   hapticTap();
@@ -1856,12 +1888,6 @@ function PredictionStories({
           )}
         </AnimatePresence>
       </dialog>
-      <style>{`
-        @keyframes worm-story-progress {
-          from { transform: scaleX(0); }
-          to { transform: scaleX(1); }
-        }
-      `}</style>
     </>
   );
 }
@@ -2151,9 +2177,9 @@ function BottomNav({
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-full [@media(prefers-reduced-transparency:reduce)]:hidden"
+        className="worm-tab-bar-surface pointer-events-none absolute inset-0 rounded-full [@media(prefers-reduced-transparency:reduce)]:hidden"
       >
-        <div className="worm-tab-bar-frost worm-tab-bar-frost-ios absolute inset-0 rounded-full" />
+        <div className="worm-tab-bar-frost-mobile absolute inset-0 rounded-full" />
         <div className="worm-tab-bar-glass size-full">
           <TabBarGlass
             radius={31}
@@ -2336,6 +2362,8 @@ export function BottomChrome({
 export default function MainFeed({
   isSignedIn,
   interests,
+  startingBalance = 0,
+  onBalanceChange,
   appIcon,
   onChooseAppIcon,
   onOpenSignIn,
@@ -2344,6 +2372,8 @@ export default function MainFeed({
 }: {
   isSignedIn: boolean;
   interests: readonly Interest[];
+  startingBalance?: number;
+  onBalanceChange?: (balance: number) => void;
   appIcon: WormAppIcon;
   onChooseAppIcon: (icon: WormAppIcon) => void;
   onOpenSignIn: (onSuccess?: () => void) => void;
@@ -2352,7 +2382,10 @@ export default function MainFeed({
 }) {
   const [tradeFlow, setTradeFlow] = useState<TradeFlowState | null>(null);
   const [username, setUsername] = useState("nass");
-  const [balance, setBalance] = useState(0);
+  const [balance, setBalance] = useState(startingBalance);
+  useEffect(() => {
+    onBalanceChange?.(balance);
+  }, [balance, onBalanceChange]);
   const [profileActivity, setProfileActivity] = useState<ProfileActivityEntry[]>([]);
   const recordActivity = useCallback((event: ProfileActivityEvent) => {
     const at = Date.now();
@@ -2404,10 +2437,15 @@ export default function MainFeed({
     return () => { active = false; };
   }, [isSignedIn]);
 
-  async function addCashOutStory(image: File, title: string) {
-    const story = await saveCashOutStory(image, title);
+  async function addCashOutStory(content: CashOutStoryContent) {
+    const story = await saveCashOutStory(content);
     setCashOutStories((current) => [story, ...current]);
     showFeedToast("Added to your story");
+  }
+
+  async function deleteStory(id: string) {
+    await removeCashOutStory(id);
+    setCashOutStories((current) => current.filter((story) => story.id !== id));
   }
 
   useLayoutEffect(() => {
@@ -2698,7 +2736,7 @@ export default function MainFeed({
 
   function addPrediction() {
     hapticTap();
-    if (positionRows.length > 0) setPositionsMode("story");
+    if (positionRows.length > 0 || closedPositions.length > 0) setPositionsMode("story");
     else switchFeedTab("search");
   }
 
@@ -2726,6 +2764,19 @@ export default function MainFeed({
       cashOutValue(position, currentPercent),
       () => readPositionShareAmounts(marketId, position.outcome),
     ));
+    closePositions();
+  }
+
+  function sharePastPosition({ position, title, payout }: ClosedPositionRow) {
+    const market = POSITION_MARKETS.find(({ id }) => id === position.marketId);
+    const result = market?.resolvedOutcome;
+    setStoryCard(cashOutShareCard({
+      title,
+      outcome: position.outcomeLabel ?? position.outcome,
+      resolvedOutcome: result && (marketOutcomeLabel(market, result) ?? result),
+      soldStake: position.stake,
+      payout,
+    }));
     closePositions();
   }
 
@@ -3226,8 +3277,10 @@ export default function MainFeed({
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
                     cashOutStories={isSignedIn ? cashOutStories : []}
+                    username={username}
                     followedProfiles={followedProfiles ?? []}
                     onAddPrediction={isSignedIn ? addPrediction : undefined}
+                    onRemoveStory={deleteStory}
                     onOpenMarket={openMarketPage}
                     onPredict={openTrade}
                     onStoryViewed={markStoryViewed}
@@ -3424,6 +3477,7 @@ export default function MainFeed({
         combos={positionsMode === "story" ? [] : placedCombos}
         onClose={closePositions}
         onOpenPosition={selectPosition}
+        onOpenClosedPosition={positionsMode === "story" ? sharePastPosition : undefined}
       />
 
       <AnimatePresence>{!marketStoryDialog && marketSheet}</AnimatePresence>

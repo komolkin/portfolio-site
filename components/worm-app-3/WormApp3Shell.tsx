@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hapticTap, unlockHaptics } from "@/lib/haptics";
 import { playPress } from "@/lib/sfx";
 import { syncWormAppHeight } from "@/lib/wormAppHeight";
 import GetStarted from "./GetStarted";
 import HapticsProvider from "./HapticsProvider";
 import MainFeed from "./MainFeed";
+import OnboardingCodeSheet from "./OnboardingCodeSheet";
 import OnboardingFlow from "./OnboardingFlow";
 import SignInSheet from "./SignInSheet";
 import { INTEREST_IDS, type Interest } from "./onboardingTopics";
@@ -15,11 +16,38 @@ import { applyWormAppIcon, isWormAppIcon, WORM_APP_ICON_KEY, type WormAppIcon } 
 const BG = "#E8E8E8";
 const STAGE = "#121214";
 const ONBOARDING_KEY = "worm-app-3:onboarding-interests";
-const SHOW_ONBOARDING = false;
+const WELCOME_KEY = "worm-app-3:mystery-onboarding-complete";
+const REWARD_KEY = "worm-app-3:mystery-reward";
+type Reward = { amount: number; balance: number };
+
+function readReward(): Reward | null {
+  try {
+    const saved: Partial<Reward> | null = JSON.parse(localStorage.getItem(REWARD_KEY) ?? "null");
+    if (typeof saved?.amount === "number" && Number.isInteger(saved.amount)
+      && saved.amount >= 5 && saved.amount <= 50
+      && typeof saved.balance === "number" && Number.isFinite(saved.balance) && saved.balance >= 0) {
+      return { amount: saved.amount, balance: saved.balance };
+    }
+  } catch {
+    // An unreadable reward record is treated as unclaimed.
+  }
+  return null;
+}
+
+function storeReward(reward: Reward) {
+  try {
+    localStorage.setItem(REWARD_KEY, JSON.stringify(reward));
+  } catch {
+    // Keep the reward available for the current session.
+  }
+}
 
 export default function WormApp3Shell() {
-  const [page, setPage] = useState<"welcome" | "onboarding" | "feed" | null>(SHOW_ONBOARDING ? null : "feed");
+  const [page, setPage] = useState<"welcome" | "onboarding" | "feed" | null>(null);
+  const [codeSheet, setCodeSheet] = useState<"closed" | "open" | "accepted">("closed");
   const [interests, setInterests] = useState<Interest[]>([]);
+  const [rewardAmount, setRewardAmount] = useState<number | null>(null);
+  const rewardRef = useRef<Reward | null>(null);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
   const [appIcon, setAppIcon] = useState<WormAppIcon>("classic");
@@ -60,26 +88,56 @@ export default function WormApp3Shell() {
     const onSuccess = onSignInSuccess.current;
     hapticTap();
     setIsSignedIn(true);
-    setPage("feed");
+    enterFeed();
     closeSignIn();
     onSuccess?.();
   };
 
-  function completeOnboarding(selected: Interest[]) {
-    setInterests(selected);
+  function enterFeed() {
     setPage("feed");
+    if (page === "feed") return;
+    try {
+      localStorage.setItem(WELCOME_KEY, "true");
+    } catch {
+      // The welcome screen is still dismissed for the current session.
+    }
+  }
+
+  function claimReward() {
+    let reward = rewardRef.current ?? readReward();
+    if (!reward) {
+      const amount = 5 + Math.floor(Math.random() * 46);
+      reward = { amount, balance: amount };
+      storeReward(reward);
+    }
+    rewardRef.current = reward;
+    setRewardAmount(reward.amount);
+  }
+
+  const persistRewardBalance = useCallback((balance: number) => {
+    const reward = rewardRef.current;
+    if (!reward || reward.balance === balance) return;
+    rewardRef.current = { ...reward, balance };
+    storeReward(rewardRef.current);
+  }, []);
+
+  function finishOnboarding(selected: Interest[]) {
+    setInterests(selected);
     try {
       localStorage.setItem(ONBOARDING_KEY, JSON.stringify(selected));
     } catch {
-      // Preferences still apply for the current session.
+      // The selected interests still apply in this session.
     }
+    enterFeed();
   }
 
   function resetOnboarding() {
     setIsSignedIn(false);
     setInterests([]);
-    setPage(SHOW_ONBOARDING ? "welcome" : "feed");
+    setRewardAmount(null);
+    setPage("welcome");
     try {
+      localStorage.removeItem(WELCOME_KEY);
       localStorage.removeItem(ONBOARDING_KEY);
     } catch {
       // Preferences are still cleared for the current session.
@@ -87,17 +145,18 @@ export default function WormApp3Shell() {
   }
 
   useEffect(() => {
+    let welcomeSeen = false;
     try {
+      welcomeSeen = localStorage.getItem(WELCOME_KEY) === "true";
       const stored: unknown = JSON.parse(localStorage.getItem(ONBOARDING_KEY) ?? "null");
       if (Array.isArray(stored)) {
         setInterests(INTEREST_IDS.filter((interest) => stored.includes(interest)));
-        setPage("feed");
-        return;
       }
     } catch {
       // Use default interests when preferences are unavailable.
     }
-    if (SHOW_ONBOARDING) setPage("welcome");
+    rewardRef.current = readReward();
+    setPage(welcomeSeen ? "feed" : "welcome");
   }, []);
 
   useEffect(() => {
@@ -145,20 +204,40 @@ export default function WormApp3Shell() {
           <MainFeed
             isSignedIn={isSignedIn}
             interests={interests}
+            startingBalance={rewardRef.current?.balance ?? 0}
+            onBalanceChange={rewardRef.current ? persistRewardBalance : undefined}
             appIcon={appIcon}
             onChooseAppIcon={chooseAppIcon}
             onOpenSignIn={openSignIn}
             onSignOut={() => setIsSignedIn(false)}
-            onResetOnboarding={SHOW_ONBOARDING ? resetOnboarding : undefined}
+            onResetOnboarding={resetOnboarding}
           />
-        ) : page === "onboarding" ? (
-          <OnboardingFlow onComplete={completeOnboarding} onBack={() => setPage("welcome")} />
         ) : page === "welcome" ? (
           <GetStarted
-            onStart={() => setPage("onboarding")}
+            onStart={() => setCodeSheet("open")}
             onSignIn={() => openSignIn()}
           />
+        ) : page === "onboarding" ? (
+          <OnboardingFlow
+            reward={rewardAmount}
+            initialInterests={interests}
+            onOpen={claimReward}
+            onBack={() => setPage("welcome")}
+            onComplete={finishOnboarding}
+          />
         ) : null}
+        <OnboardingCodeSheet
+          open={codeSheet === "open"}
+          onClose={() => {
+            if (codeSheet === "open") setCodeSheet("closed");
+          }}
+          onAccept={() => setCodeSheet("accepted")}
+          onExited={() => {
+            if (codeSheet !== "accepted") return;
+            setCodeSheet("closed");
+            setPage("onboarding");
+          }}
+        />
         <SignInSheet
           open={signInOpen}
           onClose={closeSignIn}

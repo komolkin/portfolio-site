@@ -11,6 +11,7 @@ import ExpandableEmailForm from "@/components/worm-landing/ExpandableEmailForm";
 import ChromeCrateModel from "@/components/worm-landing/ChromeCrateModel";
 import DvdParachute from "@/components/worm-landing/DvdParachute";
 import WormWaitlistHeader from "@/components/worm-landing/WormWaitlistHeader";
+import WaitlistMarketHero from "./WaitlistMarketHero";
 import { allo } from "@/lib/fonts";
 import styles from "./WormWaitlist.module.css";
 
@@ -19,12 +20,13 @@ const DONE_EVENT = "worm-waitlist-done";
 const LAYOUT_REVEAL_HEIGHT = 112;
 
 const LAYOUT_OPTIONS = [
-  { value: "inline-box", label: "Inline box", shortLabel: "Inline" },
-  { value: "chrome-box", label: "Chrome box", shortLabel: "Chrome" },
-  { value: "parachute", label: "Parachute", shortLabel: "Parachute" },
+  "market-preview",
+  "inline-box",
+  "chrome-box",
+  "parachute",
 ] as const;
 
-type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number]["value"];
+type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number];
 
 function nearPageBottom(pointerY: number) {
   const viewport = window.visualViewport;
@@ -162,11 +164,13 @@ function EarlyAccessForm({ onDone, large }: { onDone: () => void; large: boolean
 export function WormWaitlist() {
   const pageRef = useRef<HTMLDivElement>(null);
   const [done, setDone] = useState(false);
-  const [layout, setLayout] = useState<WaitlistLayout>(LAYOUT_OPTIONS[0].value);
+  const [completedDeadline, setCompletedDeadline] = useState<string | null>(null);
+  const [layout, setLayout] = useState<WaitlistLayout>(LAYOUT_OPTIONS[0]);
   const [playInlineEntrance, setPlayInlineEntrance] = useState(true);
+  const showMarketPreview = layout === "market-preview";
   const showInlineBox = layout === "inline-box";
   const showStackedBox = layout === "chrome-box";
-  const activeLayoutIndex = LAYOUT_OPTIONS.findIndex(({ value }) => value === layout);
+  const activeLayoutIndex = LAYOUT_OPTIONS.indexOf(layout);
   const mainSpacing = done ? "pb-16" : showInlineBox ? styles.inlineMain : showStackedBox ? styles.chromeHero : "pb-16";
 
   useEffect(() => {
@@ -222,14 +226,14 @@ export function WormWaitlist() {
       <div
         role="radiogroup"
         aria-label="Waitlist layout"
-        className={`z-50 grid grid-cols-3 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
+        className={`z-50 grid grid-cols-4 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{ transform: `translateX(${activeLayoutIndex * 100}%)` }}
         />
-        {LAYOUT_OPTIONS.map(({ value, label, shortLabel }) => (
+        {LAYOUT_OPTIONS.map((value, index) => (
           <label key={value} className="relative cursor-pointer">
             <input
               type="radio"
@@ -242,26 +246,33 @@ export function WormWaitlist() {
               }}
               className="peer sr-only"
             />
-            <span className={`block rounded-full px-3 py-1.5 text-[#514f49] transition-colors duration-300 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#141416] motion-reduce:transition-none ${styles.layoutLabel}`}>
-              <span className="md:hidden">{shortLabel}</span>
-              <span className="hidden md:inline">{label}</span>
+            <span className={`block min-w-11 rounded-full px-3 py-1.5 text-[#514f49] transition-colors duration-300 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#141416] motion-reduce:transition-none ${styles.layoutLabel}`}>
+              {index + 1}
             </span>
           </label>
         ))}
       </div>
       <div className="relative z-10 h-full overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
-        <WormWaitlistHeader
-          onLogoClick={(event) => {
-            event.preventDefault();
-            clearDoneFromStorage();
-            setDone(false);
-          }}
-        />
+        {showMarketPreview ? null : (
+          <WormWaitlistHeader
+            onLogoClick={(event) => {
+              event.preventDefault();
+              clearDoneFromStorage();
+              setDone(false);
+            }}
+          />
+        )}
 
-        <main className={`relative flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center px-5 pt-8 text-center sm:px-8 ${mainSpacing}`}>
-          <div className={`mx-auto w-full ${styles.heroEntrance} ${showInlineBox && !done ? "" : "max-w-[760px]"}`}>
+        <main className={`relative flex flex-col items-center justify-center px-5 text-center sm:px-8 ${showMarketPreview ? "min-h-[100svh] py-12" : `min-h-[calc(100svh-5rem)] pt-8 ${mainSpacing}`}`}>
+          <div className={`mx-auto w-full ${styles.heroEntrance} ${showMarketPreview || (showInlineBox && !done) ? "" : "max-w-[760px]"}`}>
             <AnimatePresence mode="wait" initial={false}>
-              {!done ? (
+              {showMarketPreview ? (
+                <WaitlistMarketHero
+                  key="market-preview"
+                  completedDeadline={completedDeadline}
+                  onDone={setCompletedDeadline}
+                />
+              ) : !done ? (
                 <motion.div
                   key="signup"
                   className={showInlineBox && playInlineEntrance ? styles.inlineEntrance : undefined}

@@ -1,9 +1,23 @@
+import type { ShareCardFontId } from "./shareCardFonts";
+
+export type CashOutStoryContent = {
+  title: string;
+  marketId?: string;
+  headline: string;
+  fontId: ShareCardFontId;
+  background: number | File;
+  summaryLabel?: string;
+  summaryValue?: string;
+};
+
 export type CashOutStory = {
   id: string;
-  title: string;
-  image: File;
   postedAt: number;
-};
+} & (
+  CashOutStoryContent
+  | (Omit<CashOutStoryContent, "fontId"> & { fontId?: undefined; fontIndex: number })
+  | { title: string; image: File }
+);
 
 const databaseName = "worm-app-3:stories";
 const storeName = "cash-out-stories";
@@ -36,10 +50,14 @@ export async function readCashOutStories(): Promise<CashOutStory[]> {
   return stories.sort((a, b) => b.postedAt - a.postedAt);
 }
 
-export async function saveCashOutStory(image: File, title: string): Promise<CashOutStory> {
+export async function saveCashOutStory(content: CashOutStoryContent): Promise<CashOutStory> {
   const postedAt = Date.now();
   const nonce = crypto.getRandomValues(new Uint32Array(2)).join("-");
-  const story = { id: `${postedAt}-${nonce}`, title, image, postedAt };
+  const story = { ...content, id: `${postedAt}-${nonce}`, postedAt };
   await withStoryStore("readwrite", (store) => store.add(story));
   return story;
+}
+
+export async function removeCashOutStory(id: string): Promise<void> {
+  await withStoryStore("readwrite", (store) => store.delete(id));
 }

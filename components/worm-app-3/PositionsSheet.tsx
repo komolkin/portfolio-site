@@ -174,7 +174,7 @@ export function getPositionTotals(positions: PositionRow[], combos: PlacedCombo[
 
 export default function PositionsSheet({
   open, selectForStory = false, isSignedIn, balance, realizedProfit, positions, closedPositions, combos,
-  onClose, onOpenPosition, onSignIn, onDepositComplete,
+  onClose, onOpenPosition, onOpenClosedPosition, onSignIn, onDepositComplete,
 }: {
   open: boolean;
   selectForStory?: boolean;
@@ -186,10 +186,11 @@ export default function PositionsSheet({
   combos: PlacedCombo[];
   onClose: () => void;
   onOpenPosition: (marketId: string) => void;
+  onOpenClosedPosition?: (row: ClosedPositionRow) => void;
   onSignIn: () => void;
   onDepositComplete: (amount: number) => void;
 }) {
-  const showPositionTabs = isSignedIn && !selectForStory;
+  const showPositionTabs = isSignedIn;
   const [showDeposit, setShowDeposit] = useState(false);
   const [selectedTab, setSelectedTab] = useState(0);
   const tabsId = useId();
@@ -481,30 +482,36 @@ export default function PositionsSheet({
                       >
                         {closedPositions.length > 0 ? (
                           <ul className="space-y-2">
-                            {closedPositions.map(({ id, position, title, image, payout }) => (
-                              <li key={id}>
-                                <button
-                                  data-position-row
-                                  type="button"
-                                  onClick={() => onOpenPosition(position.marketId)}
-                                  className="flex w-full items-center gap-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]"
-                                >
-                                  {image ? (
-                                    <Image src={image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />
-                                  ) : (
-                                    <span aria-hidden className="size-14 shrink-0 rounded-lg bg-black/[0.06]" />
-                                  )}
-                                  <span className="min-w-0 flex-1">
-                                    <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
-                                    <span className="mt-1 block text-xs font-medium tabular-nums text-black/55">
-                                      {dollars.format(position.stake)} → {dollars.format(payout)}
-                                      <span className="ml-2">Cashed out</span>
+                            {closedPositions.map((row) => {
+                              const { id, position, title, image, payout } = row;
+                              return (
+                                <li key={id}>
+                                  <button
+                                    data-position-row
+                                    type="button"
+                                    onClick={() => {
+                                      if (onOpenClosedPosition) onOpenClosedPosition(row);
+                                      else onOpenPosition(position.marketId);
+                                    }}
+                                    className="flex w-full items-center gap-3 rounded-[18px] bg-black/[0.04] p-3 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-black/[0.07] motion-safe:active:scale-[0.97]"
+                                  >
+                                    {image ? (
+                                      <Image src={image} alt="" width={56} height={56} className="size-14 shrink-0 rounded-lg object-cover" />
+                                    ) : (
+                                      <span aria-hidden className="size-14 shrink-0 rounded-lg bg-black/[0.06]" />
+                                    )}
+                                    <span className="min-w-0 flex-1">
+                                      <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
+                                      <span className="mt-1 block text-xs font-medium tabular-nums text-black/55">
+                                        {dollars.format(position.stake)} → {dollars.format(payout)}
+                                        <span className="ml-2">Cashed out</span>
+                                      </span>
                                     </span>
-                                  </span>
-                                  <OutcomeSticker label={position.outcomeLabel ?? position.outcome} stickerStyle={position.stickerStyle} size="md" />
-                                </button>
-                              </li>
-                            ))}
+                                    <OutcomeSticker label={position.outcomeLabel ?? position.outcome} stickerStyle={position.stickerStyle} size="md" />
+                                  </button>
+                                </li>
+                              );
+                            })}
                           </ul>
                         ) : (
                           <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">

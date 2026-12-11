@@ -70,6 +70,15 @@ export function cashOutOutcomeLabel({ outcome, resolvedOutcome }: CashOutResult)
   return resolvedOutcome ? `Resolved: ${resolvedOutcome}` : `Predicted: ${outcome}`;
 }
 
+export function cashOutShareCard(result: CashOutResult): EditableShareCard {
+  return {
+    title: result.title,
+    defaultHeadline: DEFAULT_CASH_OUT_HEADLINE,
+    summaryLabel: cashOutOutcomeLabel(result),
+    summaryValue: cashOutReturnLabel(result),
+  };
+}
+
 export function activePositionShareCard(
   market: { title: string; marketId: string },
   outcome: string,

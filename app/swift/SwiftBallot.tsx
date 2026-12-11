@@ -3,16 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import ExpandableEmailForm from "@/components/worm-landing/ExpandableEmailForm";
+import { deadlines, predictionStorageKey, saveSwiftPrediction } from "./market";
 import styles from "./swift.module.css";
-
-// Worm market snapshot from December 9, 2026. Each percentage is the Yes probability for that deadline.
-const deadlines = [
-  { id: "2027-12-31", label: "December 31, 2027", odds: 88, photo: "taylor-swift-folklore-cutout.webp" },
-  { id: "2027-06-30", label: "June 30, 2027", odds: 85, photo: "taylor-swift-eras-tour.webp" },
-  { id: "2026-12-31", label: "December 31, 2026", odds: 40, photo: "taylor-swift-midnights.webp" },
-];
-
-const storageKey = "worm:swift:prediction";
 
 export default function SwiftBallot({ children }: { children: ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -23,7 +15,7 @@ export default function SwiftBallot({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const previous = localStorage.getItem(storageKey);
+      const previous = localStorage.getItem(predictionStorageKey);
       if (!previous) return;
       if (deadlines.some(({ id }) => id === previous)) {
         setPicked(previous);
@@ -46,7 +38,7 @@ export default function SwiftBallot({ children }: { children: ReactNode }) {
     if (!picked || typeof email !== "string" || !email.trim()) return;
 
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ deadline: picked, email: email.trim() }));
+      saveSwiftPrediction(picked, email.trim());
       setSaved(true);
       setError(false);
     } catch {

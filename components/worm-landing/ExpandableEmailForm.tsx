@@ -71,9 +71,11 @@ export default function ExpandableEmailForm({
   triggerIcon,
   triggerDisabled = false,
   autoExpandKey = null,
+  focusOnAutoExpand = false,
   submitClassName,
   inputClassName,
   onSubmit,
+  onTriggerClick,
   onCollapse,
   defaultEmail,
   submitting = false,
@@ -92,9 +94,11 @@ export default function ExpandableEmailForm({
   triggerIcon?: ReactNode;
   triggerDisabled?: boolean;
   autoExpandKey?: string | null;
+  focusOnAutoExpand?: boolean;
   submitClassName?: string;
   inputClassName?: string;
   onSubmit: FormEventHandler<HTMLFormElement>;
+  onTriggerClick?: () => void;
   onCollapse?: () => void;
   defaultEmail?: string;
   submitting?: boolean;
@@ -121,14 +125,14 @@ export default function ExpandableEmailForm({
   }
 
   useEffect(() => {
-    if (expanded && focusEmailOnExpand.current) {
+    if (expanded && (focusEmailOnExpand.current || focusOnAutoExpand)) {
       focusEmailOnExpand.current = false;
       inputRef.current?.focus();
     } else if (!expanded && returnFocus.current) {
       triggerRef.current?.focus();
       returnFocus.current = false;
     }
-  }, [expanded]);
+  }, [autoExpandKey, expanded, focusOnAutoExpand]);
 
   return (
     <>
@@ -176,6 +180,10 @@ export default function ExpandableEmailForm({
             disabled={expanded || triggerDisabled}
             aria-hidden={expanded}
             onClick={() => {
+              if (onTriggerClick) {
+                onTriggerClick();
+                return;
+              }
               focusEmailOnExpand.current = true;
               setExpanded(true);
             }}
