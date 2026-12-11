@@ -32,6 +32,8 @@
 }
 
 .rail {
+  --track-dark: #65798b;
+  --track-light: #e8ebee;
   --thumb-inset: calc(var(--hit-thumb-width) / 2);
   --thumb-center: calc(var(--thumb-inset) + (100% - var(--hit-thumb-width)) * var(--progress));
   --track-height: 5px;
@@ -52,13 +54,21 @@
 .fill {
   left: 0;
   width: calc(var(--thumb-center) - var(--thumb-inset));
-  background: #65798b;
+  background: var(--track-dark);
 }
 
 .remaining {
   right: 0;
   left: calc(var(--thumb-center) + var(--thumb-inset));
-  background: #e8ebee;
+  background: var(--track-light);
+}
+
+.reducing .fill {
+  background: var(--track-light);
+}
+
+.reducing .remaining {
+  background: var(--track-dark);
 }
 
 .thumb {
