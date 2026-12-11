@@ -18,7 +18,7 @@ export function SuccessReceipt({
   note?: string;
 }) {
   const muted = light ? "text-black/55" : "text-white/60";
-  const surface = light ? "bg-[#f0f0f0]" : "bg-white/[0.08]";
+  const surface = light ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
   return (
     <div className="mx-auto w-full max-w-[300px] shrink-0">

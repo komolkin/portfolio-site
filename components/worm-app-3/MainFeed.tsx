@@ -64,6 +64,8 @@ import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
 import CashOutShareDialog from "./CashOutShareDialog";
+import { readCashOutStories, saveCashOutStory, type CashOutStory } from "./cashOutStories";
+import YourCashOutStories from "./YourCashOutStories";
 import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
 import CashOutToast, { useCashOutToast, type CashOutFeedback } from "./CashOutToast";
 import { cashOutSound } from "./tradeSounds";
@@ -1346,6 +1348,7 @@ function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, bac
 }
 
 function PredictionStories({
+  cashOutStories,
   followedProfiles,
   onOpenMarket,
   onPredict,
@@ -1356,6 +1359,7 @@ function PredictionStories({
   positions,
   viewed,
 }: {
+  cashOutStories: readonly CashOutStory[];
   followedProfiles: readonly string[];
   onOpenMarket: (market: Market, storyDialog: HTMLDialogElement) => void;
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
@@ -1493,6 +1497,7 @@ function PredictionStories({
         aria-label="Prediction Stories"
         className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
+        {cashOutStories.length > 0 && <YourCashOutStories stories={cashOutStories} />}
         {STORY_GROUPS.map(({ kind, user, predictions }) => {
           const unread = predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
           const first = unread ?? predictions[0];
@@ -2106,7 +2111,7 @@ function PicksChip({
 
 const TabBarGlass = dynamic(
   () => import("simple-liquid-glass").then(({ LiquidGlass }) => LiquidGlass),
-  { ssr: false, loading: () => <div className="size-full rounded-full bg-white/70 backdrop-blur-md" /> },
+  { ssr: false, loading: () => <div className="worm-tab-bar-frost size-full rounded-full" /> },
 );
 
 function BottomNav({
@@ -2142,19 +2147,22 @@ function BottomNav({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 rounded-full [@media(prefers-reduced-transparency:reduce)]:hidden"
       >
-        <TabBarGlass
-          radius={31}
-          lens="rim"
-          scale={42}
-          blur={3}
-          saturation={145}
-          quality="low"
-          mobileFallback="svg"
-          glassColor="rgba(255, 255, 255, 0.18)"
-          borderColor="rgba(255, 255, 255, 0.78)"
-        >
-          <div className="size-full rounded-full bg-gradient-to-b from-white/55 to-white/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),inset_0_-1px_1px_rgba(0,0,0,0.12)]" />
-        </TabBarGlass>
+        <div className="worm-tab-bar-frost worm-tab-bar-frost-ios absolute inset-0 rounded-full" />
+        <div className="worm-tab-bar-glass size-full">
+          <TabBarGlass
+            radius={31}
+            lens="rim"
+            scale={42}
+            blur={3}
+            saturation={145}
+            quality="low"
+            mobileFallback="svg"
+            glassColor="rgba(255, 255, 255, 0.18)"
+            borderColor="rgba(255, 255, 255, 0.78)"
+          >
+            <div className="size-full rounded-full bg-gradient-to-b from-white/55 to-white/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),inset_0_-1px_1px_rgba(0,0,0,0.12)]" />
+          </TabBarGlass>
+        </div>
       </div>
       <button
         type="button"
@@ -2281,7 +2289,7 @@ export function BottomChrome({
     >
       <motion.div
         aria-hidden
-        className="api-progressive-blur h-[150px]"
+        className={`api-progressive-blur ${elevated ? "h-[150px]" : "worm-tab-bar-edge-blur"}`}
         data-edge="bottom"
         initial={false}
         animate={{ opacity: elevated ? 0.85 : 1 }}
@@ -2369,11 +2377,31 @@ export default function MainFeed({
   const [bookmarkedIds, setBookmarkedIds] = useState<string[] | null>(null);
   const { message: feedToast, showToast: showFeedToast } = useTopToast();
   const { notice: cashOutNotice, shareResult, showCashOut, finishToast, dismissShare } = useCashOutToast();
+  const [cashOutStories, setCashOutStories] = useState<CashOutStory[]>([]);
   const pendingCashOut = useRef<CashOutFeedback | null>(null);
   const reducedMotion = useReducedMotion();
   const [placedCombos, setPlacedCombos] = useState<PlacedCombo[]>([]);
   const [closedPositions, setClosedPositions] = useState<ClosedPositionRow[]>([]);
   const nextComboId = useRef(0);
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let active = true;
+    void readCashOutStories().then((stored) => {
+      if (!active) return;
+      setCashOutStories((current) => {
+        const currentIds = new Set(current.map(({ id }) => id));
+        return [...current, ...stored.filter(({ id }) => !currentIds.has(id))];
+      });
+    }, () => {});
+    return () => { active = false; };
+  }, [isSignedIn]);
+
+  async function addCashOutStory(image: File, title: string) {
+    const story = await saveCashOutStory(image, title);
+    setCashOutStories((current) => [story, ...current]);
+    showFeedToast("Added to your story");
+  }
 
   useLayoutEffect(() => {
     const dialog = publicProfileDialog.current;
@@ -2705,15 +2733,16 @@ export default function MainFeed({
 
   function confirmCashOut(percent: number) {
     if (!cashOutQuote) return false;
-    const { position, title } = cashOutQuote;
+    const { position, title, currentPercent } = cashOutQuote;
     if (positionsRef.current[position.marketId] !== position) return false;
     const { soldStake, remainingStake, payout, valid } = cashOutAmounts(cashOutQuote, percent);
     if (!valid) return false;
     const partial = remainingStake > 0;
-    if (!partial) cashOutSound.preload();
+    cashOutSound.preload();
 
     const remaining = { ...positionsRef.current };
-    if (partial) remaining[position.marketId] = { ...position, stake: remainingStake };
+    const remainingPosition = { ...position, stake: remainingStake };
+    if (partial) remaining[position.marketId] = remainingPosition;
     else delete remaining[position.marketId];
     positionsRef.current = remaining;
 
@@ -2745,7 +2774,16 @@ export default function MainFeed({
       amount: payout,
       partial,
     });
-    pendingCashOut.current = { title, outcome: outcomeLabel ?? position.outcome, payout, soldStake, partial };
+    const resolvedOutcome = market?.resolvedOutcome;
+    pendingCashOut.current = {
+      title,
+      outcome: outcomeLabel ?? position.outcome,
+      resolvedOutcome: resolvedOutcome && (marketOutcomeLabel(market, resolvedOutcome) ?? resolvedOutcome),
+      payout,
+      soldStake,
+      partial,
+      remainingValue: cashOutValue(remainingPosition, currentPercent),
+    };
     closeCashOut();
     return true;
   }
@@ -3138,6 +3176,7 @@ export default function MainFeed({
               ) : (
                 <div className="flex min-w-0 flex-col gap-3.5">
                   <PredictionStories
+                    cashOutStories={isSignedIn ? cashOutStories : []}
                     followedProfiles={followedProfiles ?? []}
                     onOpenMarket={openMarketPage}
                     onPredict={openTrade}
@@ -3353,7 +3392,7 @@ export default function MainFeed({
       {tradeFlow?.storyDialog ? createPortal(tradeSheet, tradeFlow.storyDialog) : tradeSheet}
       {depositSource === "market" && marketStoryDialog ? createPortal(depositSheet, marketStoryDialog) : depositSheet}
       <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onClosed={showCashOutAfterClose} onConfirm={confirmCashOut} />
-      {shareResult && <CashOutShareDialog result={shareResult} onClose={dismissShare} />}
+      {shareResult && <CashOutShareDialog result={shareResult} onAddToStories={addCashOutStory} onClose={dismissShare} />}
       {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
   );

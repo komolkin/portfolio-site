@@ -10,6 +10,7 @@ export const MARKET_MEDIA_CARD_MIN_HEIGHT = "min-h-[504px]";
 export const MARKET_MEDIA_CARD = "flex flex-col bg-black px-5 pb-6 pt-5 text-white";
 export const MARKET_CARD_ACTION = "flex h-[52px] origin-center select-none items-center justify-center rounded-[18px] text-[16px] font-semibold transition-[transform,background-color,box-shadow,color,opacity] duration-150 ease-out active:scale-[0.94]";
 export const MARKET_LIGHT_ACTION = "bg-black/[0.06] bg-gradient-to-b from-white/[0.35] to-transparent text-black shadow-[inset_0_1px_1px_rgba(255,255,255,0.65),inset_0_-2px_0_rgba(0,0,0,0.07),0_2px_4px_rgba(0,0,0,0.09)] enabled:active:shadow-[inset_0_1px_3px_rgba(0,0,0,0.12)]";
+export const MARKET_FLAT_SECONDARY_ACTION = "bg-black/[0.06] text-black enabled:hover:bg-black/[0.09] enabled:active:bg-black/[0.12] disabled:opacity-40";
 const MARKET_MEDIA_ACTION_SURFACE = "bg-white/[0.06] bg-gradient-to-b from-white/[0.12] to-transparent backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),inset_0_-2px_0_rgba(0,0,0,0.16),0_3px_6px_rgba(0,0,0,0.16)] enabled:active:shadow-[inset_0_1px_3px_rgba(0,0,0,0.22)]";
 export const MARKET_MEDIA_ACTION = `${MARKET_MEDIA_ACTION_SURFACE} text-white`;
 export const MARKET_MEDIA_ACTION_MUTED = `${MARKET_MEDIA_ACTION_SURFACE} text-white/45`;

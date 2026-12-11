@@ -61,7 +61,7 @@ export default function ProfileFollowSheet({
   );
 }
 
-export function ProfileListSheet({ open, title, headerDetails, onClose, onClosed, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false }: {
+export function ProfileListSheet({ open, title, headerDetails, onClose, onClosed, children, fadeOnScroll = false, swipeToDismiss = false, fitContent = false, hideTitleAndClose = false }: {
   open: boolean;
   title: string;
   headerDetails?: ReactNode;
@@ -71,6 +71,7 @@ export function ProfileListSheet({ open, title, headerDetails, onClose, onClosed
   fadeOnScroll?: boolean;
   swipeToDismiss?: boolean;
   fitContent?: boolean;
+  hideTitleAndClose?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -113,6 +114,7 @@ export function ProfileListSheet({ open, title, headerDetails, onClose, onClosed
       resetDrag();
       const target = event.target;
       if (event.touches.length !== 1 || !(target instanceof Node) || closeButtonRef.current?.contains(target)) return;
+      if (target instanceof HTMLInputElement && target.type === "range") return;
       if (scroller.contains(target) && scroller.scrollTop > 1) return;
       const touch = event.touches[0];
       start = { x: touch.clientX, y: touch.clientY, time: event.timeStamp };
@@ -205,17 +207,19 @@ export function ProfileListSheet({ open, title, headerDetails, onClose, onClosed
             <motion.div ref={panelRef} style={{ y: dragOffset }} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)]">
               <header className={`relative z-10 shrink-0 px-5 pb-5 pt-2 text-center ${swipeToDismiss ? "touch-none" : ""}`}>
                 <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
-                <h2 id={titleId} className="mt-4 text-[17px] font-semibold">{title}</h2>
+                <h2 id={titleId} className={hideTitleAndClose ? "sr-only" : "mt-4 text-[17px] font-semibold"}>{title}</h2>
                 {headerDetails}
-                <button
-                  ref={closeButtonRef}
-                  type="button"
-                  aria-label={`Close ${title.toLowerCase()}`}
-                  onClick={onClose}
-                  className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
-                >
-                  <CloseIcon />
-                </button>
+                {!hideTitleAndClose && (
+                  <button
+                    ref={closeButtonRef}
+                    type="button"
+                    aria-label={`Close ${title.toLowerCase()}`}
+                    onClick={onClose}
+                    className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95"
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
                 {fadeOnScroll && (
                   <motion.div
                     aria-hidden="true"

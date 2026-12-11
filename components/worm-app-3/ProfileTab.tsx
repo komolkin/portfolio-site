@@ -329,7 +329,7 @@ export default function ProfileTab({
             </div>
           </div>
 
-          <section aria-labelledby="profile-balance-title" className="mt-2 flex aspect-[1.586] min-h-[240px] w-full flex-col justify-between gap-3 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
+          <section aria-labelledby="profile-balance-title" className="mt-2 flex w-full flex-col gap-5 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
             <div className="min-w-0">
               <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Balance</h2>
               <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">

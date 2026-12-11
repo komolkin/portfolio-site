@@ -20,6 +20,7 @@ import { instrumentSans } from "@/lib/fonts";
 import { AmountKeypad, AmountSheetHeader, CopyIcon, SheetBackIcon as BackIcon, SheetPager, applyAmountKey, ui } from "./ui";
 import SheetButtonLoader, { getSheetButtonLoaderOrigin } from "./SheetButtonLoader";
 import { SuccessReceipt } from "./SuccessReceipt";
+import CloseCountdownButton from "./CloseCountdownButton";
 
 export const DEMO_WALLET_ADDRESS = "0xA1b2C3d4E5f6789012345678901234567890AbCd";
 const DEMO_SOLANA_ADDRESS = "ECJ1Xv5gErEUjCoCpdc8zHCq1cPbnaYU6m4KkKwA1Lka";
@@ -236,7 +237,7 @@ function DepositedHero({ value, light }: { value: number; light: boolean }) {
         ))}
         <p
           className={`relative z-10 inline-flex items-baseline ${light ? drawerDollarStyles.amount : "text-[64px]"} font-semibold leading-none tracking-tight animate-[trade-win-pop_0.55s_cubic-bezier(0.32,0.72,0,1)_both] ${instrumentSans.className}`}
-          style={{ color: light ? MARKET_COLORS.gain.display : MARKET_COLORS.gain.accent }}
+          style={{ color: light ? "#000" : MARKET_COLORS.gain.accent }}
         >
           {light ? <DrawerDollarSign /> : "$"}
           <NumberFlow
@@ -801,32 +802,38 @@ export default function DepositModal({
           </div>
         )}
         {step === "success" && receipt && (
-          <div className="flex h-full min-h-0 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-6 pb-[max(36px,env(safe-area-inset-bottom))] pt-6 text-center">
-            <div className="flex min-h-fit flex-1 flex-col items-center justify-center py-6">
-              <DepositedHero value={receipt.amount} light={light} />
-              <p className={`mt-1 text-[14px] ${muted}`}>
-                Added to your balance
-              </p>
+          <div className="relative h-full min-h-0">
+            <div className={`absolute right-4 z-[3] ${light ? "top-1" : "top-[38px]"}`}>
+              <CloseCountdownButton light={light} onClose={closeSheet} />
             </div>
-            <SuccessReceipt
-              light={light}
-              rows={[
-                ...(method ? [{
-                  label: "Payment method",
-                  value: (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="shrink-0 [&>svg]:size-4" aria-hidden="true">
-                        <MethodGlyph id={method} />
+            <div className="flex h-full min-h-0 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain px-6 pb-[max(36px,env(safe-area-inset-bottom))] pt-6 text-center">
+              <div className="flex min-h-fit flex-1 flex-col items-center justify-center py-6">
+                <DepositedHero value={receipt.amount} light={light} />
+                <p className={`mt-1 text-[14px] ${muted}`}>
+                  Added to your balance
+                </p>
+              </div>
+              <SuccessReceipt
+                light={light}
+                rows={[
+                  ...(method ? [{
+                    label: "Payment method",
+                    value: method === "apple" ? methodLabel(method) : (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="shrink-0 [&>svg]:size-4" aria-hidden="true">
+                          <MethodGlyph id={method} />
+                        </span>
+                        {methodLabel(method)}
                       </span>
-                      {methodLabel(method)}
-                    </span>
-                  ),
-                }] : []),
-                { label: "New balance", value: formatUsdMoney(receipt.newBalance) },
-              ]}
-              onAction={closeSheet}
-              action="Done"
-            />
+                    ),
+                  }] : []),
+                  { label: "New balance", value: formatUsdMoney(receipt.newBalance) },
+                ]}
+                onAction={closeSheet}
+                action="Done"
+                actionClassName={`w-full ${light ? "bg-black text-white hover:bg-black/90" : "bg-white text-black hover:bg-white/90"}`}
+              />
+            </div>
           </div>
         )}
       </SheetPager>

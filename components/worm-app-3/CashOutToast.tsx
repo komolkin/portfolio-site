@@ -11,7 +11,7 @@ const SUCCESS_MS = 800;
 const EXIT_MS = 460;
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export type CashOutFeedback = CashOutResult & { partial: boolean };
+export type CashOutFeedback = CashOutResult & { partial: boolean; remainingValue: number };
 
 type CashOutNotice = {
   result: CashOutFeedback;
@@ -36,7 +36,7 @@ export function useCashOutToast() {
     if (!notice || notice.phase === "exiting" || notice.phase === "share") return;
 
     const pending = notice.phase === "pending";
-    if (!pending && !notice.result.partial) void cashOutSound.play();
+    if (!pending) void cashOutSound.play();
     const timer = window.setTimeout(() => {
       setQueue((current) => current[0] === notice
         ? [{ ...notice, phase: pending ? "complete" : "exiting" }, ...current.slice(1)]
@@ -73,9 +73,10 @@ export default function CashOutToast({ notice, onExited, className }: {
   const complete = notice?.phase === "complete";
   const visible = notice?.phase === "pending" || complete;
   const partial = notice?.result.partial;
-  const payout = complete ? dollars.format(notice.result.payout) : null;
-  const label = payout
-    ? partial ? `Position reduced · ${payout} received` : `${payout} cashed out`
+  const label = complete
+    ? partial
+      ? `Position reduced to ${dollars.format(notice.result.remainingValue)}`
+      : `${dollars.format(notice.result.payout)} cashed out`
     : partial ? "Reducing position…" : "Cashing out…";
 
   useEffect(() => {

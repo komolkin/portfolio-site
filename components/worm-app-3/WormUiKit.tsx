@@ -9,7 +9,7 @@ import CloseIcon from "./CloseIcon";
 import ComboFeedCard from "./ComboFeedCard";
 import { ComboSheet, type ComboSheetPick } from "./ComboSheet";
 import { BottomChrome, comboSpotlightCards, MarketCard, toComboPick, type FeedTab } from "./MainFeed";
-import { MARKET_CARD_ACTION, MARKET_MEDIA_ACTION } from "./MarketCardPresentation";
+import { MARKET_CARD_ACTION, MARKET_FLAT_SECONDARY_ACTION, MARKET_LIGHT_ACTION, MARKET_MEDIA_ACTION } from "./MarketCardPresentation";
 import { MARKET_COLORS } from "./marketColors";
 import { MARKETS, type Market } from "./markets";
 import { OutcomeSticker, outcomeStickerStyleName, outcomeStickerStylesForLabel } from "./OutcomeSticker";
@@ -51,7 +51,7 @@ const cardTypes = [
 const sectionTitle = "text-[28px] font-semibold leading-tight tracking-[-0.045em]";
 const sampleLabel = "text-sm font-semibold text-black/60";
 const primaryAction = `${MARKET_CARD_ACTION} bg-black px-5 text-white disabled:bg-black/[0.06] disabled:text-black/35 disabled:active:scale-100`;
-const secondaryAction = `${MARKET_CARD_ACTION} bg-black/[0.06] px-5`;
+const secondaryAction = `${MARKET_CARD_ACTION} ${MARKET_FLAT_SECONDARY_ACTION} px-5`;
 const iconAction = "grid size-11 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95";
 
 function KitSection({ section, children }: { section: (typeof sections)[number]; children: ReactNode }) {
@@ -176,7 +176,8 @@ export default function WormUiKit() {
         <KitSection section={sections[1]}>
           <div className="flex flex-wrap items-center gap-3 rounded-[24px] bg-white p-5">
             <button type="button" className={primaryAction} onClick={() => showToast("Primary action")}>Primary</button>
-            <button type="button" className={secondaryAction} onClick={() => showToast("Secondary action")}>Secondary</button>
+            <button type="button" className={`${MARKET_CARD_ACTION} ${MARKET_LIGHT_ACTION} px-5`} onClick={() => showToast("Secondary action")}>Secondary</button>
+            <button type="button" className={secondaryAction} onClick={() => showToast("Flat secondary action")}>Secondary flat</button>
             <button type="button" className={primaryAction} disabled>Disabled</button>
             <div className="rounded-[22px] bg-[#262626] p-1">
               <button type="button" className={`${MARKET_CARD_ACTION} ${MARKET_MEDIA_ACTION} px-4`} onClick={() => showToast("Media action")}>Media action</button>

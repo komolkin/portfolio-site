@@ -9,9 +9,13 @@ export const MARKET_SHARE_FORMATS = [
 ] as const;
 
 export const SHARED_MARKET_PARAM = "market";
-export const CASH_OUT_RETURN_COLOR = "rgba(255, 255, 255, 0.68)";
-export const CASH_OUT_FOOTER_FONT = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+const CASH_OUT_RETURN_COLOR = "rgba(255, 255, 255, 0.68)";
+const CASH_OUT_FOOTER_FONT = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
 export const CASH_OUT_SHARE_SIZE = { width: 1080, height: 1350 } as const;
+export const DEFAULT_CASH_OUT_HEADLINE = "Called it!";
+export const CASH_OUT_HEADLINE_LINE_LIMIT = 4;
+export const CASH_OUT_HEADLINE_MAX_SIZE = 106;
+export const CASH_OUT_HEADLINE_BOTTOM = 150;
 
 type ShareFormat = (typeof MARKET_SHARE_FORMATS)[number];
 
@@ -23,6 +27,7 @@ export type MarketShareCard = {
 export type CashOutResult = {
   title: string;
   outcome: string;
+  resolvedOutcome?: string;
   soldStake: number;
   payout: number;
 };
@@ -33,6 +38,7 @@ const CONTENT_WIDTH = ART_WIDTH - PADDING * 2;
 const ACCENT = "#baff54";
 export const SHARE_WORDMARK = "/worm-app-3/share-wordmark.png";
 const WORDMARK_WIDTH = 140;
+const CASH_OUT_WORDMARK_WIDTH = 160;
 const cashOutDollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
@@ -43,6 +49,10 @@ const cashOutPercent = new Intl.NumberFormat("en-US", {
 export function cashOutReturnLabel({ payout, soldStake }: CashOutResult) {
   const amounts = `${cashOutDollars.format(soldStake)} → ${cashOutDollars.format(payout)}`;
   return soldStake > 0 ? `${amounts} (${cashOutPercent.format((payout - soldStake) / soldStake)})` : amounts;
+}
+
+export function cashOutOutcomeLabel({ outcome, resolvedOutcome }: CashOutResult) {
+  return resolvedOutcome ? `Resolved: ${resolvedOutcome}` : `Predicted: ${outcome}`;
 }
 
 function loadArtwork(src: string | undefined) {
@@ -59,11 +69,11 @@ function loadArtwork(src: string | undefined) {
   });
 }
 
-function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement, height: number) {
+function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement, height: number, positionY = 0.35) {
   const scale = Math.max(ART_WIDTH / image.naturalWidth, height / image.naturalHeight);
   const width = image.naturalWidth * scale;
   const imageHeight = image.naturalHeight * scale;
-  context.drawImage(image, (ART_WIDTH - width) / 2, (height - imageHeight) * 0.35, width, imageHeight);
+  context.drawImage(image, (ART_WIDTH - width) / 2, (height - imageHeight) * positionY, width, imageHeight);
 }
 
 function drawLogo(context: CanvasRenderingContext2D, logo: HTMLImageElement, centerX: number, centerY: number, size: number) {
@@ -108,16 +118,32 @@ async function exportPng(canvas: HTMLCanvasElement, filename: string) {
   return new File([blob], filename, { type: blob.type });
 }
 
-export async function makeCashOutShareCard(result: CashOutResult, phrase: string, font: string, backgroundIndex: number) {
-  const [wordmark] = await Promise.all([loadArtwork(SHARE_WORDMARK), document.fonts.ready]);
-  const canvas = document.createElement("canvas");
-  canvas.width = CASH_OUT_SHARE_SIZE.width;
-  canvas.height = CASH_OUT_SHARE_SIZE.height;
+export function fitCashOutHeadline(context: CanvasRenderingContext2D, headline: string, font: string, imageHeight: number) {
+  const paragraphs = headline.split("\n").slice(0, CASH_OUT_HEADLINE_LINE_LIMIT);
+  const longestLine = Math.max(1, ...paragraphs.map((line) => line.length));
+  const artHeight = imageHeight * ART_WIDTH / CASH_OUT_SHARE_SIZE.width;
+  const maxTextHeight = artHeight - CASH_OUT_HEADLINE_BOTTOM - 304;
+  let size = Math.max(42, Math.min(CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_HEADLINE_MAX_SIZE * 10 / longestLine));
+  while (true) {
+    context.font = `700 ${size}px ${font}`;
+    const lines = paragraphs.flatMap((line) => wrapText(context, line));
+    const widestLine = Math.max(...lines.map((line) => context.measureText(line).width));
+    const textHeight = lines.length * size * 1.08;
+    if (size === 1 || (lines.length <= CASH_OUT_HEADLINE_LINE_LIMIT && widestLine <= CONTENT_WIDTH && textHeight <= maxTextHeight)) {
+      return { lines, size };
+    }
+    size = Math.max(1, Math.min(size - 1, size * CONTENT_WIDTH / widestLine, size * maxTextHeight / textHeight));
+  }
+}
+
+export async function makeCashOutForeground(canvas: HTMLCanvasElement, result: CashOutResult, font: string) {
+  const [wordmark] = await Promise.all([loadArtwork(SHARE_WORDMARK), document.fonts.load(`700 44px ${font}`)]);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not create the share card.");
   const scale = canvas.width / ART_WIDTH;
   const artHeight = canvas.height / scale;
-  context.scale(scale, scale);
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  context.clearRect(0, 0, ART_WIDTH, artHeight);
 
   const title = fitTitle(context, result.title, font, 44, 4);
   const lineStep = title.lineHeight + 4;
@@ -127,33 +153,59 @@ export async function makeCashOutShareCard(result: CashOutResult, phrase: string
     context.fillText(line, PADDING, PADDING + index * lineStep, CONTENT_WIDTH);
   });
 
-  context.save();
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillStyle = cashOutBackgrounds[backgroundIndex].headlineColor;
-  context.font = `700 96px ${font}`;
-  context.fillText(phrase, ART_WIDTH / 2, artHeight / 2, CONTENT_WIDTH);
-  context.restore();
-
   const summaryBottom = artHeight - PADDING;
-  const summaryWidth = CONTENT_WIDTH - WORDMARK_WIDTH - 24;
+  const summaryWidth = CONTENT_WIDTH - CASH_OUT_WORDMARK_WIDTH - 24;
   if (wordmark) {
-    const wordmarkHeight = WORDMARK_WIDTH * wordmark.naturalHeight / wordmark.naturalWidth;
-    drawLogo(context, wordmark, ART_WIDTH - PADDING - WORDMARK_WIDTH / 2, summaryBottom - wordmarkHeight / 2, WORDMARK_WIDTH);
+    const wordmarkHeight = CASH_OUT_WORDMARK_WIDTH * wordmark.naturalHeight / wordmark.naturalWidth;
+    drawLogo(context, wordmark, ART_WIDTH - PADDING - CASH_OUT_WORDMARK_WIDTH / 2, summaryBottom - wordmarkHeight / 2, CASH_OUT_WORDMARK_WIDTH);
   }
   context.textBaseline = "bottom";
   context.fillStyle = "#fff";
   context.font = `400 25px ${CASH_OUT_FOOTER_FONT}`;
-  context.fillText(result.outcome, PADDING, summaryBottom - 31, summaryWidth);
+  context.fillText(cashOutOutcomeLabel(result), PADDING, summaryBottom - 31, summaryWidth);
   context.fillStyle = CASH_OUT_RETURN_COLOR;
   context.font = `400 24px ${CASH_OUT_FOOTER_FONT}`;
   context.fillText(cashOutReturnLabel(result), PADDING, summaryBottom, summaryWidth);
+}
 
-  const foreground = await exportPng(canvas, "worm-cash-out.png");
+export async function makeCashOutShareCard(foreground: HTMLCanvasElement, headline: string, font: string, background: number | string) {
+  const [photo] = await Promise.all([
+    loadArtwork(typeof background === "string" ? background : undefined),
+    document.fonts.load(`700 ${CASH_OUT_HEADLINE_MAX_SIZE}px ${font}`, headline),
+  ]);
+  if (typeof background === "string" && !photo) throw new Error("Could not load the background photo.");
+  const canvas = document.createElement("canvas");
+  canvas.width = foreground.width;
+  canvas.height = foreground.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the share card.");
+  context.drawImage(foreground, 0, 0);
+  const scale = canvas.width / ART_WIDTH;
+  const artHeight = canvas.height / scale;
+  context.scale(scale, scale);
   context.globalCompositeOperation = "destination-over";
-  context.drawImage(getCashOutBackground(backgroundIndex), 0, 0, ART_WIDTH, artHeight);
-  const file = await exportPng(canvas, "worm-cash-out.png");
-  return { file, foreground };
+  if (photo) {
+    const shade = context.createLinearGradient(0, 0, 0, artHeight);
+    shade.addColorStop(0, "rgba(0,0,0,0.65)");
+    shade.addColorStop(0.5, "rgba(0,0,0,0.48)");
+    shade.addColorStop(1, "rgba(0,0,0,0.76)");
+    context.fillStyle = shade;
+    context.fillRect(0, 0, ART_WIDTH, artHeight);
+    drawCover(context, photo, artHeight, 0.5);
+  } else if (typeof background === "number") {
+    context.drawImage(getCashOutBackground(background), 0, 0, ART_WIDTH, artHeight);
+  }
+  context.globalCompositeOperation = "source-over";
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  const { lines, size } = fitCashOutHeadline(context, headline, font, canvas.height);
+  const lineHeight = size * 1.08;
+  const headlineTop = artHeight - CASH_OUT_HEADLINE_BOTTOM - lines.length * lineHeight;
+  context.fillStyle = typeof background === "number" ? cashOutBackgrounds[background].headlineColor : "#fff";
+  lines.forEach((line, index) => {
+    context.fillText(line, PADDING, headlineTop + (index + 0.5) * lineHeight, CONTENT_WIDTH);
+  });
+  return exportPng(canvas, "worm-cash-out.png");
 }
 
 function drawTitle(context: CanvasRenderingContext2D, title: string, font: string, bottom: number, large: boolean, extraLeading = 0) {

@@ -24,6 +24,38 @@
   height: 100%;
 }
 
+.worm-tab-bar-frost {
+  background: linear-gradient(175deg, rgb(255 255 255 / 62%) 0%, rgb(255 255 255 / 28%) 36%, rgb(255 255 255 / 34%) 80%, rgb(255 255 255 / 48%) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 92%), inset 0 -1px 2px rgb(0 0 0 / 14%), inset 0 0 0 1px rgb(255 255 255 / 46%);
+}
+
+.worm-tab-bar-frost-ios {
+  display: none;
+}
+
+/* iOS WebKit supports native backdrop blur, but skips SVG backdrop displacement. */
+@supports (-webkit-touch-callout: none) {
+  .worm-tab-bar-glass {
+    display: none;
+  }
+
+  .worm-tab-bar-frost-ios {
+    display: block;
+  }
+}
+
+.worm-tab-bar-edge-blur {
+  height: 150px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .worm-tab-bar-edge-blur {
+    height: calc(max(28px, env(safe-area-inset-bottom, 0px)) + 18px);
+  }
+}
+
 @media (min-width: 768px) {
   .worm-app-frame.worm-app-3-stage {
     height: 100%;

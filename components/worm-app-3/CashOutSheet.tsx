@@ -109,6 +109,8 @@ function CashOutAmount({ quote, sliderValue, actionLabel, onSliderChange, onConf
           />
           <div
             aria-hidden="true"
+            data-at-start={sliderValue === 0 || undefined}
+            data-at-end={sliderValue === 100 || undefined}
             className={sliderValue < 100 ? `${styles.rail} ${styles.reducing}` : styles.rail}
             style={{ "--progress": sliderValue / 100 } as CSSProperties}
           >
@@ -155,6 +157,8 @@ export default function CashOutSheet({ quote, onClose, onClosed, onConfirm }: {
       onClose={onClose}
       onClosed={onClosed}
       fitContent
+      hideTitleAndClose
+      swipeToDismiss
       headerDetails={quote && (
         <div className="mx-auto mt-2 flex max-w-[280px] flex-col items-center gap-2">
           <p className="line-clamp-2 text-xs font-medium leading-snug text-black/60">{quote.title}</p>

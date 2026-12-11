@@ -36,6 +36,7 @@
   --track-light: #e8ebee;
   --thumb-inset: calc(var(--hit-thumb-width) / 2);
   --thumb-center: calc(var(--thumb-inset) + (100% - var(--hit-thumb-width)) * var(--progress));
+  --track-inset: 6px;
   --track-height: 5px;
   position: absolute;
   inset: 0;
@@ -53,13 +54,13 @@
 
 .fill {
   left: 0;
-  width: calc(var(--thumb-center) - var(--thumb-inset));
+  width: max(0px, calc(var(--thumb-center) - var(--track-inset)));
   background: var(--track-dark);
 }
 
 .remaining {
   right: 0;
-  left: calc(var(--thumb-center) + var(--thumb-inset));
+  left: calc(var(--thumb-center) + var(--track-inset));
   background: var(--track-light);
 }
 
@@ -69,6 +70,11 @@
 
 .reducing .remaining {
   background: var(--track-dark);
+}
+
+.rail[data-at-start] .fill,
+.rail[data-at-end] .remaining {
+  visibility: hidden;
 }
 
 .thumb {
@@ -90,6 +96,7 @@
 
 .slider:active + .rail {
   --track-height: 9px;
+  --track-inset: 13px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
