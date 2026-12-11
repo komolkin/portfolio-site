@@ -63,7 +63,7 @@ import {
 import type { ComboFeedPick } from "./ComboFeedCard";
 import ComboSpotlight, { type ComboSpotlightCard } from "./ComboSpotlight";
 import BreakingMarketHeader from "./BreakingMarketHeader";
-import CashOutShareDialog from "./CashOutShareDialog";
+import CashOutShareDialog, { ShareCardEditor } from "./CashOutShareDialog";
 import { readCashOutStories, saveCashOutStory, type CashOutStory } from "./cashOutStories";
 import YourCashOutStories from "./YourCashOutStories";
 import CashOutSheet, { cashOutAmounts, type CashOutQuote } from "./CashOutSheet";
@@ -76,7 +76,7 @@ import MarketScreen, {
   type MarketScreenOption,
   type MarketScreenPick,
 } from "./MarketScreen";
-import { SHARED_MARKET_PARAM } from "./marketShareCards";
+import { activePositionShareCard, SHARED_MARKET_PARAM, type EditableShareCard } from "./marketShareCards";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
 import {
   MARKET_CARD_ACTION,
@@ -1282,13 +1282,15 @@ function storyFollowers(avatar: string) {
   return PUBLIC_PROFILES.filter(({ follows }) => follows.includes(avatar));
 }
 
-const PROFILE_AVATAR = STORY_USERS[0].avatar;
+const PROFILE_AVATAR = "1";
+const PROFILE_AVATAR_SRC = `/worm-app-3/stories/${PROFILE_AVATAR}.webp`;
 const PROFILE_FOLLOWERS = storyFollowers(PROFILE_AVATAR);
 const VIEWER = { name: "You", avatar: PROFILE_AVATAR };
 const SHOW_WORM_STORIES = false;
 const STORY_GROUPS: readonly StoryGroup[] = [
   ...(SHOW_WORM_STORIES ? [WORM_STORY_GROUP] : []),
-  ...STORY_USERS.map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
+  ...STORY_USERS.filter(({ avatar }) => avatar !== PROFILE_AVATAR)
+    .map((user) => ({ kind: "user" as const, user, predictions: user.predictions })),
 ];
 const PREDICTION_STORIES = STORY_GROUPS.flatMap((group) =>
   group.predictions.map((prediction, cardIndex) => ({ group, prediction, cardIndex })),
@@ -1350,6 +1352,7 @@ function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, bac
 function PredictionStories({
   cashOutStories,
   followedProfiles,
+  onAddPrediction,
   onOpenMarket,
   onPredict,
   onStoryViewed,
@@ -1361,6 +1364,7 @@ function PredictionStories({
 }: {
   cashOutStories: readonly CashOutStory[];
   followedProfiles: readonly string[];
+  onAddPrediction?: () => void;
   onOpenMarket: (market: Market, storyDialog: HTMLDialogElement) => void;
   onPredict: (market: Market, outcome: Outcome, amount: number, storyDialog: HTMLDialogElement) => void;
   onStoryViewed: (id: string) => void;
@@ -1497,7 +1501,9 @@ function PredictionStories({
         aria-label="Prediction Stories"
         className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {cashOutStories.length > 0 && <YourCashOutStories stories={cashOutStories} />}
+        {onAddPrediction && (
+          <YourCashOutStories avatarSrc={PROFILE_AVATAR_SRC} stories={cashOutStories} onAddPrediction={onAddPrediction} />
+        )}
         {STORY_GROUPS.map(({ kind, user, predictions }) => {
           const unread = predictions.find(({ marketId }) => !viewed.includes(storyId(user.avatar, marketId)));
           const first = unread ?? predictions[0];
@@ -2359,7 +2365,8 @@ export default function MainFeed({
     setBalance((current) => current + amount);
     recordActivity({ kind: "deposit", amount });
   };
-  const [positionsOpen, setPositionsOpen] = useState(false);
+  const [positionsMode, setPositionsMode] = useState<"browse" | "story" | null>(null);
+  const [storyCard, setStoryCard] = useState<EditableShareCard>();
   const [storiesOpen, setStoriesOpen] = useState(false);
   const [viewedStories, setViewedStories] = useState<string[]>([]);
   const markStoryViewed = useCallback((id: string) => {
@@ -2686,8 +2693,32 @@ export default function MainFeed({
   }
 
   const closeMarketPage = useCallback(() => setOpenMarket(null), []);
-  const closePositions = useCallback(() => setPositionsOpen(false), []);
+  const closePositions = useCallback(() => setPositionsMode(null), []);
   const closeMarketActivity = useCallback(() => setActivityMarket(null), []);
+
+  function addPrediction() {
+    hapticTap();
+    if (positionRows.length > 0) setPositionsMode("story");
+    else switchFeedTab("search");
+  }
+
+  function selectPosition(marketId: string) {
+    if (positionsMode !== "story") {
+      if (openPositionMarket(marketId)) closePositions();
+      return;
+    }
+
+    const row = positionRows.find(({ position }) => position.marketId === marketId);
+    if (!row) return;
+    const { position, title, currentPercent } = row;
+    setStoryCard(activePositionShareCard(
+      { title, marketId },
+      position.outcomeLabel ?? position.outcome,
+      position.stake,
+      cashOutValue(position, currentPercent),
+    ));
+    closePositions();
+  }
 
   const saveBookmark = (marketId: string) => {
     setBookmarkedIds((current) => {
@@ -2967,6 +2998,7 @@ export default function MainFeed({
       onToggleBookmark={() => toggleBookmark(openMarket.id)}
       market={openMarketScreen.market}
       pick={openMarketScreen.pick}
+      shareEditor={{ onAddToStories: isSignedIn ? addCashOutStory : undefined }}
       topPredictions={<RankedMarketPositions market={openMarket} onOpenProfile={openPredictorProfile} />}
       activePositions={getActivePositions(openMarket)}
       cashOutHistory={marketHistory}
@@ -3108,7 +3140,7 @@ export default function MainFeed({
     <ComboSpotlight
       key="featured-combos"
       cards={comboSpotlightCards}
-      covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsOpen || cashOutQuote)}
+      covered={Boolean(storiesOpen || openMarket || tradeFlow || comboOpen || publicProfile || activityMarket || positionsMode || storyCard || cashOutQuote)}
       isAdded={({ picks }) => picks.length === comboPicks.length && picks.every(({ groupId, id }) => comboByMarket.get(groupId)?.has(id))}
       onAdd={({ picks }) => {
         if (addComboPicks(picks, { replace: true })) hapticSuccess();
@@ -3142,6 +3174,7 @@ export default function MainFeed({
             <div hidden={!showingProfile} className="h-full">
               <ProfileTab
                 appIcon={appIcon}
+                avatarSrc={PROFILE_AVATAR_SRC}
                 onChooseAppIcon={onChooseAppIcon}
                 scrollRef={profileScrollRef}
                 username={username}
@@ -3178,6 +3211,7 @@ export default function MainFeed({
                   <PredictionStories
                     cashOutStories={isSignedIn ? cashOutStories : []}
                     followedProfiles={followedProfiles ?? []}
+                    onAddPrediction={isSignedIn ? addPrediction : undefined}
                     onOpenMarket={openMarketPage}
                     onPredict={openTrade}
                     onStoryViewed={markStoryViewed}
@@ -3263,7 +3297,7 @@ export default function MainFeed({
         onSelectTab={selectFeedTab}
         onOpenPositions={() => {
           hapticTap();
-          setPositionsOpen(true);
+          setPositionsMode("browse");
         }}
         shakeKey={comboShakeKey}
         elevated={Boolean(openMarket)}
@@ -3359,7 +3393,8 @@ export default function MainFeed({
       />
 
       <PositionsSheet
-        open={positionsOpen}
+        open={positionsMode !== null}
+        selectForStory={positionsMode === "story"}
         isSignedIn={isSignedIn}
         balance={balance}
         onSignIn={() => {
@@ -3370,11 +3405,9 @@ export default function MainFeed({
         realizedProfit={realizedProfit}
         positions={positionRows}
         closedPositions={closedPositions}
-        combos={placedCombos}
+        combos={positionsMode === "story" ? [] : placedCombos}
         onClose={closePositions}
-        onOpenPosition={(marketId) => {
-          if (openPositionMarket(marketId)) closePositions();
-        }}
+        onOpenPosition={selectPosition}
       />
 
       <AnimatePresence>{!marketStoryDialog && marketSheet}</AnimatePresence>
@@ -3393,6 +3426,7 @@ export default function MainFeed({
       {depositSource === "market" && marketStoryDialog ? createPortal(depositSheet, marketStoryDialog) : depositSheet}
       <CashOutSheet quote={cashOutQuote} onClose={closeCashOut} onClosed={showCashOutAfterClose} onConfirm={confirmCashOut} />
       {shareResult && <CashOutShareDialog result={shareResult} onAddToStories={addCashOutStory} onClose={dismissShare} />}
+      {storyCard && <ShareCardEditor card={storyCard} onAddToStories={addCashOutStory} onClose={() => setStoryCard(undefined)} />}
       {!marketStoryDialog && <TopToast message={feedToast} />}
     </div>
   );

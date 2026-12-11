@@ -34,15 +34,14 @@ export function cashOutAmounts({ position, currentPercent }: CashOutQuote, perce
   };
 }
 
-function CashOutAmount({ quote, sliderValue, actionLabel, onSliderChange, onConfirm }: {
+function CashOutAmount({ quote, percent, actionLabel, onSliderChange, onConfirm }: {
   quote: CashOutQuote;
-  sliderValue: number;
+  percent: number;
   actionLabel: string;
   onSliderChange: (value: number) => void;
   onConfirm: (percent: number) => boolean;
 }) {
   const [quoteExpired, setQuoteExpired] = useState(false);
-  const percent = sliderValue === 100 ? 100 : 100 - sliderValue;
   const { payout, soldStake, remainingStake, valid } = cashOutAmounts(quote, percent);
   const payoutLabel = payout === 0 ? "$0" : dollars.format(payout);
   const profit = Math.round((payout - soldStake) * 100) / 100;
@@ -50,9 +49,9 @@ function CashOutAmount({ quote, sliderValue, actionLabel, onSliderChange, onConf
   const remainingValue = cashOutValue({ ...quote.position, stake: remainingStake }, quote.currentPercent);
 
   function changeSlider(nextValue: number) {
-    const ticksCrossed = nextValue > sliderValue
-      ? Math.floor(nextValue / TICK_INTERVAL) - Math.floor(sliderValue / TICK_INTERVAL)
-      : Math.ceil(sliderValue / TICK_INTERVAL) - Math.ceil(nextValue / TICK_INTERVAL);
+    const ticksCrossed = nextValue > percent
+      ? Math.floor(nextValue / TICK_INTERVAL) - Math.floor(percent / TICK_INTERVAL)
+      : Math.ceil(percent / TICK_INTERVAL) - Math.ceil(nextValue / TICK_INTERVAL);
     if (ticksCrossed > 0) playTick(0.65, ticksCrossed);
     onSliderChange(nextValue);
   }
@@ -101,7 +100,8 @@ function CashOutAmount({ quote, sliderValue, actionLabel, onSliderChange, onConf
             type="range"
             min={0}
             max={100}
-            value={sliderValue}
+            step={1}
+            value={percent}
             aria-label="Percentage to cash out"
             aria-valuetext={`${actionLabel} ${percent}%`}
             onChange={(event) => changeSlider(event.currentTarget.valueAsNumber)}
@@ -109,10 +109,10 @@ function CashOutAmount({ quote, sliderValue, actionLabel, onSliderChange, onConf
           />
           <div
             aria-hidden="true"
-            data-at-start={sliderValue === 0 || undefined}
-            data-at-end={sliderValue === 100 || undefined}
-            className={sliderValue < 100 ? `${styles.rail} ${styles.reducing}` : styles.rail}
-            style={{ "--progress": sliderValue / 100 } as CSSProperties}
+            data-at-start={percent === 0 || undefined}
+            data-at-end={percent === 100 || undefined}
+            className={styles.rail}
+            style={{ "--progress": percent / 100 } as CSSProperties}
           >
             <span className={styles.fill} />
             <span className={styles.thumb} />
@@ -144,11 +144,11 @@ export default function CashOutSheet({ quote, onClose, onClosed, onConfirm }: {
   onConfirm: (percent: number) => boolean;
 }) {
   const position = quote?.position;
-  const [selection, setSelection] = useState({ position, sliderValue: 100 });
-  if (selection.position !== position) setSelection({ position, sliderValue: 100 });
+  const [selection, setSelection] = useState({ position, percent: 100 });
+  if (selection.position !== position) setSelection({ position, percent: 100 });
 
-  const { sliderValue } = selection;
-  const actionLabel = sliderValue === 100 ? "Cash out" : "Reduce";
+  const { percent } = selection;
+  const actionLabel = percent === 100 ? "Cash out" : "Reduce";
 
   return (
     <ProfileListSheet
@@ -173,9 +173,9 @@ export default function CashOutSheet({ quote, onClose, onClosed, onConfirm }: {
       {quote && (
         <CashOutAmount
           quote={quote}
-          sliderValue={sliderValue}
+          percent={percent}
           actionLabel={actionLabel}
-          onSliderChange={(sliderValue) => setSelection({ position, sliderValue })}
+          onSliderChange={(percent) => setSelection({ position, percent })}
           onConfirm={onConfirm}
         />
       )}

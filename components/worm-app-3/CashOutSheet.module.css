@@ -36,7 +36,7 @@
   --track-light: #e8ebee;
   --thumb-inset: calc(var(--hit-thumb-width) / 2);
   --thumb-center: calc(var(--thumb-inset) + (100% - var(--hit-thumb-width)) * var(--progress));
-  --track-inset: 6px;
+  --track-inset: 8px;
   --track-height: 5px;
   position: absolute;
   inset: 0;
@@ -62,14 +62,6 @@
   right: 0;
   left: calc(var(--thumb-center) + var(--track-inset));
   background: var(--track-light);
-}
-
-.reducing .fill {
-  background: var(--track-light);
-}
-
-.reducing .remaining {
-  background: var(--track-dark);
 }
 
 .rail[data-at-start] .fill,

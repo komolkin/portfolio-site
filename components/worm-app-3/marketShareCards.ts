@@ -32,6 +32,14 @@ export type CashOutResult = {
   payout: number;
 };
 
+export type EditableShareCard = {
+  title: string;
+  defaultHeadline: string;
+  summaryLabel: string;
+  summaryValue?: string;
+  marketId?: string;
+};
+
 const ART_WIDTH = 720;
 const PADDING = 52;
 const CONTENT_WIDTH = ART_WIDTH - PADDING * 2;
@@ -53,6 +61,20 @@ export function cashOutReturnLabel({ payout, soldStake }: CashOutResult) {
 
 export function cashOutOutcomeLabel({ outcome, resolvedOutcome }: CashOutResult) {
   return resolvedOutcome ? `Resolved: ${resolvedOutcome}` : `Predicted: ${outcome}`;
+}
+
+export function activePositionShareCard(
+  market: { title: string; marketId: string },
+  outcome: string,
+  stake: number,
+  currentValue: number,
+): EditableShareCard {
+  return {
+    ...market,
+    defaultHeadline: "I’m in!",
+    summaryLabel: `Predicted: ${outcome}`,
+    summaryValue: `${cashOutDollars.format(stake)} staked · ${cashOutDollars.format(currentValue)} current value`,
+  };
 }
 
 function loadArtwork(src: string | undefined) {
@@ -136,7 +158,7 @@ export function fitCashOutHeadline(context: CanvasRenderingContext2D, headline: 
   }
 }
 
-export async function makeCashOutForeground(canvas: HTMLCanvasElement, result: CashOutResult, font: string) {
+export async function makeEditableShareForeground(canvas: HTMLCanvasElement, card: EditableShareCard, font: string) {
   const [wordmark] = await Promise.all([loadArtwork(SHARE_WORDMARK), document.fonts.load(`700 44px ${font}`)]);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not create the share card.");
@@ -145,7 +167,7 @@ export async function makeCashOutForeground(canvas: HTMLCanvasElement, result: C
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, ART_WIDTH, artHeight);
 
-  const title = fitTitle(context, result.title, font, 44, 4);
+  const title = fitTitle(context, card.title, font, 44, 4);
   const lineStep = title.lineHeight + 4;
   context.textBaseline = "top";
   context.fillStyle = "#fff";
@@ -162,13 +184,15 @@ export async function makeCashOutForeground(canvas: HTMLCanvasElement, result: C
   context.textBaseline = "bottom";
   context.fillStyle = "#fff";
   context.font = `400 25px ${CASH_OUT_FOOTER_FONT}`;
-  context.fillText(cashOutOutcomeLabel(result), PADDING, summaryBottom - 31, summaryWidth);
-  context.fillStyle = CASH_OUT_RETURN_COLOR;
-  context.font = `400 24px ${CASH_OUT_FOOTER_FONT}`;
-  context.fillText(cashOutReturnLabel(result), PADDING, summaryBottom, summaryWidth);
+  context.fillText(card.summaryLabel, PADDING, summaryBottom - (card.summaryValue ? 31 : 0), summaryWidth);
+  if (card.summaryValue) {
+    context.fillStyle = CASH_OUT_RETURN_COLOR;
+    context.font = `400 24px ${CASH_OUT_FOOTER_FONT}`;
+    context.fillText(card.summaryValue, PADDING, summaryBottom, summaryWidth);
+  }
 }
 
-export async function makeCashOutShareCard(foreground: HTMLCanvasElement, headline: string, font: string, background: number | string) {
+export async function makeEditableShareCard(foreground: HTMLCanvasElement, headline: string, font: string, background: number | string, filename: string) {
   const [photo] = await Promise.all([
     loadArtwork(typeof background === "string" ? background : undefined),
     document.fonts.load(`700 ${CASH_OUT_HEADLINE_MAX_SIZE}px ${font}`, headline),
@@ -205,7 +229,7 @@ export async function makeCashOutShareCard(foreground: HTMLCanvasElement, headli
   lines.forEach((line, index) => {
     context.fillText(line, PADDING, headlineTop + (index + 0.5) * lineHeight, CONTENT_WIDTH);
   });
-  return exportPng(canvas, "worm-cash-out.png");
+  return exportPng(canvas, filename);
 }
 
 function drawTitle(context: CanvasRenderingContext2D, title: string, font: string, bottom: number, large: boolean, extraLeading = 0) {

@@ -2,10 +2,11 @@
 
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import Image from "next/image";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { allo, caveat, instrumentSans } from "@/lib/fonts";
+import CloseIcon from "./CloseIcon";
 import { MARKET_FLAT_SECONDARY_ACTION } from "./MarketCardPresentation";
-import { CASH_OUT_HEADLINE_BOTTOM, CASH_OUT_HEADLINE_LINE_LIMIT, CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_SHARE_SIZE, DEFAULT_CASH_OUT_HEADLINE, cashOutOutcomeLabel, cashOutReturnLabel, fitCashOutHeadline, makeCashOutForeground, makeCashOutShareCard, type CashOutResult } from "./marketShareCards";
+import { CASH_OUT_HEADLINE_BOTTOM, CASH_OUT_HEADLINE_LINE_LIMIT, CASH_OUT_HEADLINE_MAX_SIZE, CASH_OUT_SHARE_SIZE, DEFAULT_CASH_OUT_HEADLINE, cashOutOutcomeLabel, cashOutReturnLabel, fitCashOutHeadline, makeEditableShareForeground, makeEditableShareCard, SHARED_MARKET_PARAM, type CashOutResult, type EditableShareCard } from "./marketShareCards";
 import { cashOutBackgrounds, createCashOutShader, getCashOutBackground } from "./cashOutShareBackgrounds";
 import {
   SHEET_BACKDROP_CLASS,
@@ -21,7 +22,7 @@ type ShareImage = {
   background: Background;
   headline: string;
   font: string;
-  result: CashOutResult;
+  card: EditableShareCard;
   height: number;
 };
 const headlineLimit = 100;
@@ -47,12 +48,31 @@ function PhotoIcon() {
   );
 }
 
+export type AddShareCardToStories = (image: File, title: string) => Promise<void>;
+
 export default function CashOutShareDialog({ result, onAddToStories, onClose }: {
   result: CashOutResult;
-  onAddToStories: (image: File, title: string) => Promise<void>;
+  onAddToStories: AddShareCardToStories;
+  onClose: () => void;
+}) {
+  const card = useMemo(() => ({
+    title: result.title,
+    defaultHeadline: DEFAULT_CASH_OUT_HEADLINE,
+    summaryLabel: cashOutOutcomeLabel(result),
+    summaryValue: cashOutReturnLabel(result),
+  }), [result]);
+
+  return <ShareCardEditor card={card} onAddToStories={onAddToStories} onClose={onClose} />;
+}
+
+export function ShareCardEditor({ card, embedded = false, onAddToStories, onClose }: {
+  card: EditableShareCard;
+  embedded?: boolean;
+  onAddToStories?: AddShareCardToStories;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -69,14 +89,15 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
   const [shaderAvailable, setShaderAvailable] = useState(false);
   const [background, setBackground] = useState<Background>(0);
   const [uploadedPhoto, setUploadedPhoto] = useState<File>();
-  const [headline, setHeadline] = useState(DEFAULT_CASH_OUT_HEADLINE);
+  const [headline, setHeadline] = useState(card.defaultHeadline);
   const [headlineSize, setHeadlineSize] = useState(CASH_OUT_HEADLINE_MAX_SIZE);
   const [fontIndex, setFontIndex] = useState(0);
-  const [foreground, setForeground] = useState<{ canvas: HTMLCanvasElement; result: CashOutResult }>();
+  const [foreground, setForeground] = useState<{ canvas: HTMLCanvasElement; card: EditableShareCard }>();
   const [photo, setPhoto] = useState<{ file: File; url: string }>();
   const [shareImageFile, setShareImageFile] = useState<ShareImage>();
   const [message, setMessage] = useState("");
-  const cardHeadline = headline.trim() || DEFAULT_CASH_OUT_HEADLINE;
+  const [manualLink, setManualLink] = useState("");
+  const cardHeadline = headline.trim() || card.defaultHeadline;
   const headlineFont = headlineFonts[fontIndex];
   const fontFamily = headlineFont.family;
   const presetIndex = typeof background === "number" ? background : undefined;
@@ -86,18 +107,22 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
   const nextPresetIndex = (presetIndex === undefined ? 0 : presetIndex + 1) % cashOutBackgrounds.length;
   const nextBackground = nextPresetIndex === 0 && !usingPhoto && uploadedPhoto ? uploadedPhoto : nextPresetIndex;
   const swatch = preset ?? cashOutBackgrounds[nextPresetIndex];
-  const activeShareImage = shareImageFile?.result === result && shareImageFile.background === background
+  const activeShareImage = shareImageFile?.card === card && shareImageFile.background === background
     && shareImageFile.headline === cardHeadline && shareImageFile.font === fontFamily && shareImageFile.height === cardHeight
     ? shareImageFile.file
     : undefined;
 
   useLayoutEffect(() => {
+    if (embedded) {
+      backRef.current?.focus({ preventScroll: true });
+      return;
+    }
     const dialog = dialogRef.current;
     if (!dialog) return;
     dialog.autofocus = true;
     dialog.showModal();
     return () => dialog.close();
-  }, []);
+  }, [embedded]);
 
   useLayoutEffect(() => {
     const card = cardRef.current;
@@ -114,7 +139,7 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
   useLayoutEffect(() => {
     const context = headlineMeasureRef.current ??= document.createElement("canvas").getContext("2d");
     if (!context) return;
-    const text = headline || DEFAULT_CASH_OUT_HEADLINE;
+    const text = headline || card.defaultHeadline;
     const measure = () => setHeadlineSize(fitCashOutHeadline(context, text, fontFamily, cardHeight).size);
     measure();
     const fontSpec = `700 ${CASH_OUT_HEADLINE_MAX_SIZE}px ${fontFamily}`;
@@ -124,7 +149,7 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
       if (active) measure();
     }, () => {});
     return () => { active = false; };
-  }, [cardHeight, fontFamily, headline]);
+  }, [card.defaultHeadline, cardHeight, fontFamily, headline]);
 
   useEffect(() => {
     if (reducedMotion || usingPhoto) return;
@@ -181,39 +206,39 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
     const canvas = document.createElement("canvas");
     canvas.width = CASH_OUT_SHARE_SIZE.width;
     canvas.height = cardHeight;
-    void makeCashOutForeground(canvas, result, allo.style.fontFamily).then(() => {
-      if (active) setForeground({ canvas, result });
+    void makeEditableShareForeground(canvas, card, allo.style.fontFamily).then(() => {
+      if (active) setForeground({ canvas, card });
     }).catch(() => {
       if (active) setMessage("Couldn’t prepare the share image.");
     });
     return () => { active = false; };
-  }, [cardHeight, result]);
+  }, [card, cardHeight]);
 
   useLayoutEffect(() => {
     const context = foregroundCanvasRef.current?.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, CASH_OUT_SHARE_SIZE.width, cardHeight);
-    if (foreground?.result === result) context.drawImage(foreground.canvas, 0, 0, CASH_OUT_SHARE_SIZE.width, cardHeight);
-  }, [cardHeight, foreground, result]);
+    if (foreground?.card === card) context.drawImage(foreground.canvas, 0, 0, CASH_OUT_SHARE_SIZE.width, cardHeight);
+  }, [card, cardHeight, foreground]);
 
   useEffect(() => {
     const source = presetIndex ?? photoUrl;
-    if (foreground?.result !== result || foreground.canvas.height !== cardHeight || source === undefined) return;
+    if (foreground?.card !== card || foreground.canvas.height !== cardHeight || source === undefined) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const file = await makeCashOutShareCard(foreground.canvas, cardHeadline, fontFamily, source);
-        if (active) setShareImageFile({ file, background, headline: cardHeadline, font: fontFamily, result, height: cardHeight });
+        const file = await makeEditableShareCard(foreground.canvas, cardHeadline, fontFamily, source, card.marketId ? "worm-market.png" : "worm-cash-out.png");
+        if (active) setShareImageFile({ file, background, headline: cardHeadline, font: fontFamily, card, height: cardHeight });
       } catch {
         if (active) setMessage(typeof source === "string" ? "Couldn’t open that photo. Try another image." : "Couldn’t prepare the share image.");
       }
-    }, cardHeadline === DEFAULT_CASH_OUT_HEADLINE ? 0 : 120);
+    }, cardHeadline === card.defaultHeadline ? 0 : 120);
 
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [background, cardHeadline, cardHeight, fontFamily, foreground, presetIndex, photoUrl, result]);
+  }, [background, card, cardHeadline, cardHeight, fontFamily, foreground, presetIndex, photoUrl]);
 
   function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -224,13 +249,56 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
     setBackground(file);
   }
 
+  function getMarketLink() {
+    if (!card.marketId) return undefined;
+    const url = new URL("/worm-app-3", window.location.origin);
+    url.searchParams.set(SHARED_MARKET_PARAM, card.marketId);
+    return url.href;
+  }
+
+  async function copyMarketLink() {
+    const url = getMarketLink();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setManualLink("");
+      setMessage("Link copied.");
+    } catch {
+      setManualLink(url);
+      setMessage("Select the link to copy it.");
+    }
+  }
+
+  function saveImage() {
+    if (!activeShareImage) return;
+    const url = URL.createObjectURL(activeShareImage);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = activeShareImage.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function dismissEditor() {
+    if (embedded) onClose();
+    else setClosing(true);
+  }
+
   async function shareImage() {
     if (!activeShareImage || closing) return;
     const file = activeShareImage;
     setMessage("");
     try {
       if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] });
+        const url = getMarketLink();
+        const withLink = { files: [file], url };
+        await navigator.share(url && navigator.canShare(withLink) ? withLink : { files: [file] });
+        return;
+      }
+      if (card.marketId) {
+        saveImage();
         return;
       }
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
@@ -246,16 +314,185 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
   }
 
   async function addToStories() {
-    if (!activeShareImage || addingToStories || closing) return;
+    if (!onAddToStories || !activeShareImage || addingToStories || closing) return;
     setAddingToStories(true);
     setMessage("");
     try {
-      await onAddToStories(activeShareImage, `${result.title} · ${cardHeadline}`);
-      setClosing(true);
+      await onAddToStories(activeShareImage, `${card.title} · ${cardHeadline}`);
+      dismissEditor();
     } catch {
       setMessage("Couldn’t add the card to Stories. Try again.");
       setAddingToStories(false);
     }
+  }
+
+  const editor = (
+    <>
+      <header
+        className={`relative shrink-0 touch-none pt-2.5 ${embedded ? "h-12" : "h-7"}`}
+        onPointerDown={(event) => {
+          if (!embedded && event.isPrimary && event.button === 0) dragControls.start(event);
+        }}
+      >
+        <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
+        <h2 id={titleId} className="sr-only">{card.marketId ? "Share market" : "Share cash-out"}</h2>
+        {embedded && (
+          <button ref={backRef} type="button" aria-label="Back to market" className="absolute right-0 top-2 grid size-8 place-items-center rounded-full bg-black/[0.06]" onClick={onClose}>
+            <CloseIcon className="size-4" />
+          </button>
+        )}
+      </header>
+      <div className="flex w-full flex-1 flex-col [container-type:inline-size]">
+        <div
+          ref={cardRef}
+          className="relative min-h-[max(260px,100cqw)] flex-1 overflow-hidden rounded-[24px]"
+          style={{
+            background: preset ? `radial-gradient(circle at 50% 0%, ${preset.light}, ${preset.dark} 85%)` : "#17171b",
+          }}
+        >
+          {preset && (
+            <canvas ref={shaderCanvasRef} data-background={presetIndex} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" {...shaderPreviewSize} />
+          )}
+          {photoUrl && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <Image src={photoUrl} alt="" fill unoptimized draggable={false} className="object-cover" />
+              <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.65),rgba(0,0,0,0.48),rgba(0,0,0,0.76))]" />
+            </div>
+          )}
+          <canvas
+            ref={foregroundCanvasRef}
+            role="img"
+            aria-label={[card.title, card.summaryLabel, card.summaryValue].filter(Boolean).join(" · ")}
+            className="pointer-events-none absolute inset-0 size-full"
+            width={CASH_OUT_SHARE_SIZE.width}
+            height={cardHeight}
+          />
+          <label
+            data-share-headline-font
+            className="absolute inset-x-0 grid px-[7.22%] font-bold leading-[1.08]"
+            style={{
+              bottom: `${CASH_OUT_HEADLINE_BOTTOM / 7.2}cqw`,
+              color: preset?.headlineColor ?? "#fff",
+              fontFamily,
+              fontSize: `${headlineSize / 7.2}cqw`,
+            }}
+          >
+            <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {headline || card.defaultHeadline}{"\u200b"}
+            </span>
+            <textarea
+              aria-label="Edit card headline"
+              rows={1}
+              value={headline}
+              maxLength={headlineLimit}
+              placeholder={card.defaultHeadline}
+              className="col-start-1 row-start-1 size-full min-h-0 resize-none overflow-hidden rounded-md border-0 bg-transparent p-0 text-left text-inherit placeholder:text-current focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/60 [overflow-wrap:anywhere]"
+              onChange={(event) => {
+                setMessage("");
+                setHeadline(event.target.value.split("\n").slice(0, CASH_OUT_HEADLINE_LINE_LIMIT).join("\n"));
+              }}
+              onBlur={() => setHeadline(cardHeadline)}
+            />
+          </label>
+        </div>
+        <div className="mt-5 shrink-0 space-y-5">
+          <div role="group" aria-label="Customize card" className="flex justify-center gap-2 min-[360px]:gap-3">
+            <button
+              type="button"
+              data-share-headline-font
+              className={`${editorActionClass} text-lg font-bold`}
+              aria-label={`Next headline font. Current font: ${headlineFont.name}`}
+              title="Next headline font"
+              style={{ fontFamily }}
+              onClick={() => {
+                setMessage("");
+                setFontIndex((index) => (index + 1) % headlineFonts.length);
+              }}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              className={editorActionClass}
+              aria-label={`Next background. Current background: ${preset?.name ?? "Photo"}`}
+              title="Next background"
+              onClick={() => {
+                setMessage("");
+                setBackground(nextBackground);
+              }}
+            >
+              <span
+                className="size-7 rounded-full"
+                style={{ background: `radial-gradient(ellipse at 68% 28%, ${swatch.light}, ${swatch.dark} 84%)` }}
+              />
+            </button>
+            <button
+              type="button"
+              className={editorActionClass}
+              aria-label="Choose background photo"
+              title="Choose photo"
+              onClick={() => photoInputRef.current?.click()}
+            >
+              <PhotoIcon />
+            </button>
+            <button
+              type="button"
+              className={editorActionClass}
+              aria-label="Take background photo"
+              title="Take photo"
+              onClick={() => cameraInputRef.current?.click()}
+            >
+              <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 8a2 2 0 0 1 2-2h3l1.5-2h5L16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+            </button>
+            <input ref={photoInputRef} type="file" accept="image/*" hidden onChange={choosePhoto} />
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={choosePhoto} />
+          </div>
+          <div className={`grid gap-2 ${onAddToStories ? "grid-cols-2" : ""}`}>
+            {onAddToStories && (
+              <button
+                type="button"
+                className={`${secondaryActionClass} gap-1.5 rounded-[18px] px-2 text-sm font-semibold`}
+                disabled={!activeShareImage || addingToStories}
+                onClick={() => void addToStories()}
+              >
+                {addingToStories ? "Adding…" : "Add to Stories"}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`${secondaryActionClass} gap-1.5 rounded-[18px] px-2 text-sm font-semibold`}
+              disabled={!activeShareImage || addingToStories}
+              onClick={() => void shareImage()}
+            >
+              Share to...
+            </button>
+          </div>
+          {card.marketId && (
+            <div className="flex justify-center gap-5">
+              <button type="button" className="text-sm font-semibold text-black/65" onClick={() => void copyMarketLink()}>Copy link</button>
+              <button type="button" className="text-sm font-semibold text-black/65 disabled:opacity-40" onClick={saveImage} disabled={!activeShareImage}>Save image</button>
+            </div>
+          )}
+          {manualLink && <input readOnly aria-label="Market link" value={manualLink} onFocus={(event) => event.currentTarget.select()} className="w-full rounded-lg bg-black/[0.06] px-3 py-2 text-sm" />}
+          {message && <p role="status" className="text-center text-sm text-black/65">{message}</p>}
+        </div>
+      </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section
+        data-no-sheet-drag
+        aria-labelledby={titleId}
+        className="flex h-full flex-col overflow-y-auto overscroll-contain bg-white px-4 pb-2"
+      >
+        {editor}
+      </section>
+    );
   }
 
   return (
@@ -303,144 +540,7 @@ export default function CashOutShareDialog({ result, onAddToStories, onClose }: 
             }}
             className="absolute inset-x-0 bottom-0 top-[8%] flex flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-4 pb-[max(20px,env(safe-area-inset-bottom))]"
           >
-            <header
-              className="h-7 shrink-0 touch-none pt-2.5"
-              onPointerDown={(event) => {
-                if (event.isPrimary && event.button === 0) dragControls.start(event);
-              }}
-            >
-              <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-black/15" />
-              <h2 id={titleId} className="sr-only">Share cash-out</h2>
-            </header>
-            <div className="flex w-full flex-1 flex-col [container-type:inline-size]">
-              <div
-                ref={cardRef}
-                className="relative min-h-[max(260px,100cqw)] flex-1 overflow-hidden rounded-[24px]"
-                style={{
-                  background: preset ? `radial-gradient(circle at 50% 0%, ${preset.light}, ${preset.dark} 85%)` : "#17171b",
-                }}
-              >
-                {preset && (
-                  <canvas ref={shaderCanvasRef} data-background={presetIndex} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" {...shaderPreviewSize} />
-                )}
-                {photoUrl && (
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-                    <Image src={photoUrl} alt="" fill unoptimized draggable={false} className="object-cover" />
-                    <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.65),rgba(0,0,0,0.48),rgba(0,0,0,0.76))]" />
-                  </div>
-                )}
-                <canvas
-                  ref={foregroundCanvasRef}
-                  role="img"
-                  aria-label={`Worm · ${result.title} · ${cashOutOutcomeLabel(result)} · ${cashOutReturnLabel(result)}`}
-                  className="pointer-events-none absolute inset-0 size-full"
-                  width={CASH_OUT_SHARE_SIZE.width}
-                  height={cardHeight}
-                />
-                <label
-                  data-share-headline-font
-                  className="absolute inset-x-0 grid px-[7.22%] font-bold leading-[1.08]"
-                  style={{
-                    bottom: `${CASH_OUT_HEADLINE_BOTTOM / 7.2}cqw`,
-                    color: preset?.headlineColor ?? "#fff",
-                    fontFamily,
-                    fontSize: `${headlineSize / 7.2}cqw`,
-                  }}
-                >
-                  <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {headline || DEFAULT_CASH_OUT_HEADLINE}{"\u200b"}
-                  </span>
-                  <textarea
-                    aria-label="Edit card headline"
-                    rows={1}
-                    value={headline}
-                    maxLength={headlineLimit}
-                    placeholder={DEFAULT_CASH_OUT_HEADLINE}
-                    className="col-start-1 row-start-1 size-full min-h-0 resize-none overflow-hidden rounded-md border-0 bg-transparent p-0 text-left text-inherit placeholder:text-current focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/60 [overflow-wrap:anywhere]"
-                    onChange={(event) => {
-                      setMessage("");
-                      setHeadline(event.target.value.split("\n").slice(0, CASH_OUT_HEADLINE_LINE_LIMIT).join("\n"));
-                    }}
-                    onBlur={() => setHeadline(cardHeadline)}
-                  />
-                </label>
-              </div>
-              <div className="mt-5 shrink-0 space-y-5">
-                <div role="group" aria-label="Customize card" className="flex justify-center gap-2 min-[360px]:gap-3">
-                  <button
-                    type="button"
-                    data-share-headline-font
-                    className={`${editorActionClass} text-lg font-bold`}
-                    aria-label={`Next headline font. Current font: ${headlineFont.name}`}
-                    title="Next headline font"
-                    style={{ fontFamily }}
-                    onClick={() => {
-                      setMessage("");
-                      setFontIndex((index) => (index + 1) % headlineFonts.length);
-                    }}
-                  >
-                    Aa
-                  </button>
-                  <button
-                    type="button"
-                    className={editorActionClass}
-                    aria-label={`Next background. Current background: ${preset?.name ?? "Photo"}`}
-                    title="Next background"
-                    onClick={() => {
-                      setMessage("");
-                      setBackground(nextBackground);
-                    }}
-                  >
-                    <span
-                      className="size-7 rounded-full"
-                      style={{ background: `radial-gradient(ellipse at 68% 28%, ${swatch.light}, ${swatch.dark} 84%)` }}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    className={editorActionClass}
-                    aria-label="Choose background photo"
-                    title="Choose photo"
-                    onClick={() => photoInputRef.current?.click()}
-                  >
-                    <PhotoIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className={editorActionClass}
-                    aria-label="Take background photo"
-                    title="Take photo"
-                    onClick={() => cameraInputRef.current?.click()}
-                  >
-                    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M3 8a2 2 0 0 1 2-2h3l1.5-2h5L16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-                      <circle cx="12" cy="13" r="3.5" />
-                    </svg>
-                  </button>
-                  <input ref={photoInputRef} type="file" accept="image/*" hidden onChange={choosePhoto} />
-                  <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={choosePhoto} />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    className={`${secondaryActionClass} gap-1.5 rounded-[18px] px-2 text-sm font-semibold`}
-                    disabled={!activeShareImage || addingToStories}
-                    onClick={() => void addToStories()}
-                  >
-                    {addingToStories ? "Adding…" : "Add to Stories"}
-                  </button>
-                  <button
-                    type="button"
-                    className={`${secondaryActionClass} gap-1.5 rounded-[18px] px-2 text-sm font-semibold`}
-                    disabled={!activeShareImage || addingToStories}
-                    onClick={() => void shareImage()}
-                  >
-                    Share to...
-                  </button>
-                </div>
-                {message && <p role="status" className="text-center text-sm text-black/65">{message}</p>}
-              </div>
-            </div>
+            {editor}
           </motion.section>
         )}
       </AnimatePresence>

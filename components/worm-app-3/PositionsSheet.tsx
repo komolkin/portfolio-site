@@ -173,10 +173,11 @@ export function getPositionTotals(positions: PositionRow[], combos: PlacedCombo[
 }
 
 export default function PositionsSheet({
-  open, isSignedIn, balance, realizedProfit, positions, closedPositions, combos,
+  open, selectForStory = false, isSignedIn, balance, realizedProfit, positions, closedPositions, combos,
   onClose, onOpenPosition, onSignIn, onDepositComplete,
 }: {
   open: boolean;
+  selectForStory?: boolean;
   isSignedIn: boolean;
   balance: number;
   realizedProfit: number;
@@ -188,6 +189,7 @@ export default function PositionsSheet({
   onSignIn: () => void;
   onDepositComplete: (amount: number) => void;
 }) {
+  const showPositionTabs = isSignedIn && !selectForStory;
   const [showDeposit, setShowDeposit] = useState(false);
   const [selectedTab, setSelectedTab] = useState(0);
   const tabsId = useId();
@@ -219,9 +221,9 @@ export default function PositionsSheet({
   }, [open, onClose, listScrollTop, showDeposit]);
 
   useLayoutEffect(() => {
-    if (activePanelRef.current) activePanelRef.current.inert = isSignedIn && selectedTab !== 0;
+    if (activePanelRef.current) activePanelRef.current.inert = showPositionTabs && selectedTab !== 0;
     if (closedPanelRef.current) closedPanelRef.current.inert = selectedTab !== 1;
-  }, [open, isSignedIn, selectedTab, showDeposit]);
+  }, [open, showPositionTabs, selectedTab, showDeposit]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -292,7 +294,7 @@ export default function PositionsSheet({
   const emptyState = !isSignedIn
     ? { title: "Sign in to see your positions", action: "Sign in", onAction: onSignIn }
     : needsFunds
-      ? { title: "Add funds to get started", text: "Add funds to make your first prediction.", action: "Deposit", onAction: () => setShowDeposit(true) }
+      ? { title: "Add funds to get started", action: "Deposit", onAction: () => setShowDeposit(true) }
       : { title: "No open positions yet", text: "Your positions will appear here after you place a prediction." };
 
   return (
@@ -301,7 +303,7 @@ export default function PositionsSheet({
         <div className="pointer-events-none absolute inset-0 z-50">
           <motion.button
             type="button"
-            aria-label="Dismiss predictions"
+            aria-label={selectForStory ? "Dismiss Add prediction" : "Dismiss predictions"}
             className={`pointer-events-auto absolute inset-0 ${SHEET_BACKDROP_CLASS}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -356,27 +358,29 @@ export default function PositionsSheet({
                 <>
                   <header className="relative z-10 shrink-0 touch-none px-5 pb-5 pt-2 text-center">
                     <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-black/15" />
-                    <button ref={closeButtonRef} type="button" aria-label="Close predictions" onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
+                    <button ref={closeButtonRef} type="button" aria-label={selectForStory ? "Close Add prediction" : "Close predictions"} onClick={onClose} className="absolute right-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                       <CloseIcon />
                     </button>
-                    <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">Predictions</h2>
-                    <div className="mt-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
-                      <p className={`${drawerDollarStyles.amount} whitespace-nowrap font-semibold leading-none tracking-tight tabular-nums`}>
-                        <span className="sr-only">Open positions value: </span>
-                        <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} className={drawerDollarStyles.numberFlow} />
-                      </p>
-                      <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
-                        <NumberFlow
-                          value={profit === 0 ? 0 : profit}
-                          locales="en-US"
-                          format={signedDollarFormat}
-                          trend={0}
-                          className="transition-colors motion-reduce:transition-none"
-                          style={{ color: profitTextColor(profit) }}
-                        /> 24h
-                      </p>
-                    </div>
-                    {isSignedIn && (
+                    <h2 id="worm-positions-title" className="mt-4 text-[17px] font-semibold">{selectForStory ? "Add prediction" : "Predictions"}</h2>
+                    {!selectForStory && (
+                      <div className="mt-3 flex h-[116px] shrink-0 flex-col items-center justify-center gap-2 text-center [--number-flow-mask-height:0em]">
+                        <p className={`${drawerDollarStyles.amount} whitespace-nowrap font-semibold leading-none tracking-tight tabular-nums`}>
+                          <span className="sr-only">Open positions value: </span>
+                          <NumberFlow value={openPositionsValue} locales="en-US" format={dollarFormat} trend={0} className={drawerDollarStyles.numberFlow} />
+                        </p>
+                        <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-black/55">
+                          <NumberFlow
+                            value={profit === 0 ? 0 : profit}
+                            locales="en-US"
+                            format={signedDollarFormat}
+                            trend={0}
+                            className="transition-colors motion-reduce:transition-none"
+                            style={{ color: profitTextColor(profit) }}
+                          /> 24h
+                        </p>
+                      </div>
+                    )}
+                    {showPositionTabs && (
                       <div role="tablist" aria-label="Position status" className="isolate flex items-center justify-center gap-1">
                         {positionTabs.map((label, index) => (
                           <button
@@ -420,21 +424,21 @@ export default function PositionsSheet({
                     ref={pagerRef}
                     onScroll={(event) => {
                       const pager = event.currentTarget;
-                      if (!isSignedIn || !pager.clientWidth) return;
+                      if (!showPositionTabs || !pager.clientWidth) return;
                       const nextTab = pager.scrollLeft >= pager.clientWidth / 2 ? 1 : 0;
                       const panel = nextTab === 0 ? activePanelRef.current : closedPanelRef.current;
                       listScrollTop.set(panel?.scrollTop ?? 0);
                       setSelectedTab(nextTab);
                     }}
-                    className={`flex min-h-0 flex-1 ${isSignedIn ? "snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "overflow-hidden"}`}
+                    className={`flex min-h-0 flex-1 ${showPositionTabs ? "snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "overflow-hidden"}`}
                   >
                     <div
                       ref={activePanelRef}
                       data-predictions-panel
                       id={`${tabsId}-panel-0`}
-                      role={isSignedIn ? "tabpanel" : undefined}
-                      aria-labelledby={isSignedIn ? `${tabsId}-tab-0` : undefined}
-                      tabIndex={isSignedIn && selectedTab === 0 ? 0 : undefined}
+                      role={showPositionTabs ? "tabpanel" : undefined}
+                      aria-labelledby={showPositionTabs ? `${tabsId}-tab-0` : undefined}
+                      tabIndex={showPositionTabs && selectedTab === 0 ? 0 : undefined}
                       onScroll={(event) => {
                         if (selectedTab === 0) listScrollTop.set(event.currentTarget.scrollTop);
                       }}
@@ -449,9 +453,6 @@ export default function PositionsSheet({
                           )}
                           {!needsFunds && <CategoryEmptyArtwork />}
                           <h3 className="text-[18px] font-semibold tracking-tight">{emptyState.title}</h3>
-                          {emptyState.text && (
-                            <p className="mt-1.5 max-w-[240px] text-sm text-black/55">{emptyState.text}</p>
-                          )}
                           {emptyState.action && (
                             <button
                               type="button"
@@ -465,7 +466,7 @@ export default function PositionsSheet({
                         </div>
                       )}
                     </div>
-                    {isSignedIn && (
+                    {showPositionTabs && (
                       <div
                         ref={closedPanelRef}
                         data-predictions-panel

@@ -28,6 +28,7 @@ import {
   WORD_STAGGER,
 } from "@/components/StreamingWords";
 import { MarketCardAtmosphere } from "./MarketCardAtmosphere";
+import { ShareCardEditor, type AddShareCardToStories } from "./CashOutShareDialog";
 import { MARKET_CARD_ACTION, MARKET_LIGHT_ACTION } from "./MarketCardPresentation";
 import MarketResolution from "./MarketResolution";
 import MarketShareScreen from "./MarketShareScreen";
@@ -36,6 +37,7 @@ import type { ClosedPositionRow } from "./PositionsSheet";
 import MatchScoreboard, { type FootballMatch } from "./MatchScoreboard";
 import ShareIcon from "./ShareIcon";
 import { MARKET_COLORS } from "./marketColors";
+import { activePositionShareCard, type EditableShareCard } from "./marketShareCards";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -715,6 +717,7 @@ export default function MarketScreen({
   onTrade,
   onCashOut,
   onAdjustPosition,
+  shareEditor,
 }: {
   market: MarketScreenMarket;
   pick: MarketScreenPick;
@@ -729,12 +732,14 @@ export default function MarketScreen({
   onTrade?: (option: MarketScreenOption) => void;
   onCashOut: (position: PlacedPosition) => void;
   onAdjustPosition?: (marketId: string, delta: number) => number;
+  shareEditor?: { onAddToStories?: AddShareCardToStories };
 }) {
   const [tab, setTab] = useState<(typeof marketTabs)[number][0]>("context");
   const tabsId = useId();
   const [sheetPage, setSheetPage] = useState<"main" | "context">("main");
   const [shareOpen, setShareOpen] = useState(false);
   const [shareEntered, setShareEntered] = useState(false);
+  const [shareCard, setShareCard] = useState<EditableShareCard>();
   const dragControls = useDragControls();
   const sheetControls = useAnimationControls();
   const backdropControls = useAnimationControls();
@@ -915,6 +920,28 @@ export default function MarketScreen({
 
   const primaryPosition = activePositions[0];
   const hasPosition = activePositions.length > 0;
+  function openShare() {
+    setShareEntered(false);
+    if (shareEditor) {
+      const position = primaryPosition?.position;
+      const prediction = position && `Predicted: ${position.outcomeLabel ?? position.outcome}`;
+      const odds = pick.options.slice(0, 2).map(({ label, percent }) => `${label} ${Math.round(percent)}%`).join(" · ");
+      const base = { title: pick.title, marketId: market.id };
+      if (pick.resolvedOutcome) {
+        setShareCard({ ...base, defaultHeadline: "Market resolved", summaryLabel: `Resolved: ${pick.resolvedOutcome}`, summaryValue: prediction });
+      } else if (position && primaryPosition) {
+        setShareCard(activePositionShareCard(
+          base,
+          position.outcomeLabel ?? position.outcome,
+          position.stake,
+          cashOutValue(position, primaryPosition.currentPercent),
+        ));
+      } else {
+        setShareCard({ ...base, defaultHeadline: "What do you think?", summaryLabel: "Market odds", summaryValue: odds });
+      }
+    }
+    setShareOpen(true);
+  }
   const hasBinaryNoPosition = activePositions.some(({ position }) => position.marketId === pick.id && position.outcome === "No");
   const homeOption = pick.match && pick.options.find(({ label }) => label === pick.match?.home.name);
   const awayOption = pick.match && pick.options.find(({ label }) => label === pick.match?.away.name);
@@ -1111,10 +1138,7 @@ export default function MarketScreen({
                 ref={shareButtonRef}
                 type="button"
                 aria-label="Share market"
-                onClick={() => {
-                  setShareEntered(false);
-                  setShareOpen(true);
-                }}
+                onClick={openShare}
                 className={MARKET_HEADER_BUTTON}
               >
                 <ShareIcon />
@@ -1534,12 +1558,21 @@ export default function MarketScreen({
                 if (definition === "visible") setShareEntered(true);
               }}
             >
-              <MarketShareScreen
-                market={market}
-                pick={pick}
-                ready={shareEntered || Boolean(reducedMotion)}
-                onBack={() => setShareOpen(false)}
-              />
+              {shareCard ? (
+                <ShareCardEditor
+                  card={shareCard}
+                  embedded
+                  onAddToStories={shareEditor?.onAddToStories}
+                  onClose={() => setShareOpen(false)}
+                />
+              ) : (
+                <MarketShareScreen
+                  market={market}
+                  pick={pick}
+                  ready={shareEntered || Boolean(reducedMotion)}
+                  onBack={() => setShareOpen(false)}
+                />
+              )}
             </motion.div>
           )}
         </AnimatePresence>
