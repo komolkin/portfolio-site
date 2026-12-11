@@ -11,6 +11,7 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import {
@@ -2100,6 +2101,11 @@ function PicksChip({
   );
 }
 
+const TabBarGlass = dynamic(
+  () => import("simple-liquid-glass").then(({ LiquidGlass }) => LiquidGlass),
+  { ssr: false, loading: () => <div className="size-full rounded-full bg-white/70 backdrop-blur-md" /> },
+);
+
 function BottomNav({
   activeTab,
   positionCount,
@@ -2112,8 +2118,8 @@ function BottomNav({
   onOpenPositions: () => void;
 }) {
   const item =
-    "relative flex h-full min-w-0 flex-1 items-center justify-center";
-  const tabItem = (tab: FeedTab) => `${item} ${activeTab === tab ? "text-black" : "text-black/45"}`;
+    "relative z-10 flex h-full min-w-0 flex-1 items-center justify-center";
+  const tabItem = (tab: FeedTab) => `${item} ${activeTab === tab ? "text-black" : "text-black/60"}`;
   const reducedMotion = useReducedMotion();
   const activeBackground = (
     <motion.span
@@ -2127,8 +2133,26 @@ function BottomNav({
   return (
     <nav
       aria-label="Main sections"
-      className="isolate mx-auto flex h-[62px] w-full max-w-[360px] items-center rounded-full bg-white/75 px-1 py-1 shadow-[0_10px_40px_rgba(0,0,0,0.12)] ring-1 ring-black/[0.04] backdrop-blur-[22px]"
+      className="relative isolate mx-auto flex h-[62px] w-full max-w-[360px] items-center rounded-full px-1 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.14)] [@media(prefers-reduced-transparency:reduce)]:bg-white"
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-full [@media(prefers-reduced-transparency:reduce)]:hidden"
+      >
+        <TabBarGlass
+          radius={31}
+          lens="rim"
+          scale={42}
+          blur={3}
+          saturation={145}
+          quality="low"
+          mobileFallback="svg"
+          glassColor="rgba(255, 255, 255, 0.18)"
+          borderColor="rgba(255, 255, 255, 0.78)"
+        >
+          <div className="size-full rounded-full bg-gradient-to-b from-white/55 to-white/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6),inset_0_-1px_1px_rgba(0,0,0,0.12)]" />
+        </TabBarGlass>
+      </div>
       <button
         type="button"
         aria-label="Home"
