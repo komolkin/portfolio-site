@@ -1401,6 +1401,7 @@ function PredictionStories({
   const profileCoveringStory = profilePage !== "story";
   const playbackPaused = paused || manuallyPaused || profileCoveringStory || storyGestureActive;
   const storyControlClass = "grid size-11 touch-manipulation place-items-center rounded-full bg-white/10 backdrop-blur-md transition-transform duration-150 ease-out active:scale-[0.94] motion-reduce:transition-none";
+  const storyTapAreaTop = "top-[calc(max(10px,env(safe-area-inset-top))+64px)]";
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -1440,8 +1441,9 @@ function PredictionStories({
   function startStoryGesture(event: React.PointerEvent<HTMLDivElement>) {
     if (paused || profileCoveringStory || dismissingStory.current || !event.isPrimary || event.button !== 0) return;
     suppressStoryClick.current = false;
-    storyPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
     const target = event.target as Element;
+    if (target.closest("[data-story-control]")) return;
+    storyPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() };
     (target.closest("button") ?? event.currentTarget).setPointerCapture(event.pointerId);
   }
 
@@ -1698,10 +1700,11 @@ function PredictionStories({
                           storyTriggerRef.current = event.currentTarget;
                           onOpenMarket(market, dialog);
                         }}
-                        className="absolute inset-x-1/4 bottom-24 top-20 touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+                        className={`absolute inset-x-1/4 bottom-24 ${storyTapAreaTop} touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white`}
                       />
                       <StoryAuthor
                         type={isFeatured ? undefined : "button"}
+                        data-story-control={isFeatured ? undefined : true}
                         aria-label={isFeatured ? undefined : `View ${activeUser.name}’s profile`}
                         aria-describedby={storyValue === null ? undefined : `worm-story-value-${activeIndex}`}
                         onClick={isFeatured ? undefined : (event) => {
@@ -1766,7 +1769,7 @@ function PredictionStories({
                   </motion.div>
               </AnimatePresence>
             </div>
-            <div className="absolute right-5 top-[calc(max(10px,env(safe-area-inset-top))+12px)] z-10 flex gap-2">
+            <div data-story-control className="absolute right-5 top-[calc(max(10px,env(safe-area-inset-top))+12px)] z-20 flex gap-2">
               <button
                 type="button"
                 aria-label={manuallyPaused ? "Play story" : "Pause story"}
@@ -1802,7 +1805,7 @@ function PredictionStories({
               aria-label="Previous story"
               disabled={activeIndex === 0}
               onClick={() => openStory(activeIndex - 1)}
-              className="absolute bottom-24 left-0 top-20 z-10 w-1/4 touch-manipulation disabled:hidden"
+              className={`absolute bottom-24 left-0 ${storyTapAreaTop} z-10 w-1/4 touch-manipulation disabled:hidden`}
             />
             <button
               type="button"
@@ -1815,7 +1818,7 @@ function PredictionStories({
                   openStory(activeIndex + 1);
                 }
               }}
-              className="absolute bottom-24 right-0 top-20 z-10 w-1/4 touch-manipulation"
+              className={`absolute bottom-24 right-0 ${storyTapAreaTop} z-10 w-1/4 touch-manipulation`}
             />
           </motion.div>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useLayoutEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   SHEET_BACKDROP_CLASS,
   SHEET_BACKDROP_ENTER_SECONDS,
@@ -9,6 +9,13 @@ import {
   SHEET_EXIT_TRANSITION,
   SHEET_INSTANT_TRANSITION,
 } from "./sheetMotion";
+
+const SWIPE_EXCLUDED = "button:not([data-sign-in-handle]), input, textarea, a";
+
+function canStartSwipe(target: EventTarget | null, panel: HTMLElement) {
+  return target instanceof Element && !target.closest(SWIPE_EXCLUDED) &&
+    (panel.scrollTop <= 1 || Boolean(target.closest("[data-sign-in-handle]")));
+}
 
 export default function SignInSheet({
   open,
@@ -20,6 +27,9 @@ export default function SignInSheet({
   onAppleSignIn: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const didDrag = useRef(false);
+  const dragControls = useDragControls();
   const reducedMotion = useReducedMotion();
   const exitTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_EXIT_TRANSITION;
   const [identifier, setIdentifier] = useState("");
@@ -27,6 +37,43 @@ export default function SignInSheet({
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (open && dialog && !dialog.open) dialog.showModal();
+  }, [open]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    let start: { x: number; y: number } | null = null;
+    let draggingDown = false;
+
+    const onTouchStart = (event: TouchEvent) => {
+      start = null;
+      draggingDown = false;
+      if (event.touches.length !== 1 || !canStartSwipe(event.target, panel)) return;
+      const { clientX, clientY } = event.touches[0];
+      start = { x: clientX, y: clientY };
+    };
+
+    function onTouchMove(event: TouchEvent) {
+      if (!start || event.touches.length !== 1 || !event.cancelable) return;
+      const { clientX, clientY } = event.touches[0];
+      const dx = Math.abs(clientX - start.x);
+      const dy = clientY - start.y;
+      if (!draggingDown) {
+        if (dy < -4 || (dx > 4 && dx >= dy)) {
+          start = null;
+          return;
+        }
+        draggingDown = dy > 4;
+      }
+      if (draggingDown) event.preventDefault();
+    }
+
+    panel.addEventListener("touchstart", onTouchStart, { passive: true });
+    panel.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      panel.removeEventListener("touchstart", onTouchStart);
+      panel.removeEventListener("touchmove", onTouchMove);
+    };
   }, [open]);
 
   return (
@@ -60,16 +107,40 @@ export default function SignInSheet({
         {open && (
           <motion.section
             key="panel"
+            ref={panelRef}
             initial={reducedMotion ? false : { y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: exitTransition }}
             transition={reducedMotion ? SHEET_INSTANT_TRANSITION : SHEET_ENTER_SPRING}
-            className="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto rounded-t-[38px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5"
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragDirectionLock
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.7 }}
+            dragMomentum={false}
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0) return;
+              didDrag.current = false;
+              if (canStartSwipe(event.target, event.currentTarget)) dragControls.start(event);
+            }}
+            onDragStart={() => { didDrag.current = true; }}
+            onDragEnd={(event, { offset, velocity }) => {
+              if (event.type === "pointercancel" || event.type === "touchcancel") return;
+              if (offset.y > Math.abs(offset.x) && (offset.y > 72 || (offset.y > 14 && velocity.y > 550))) onClose();
+            }}
+            onClickCapture={(event) => {
+              if (!didDrag.current || event.detail === 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            className="absolute inset-x-0 bottom-0 max-h-full overflow-y-auto overscroll-y-contain rounded-t-[38px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5"
           >
             <button
               type="button"
+              data-sign-in-handle
               aria-label="Dismiss sign-in sheet"
-              className="mx-auto mb-3 grid h-6 w-14 place-items-center rounded-full"
+              className="mx-auto mb-3 grid h-6 w-14 touch-none place-items-center rounded-full"
               onClick={onClose}
             >
               <span aria-hidden className="h-[5px] w-9 rounded-full bg-black/[0.13]" />
