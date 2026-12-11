@@ -52,9 +52,10 @@ export default function WaitlistMarketHero({ completedDeadline, onDone }: {
     setSubmitting(true);
     const reveal = () => onDone(picked);
     if (sweep.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      sweep.current.play({ change: reveal });
+      sweep.current.play({ change: reveal, onLeave: () => setSubmitting(false) });
     } else {
       reveal();
+      setSubmitting(false);
     }
   }
 
@@ -85,7 +86,7 @@ export default function WaitlistMarketHero({ completedDeadline, onDone }: {
         <GlimmScope ref={sweep} {...positionSuccessSweep} palette={positionSuccessPalette} brightness={1} pageEffect={false}>
           {completed ? (
             <section className={styles.marketConfirmation} aria-labelledby="waitlist-predicted-title">
-              <Image src="/worm/predicted-checkmark.webp" alt="" width={92} height={92} className={styles.marketConfirmationCheck} />
+              <Image src="/worm/predicted-checkmark.webp" alt="" width={92} height={92} className={styles.marketConfirmationCheck} data-revealing={submitting} />
               <h2 id="waitlist-predicted-title" ref={confirmation} tabIndex={-1}>Predicted</h2>
               <p>{marketTitle}</p>
               <p className={styles.marketConfirmationDate}>{completed.label}</p>
