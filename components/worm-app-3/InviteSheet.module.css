@@ -1,0 +1,75 @@
+.passes,
+.cardPrint {
+  background: linear-gradient(118deg, #959aa4, #fafafa 20%, #8e939d 45%, #e8ebee 73%, #bfc1c4);
+}
+
+.passes {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 2px 6px #11152212;
+}
+
+.passes canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.passes::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 1px #fffd, inset 0 -1px 1px #34384466, inset 0 0 0 1px #63677e33;
+}
+
+.cardStage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: clamp(264px, calc(var(--worm-device-height, 100dvh) * 0.9 - 340px), 382px);
+}
+
+.cardStage::before {
+  content: "";
+  position: absolute;
+  bottom: 3%;
+  width: 52%;
+  height: 6%;
+  background: radial-gradient(ellipse, #13162142, transparent 70%);
+  filter: blur(4px);
+}
+
+.cardScene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  touch-action: none;
+  filter: drop-shadow(0 10px 9px #11152224);
+}
+
+.cardScene[data-ready] {
+  visibility: visible;
+}
+
+.cardScene[data-ready] + .cardPrint {
+  visibility: hidden;
+}
+
+.cardPrint {
+  position: absolute;
+  max-height: 78%;
+  max-width: 78%;
+  border-radius: 3.3%;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 0 #65676e, 0 9px 16px #11152224;
+}

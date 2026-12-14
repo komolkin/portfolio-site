@@ -1,14 +1,16 @@
 import Image from "next/image";
-import type { MouseEventHandler } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 
 const PRESS =
   "transition-transform duration-150 ease-out active:scale-[0.97]";
 
 export default function WormWaitlistHeader({
   onLogoClick,
+  logo,
   theme = "light",
 }: {
   onLogoClick?: MouseEventHandler<HTMLAnchorElement>;
+  logo?: ReactNode;
   theme?: "light" | "dark";
 }) {
   const dark = theme === "dark";
@@ -35,14 +37,14 @@ export default function WormWaitlistHeader({
           onClick={onLogoClick}
           className={`relative z-10 flex shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${focusColor} ${PRESS}`}
         >
-          <Image
+          {logo ?? <Image
             src="/worm/logo-mark.png"
             alt=""
             width={56}
             height={56}
             unoptimized
             className="size-[52px] object-contain sm:size-14"
-          />
+          />}
         </a>
         <a
           href="https://x.com/wormwtf"

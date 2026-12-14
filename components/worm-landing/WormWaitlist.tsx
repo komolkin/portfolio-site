@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import {
   useEffect,
   useRef,
@@ -255,6 +256,11 @@ export function WormWaitlist() {
       <div className="relative z-10 h-full overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
         {showMarketPreview ? null : (
           <WormWaitlistHeader
+            logo={(
+              <span className={styles.headerWordmark}>
+                <Image src="/worm/waitlist-wordmark.png" alt="" width={4096} height={2286} sizes="214px" />
+              </span>
+            )}
             onLogoClick={(event) => {
               event.preventDefault();
               clearDoneFromStorage();

@@ -9,13 +9,14 @@ import SettingsScreen from "@/components/playground/projects/api/SettingsScreen"
 import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/DepositModal";
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import type { FollowListKind } from "./ProfileFollowSheet";
+import ProfileStats, { type PredictionRecord } from "./ProfileStats";
+import InviteSheet from "./InviteSheet";
 import ProfileActivity, { type ProfileActivityEntry } from "./ProfileActivity";
 import { WORM_APP_ICONS, type WormAppIcon } from "./appIcons";
 
 type Page = "profile" | "settings" | "edit" | "report" | "icon";
 
 const initialName = "Nass";
-const countFormat = new Intl.NumberFormat("en-US");
 const dollarFormat = { style: "currency", currency: "USD" } as const;
 const primaryButton = "flex h-[52px] w-full shrink-0 items-center justify-center rounded-[18px] bg-black text-base font-semibold text-white transition-transform active:scale-[0.94] disabled:bg-black/[0.06] disabled:text-black/30 disabled:active:scale-100";
 
@@ -187,6 +188,7 @@ export default function ProfileTab({
   onOpenActivityMarket,
   followerCount,
   followingCount,
+  results,
   onOpenFollowList,
   onDeposit,
   onSend,
@@ -204,6 +206,7 @@ export default function ProfileTab({
   onOpenActivityMarket: (marketId: string) => void;
   followerCount: number;
   followingCount: number;
+  results?: PredictionRecord;
   onOpenFollowList: (kind: FollowListKind) => void;
   onDeposit: () => void;
   onSend: () => void;
@@ -218,7 +221,7 @@ export default function ProfileTab({
   const [draftName, setDraftName] = useState(initialName);
   const [issueDescription, setIssueDescription] = useState("");
   const reducedMotion = useReducedMotion();
-  const [inviteStatus, setInviteStatus] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
   const profileDetailsRef = useRef<HTMLDivElement>(null);
   const [showCompactIdentity, setShowCompactIdentity] = useState(false);
 
@@ -261,23 +264,6 @@ export default function ProfileTab({
     navigate("settings");
   }
 
-  async function invite() {
-    const url = new URL("/worm-app-3", window.location.origin).href;
-    setInviteStatus("");
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "Worm", url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        setInviteStatus("Invite link copied");
-      }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        setInviteStatus("Couldn’t share the invite link.");
-      }
-    }
-  }
-
   return (
     <div className="relative isolate -mx-4 grid h-full grid-rows-1 overflow-clip bg-[#E8E8E8]">
       <ProfilePage page="profile" {...pageProps}>
@@ -291,7 +277,7 @@ export default function ProfileTab({
               initial={false}
               animate={{ opacity: showCompactIdentity ? 1 : 0 }}
               transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
-              className="absolute inset-0 flex items-start bg-[#E8E8E8] pl-[18px] pr-[160px] pt-[calc(var(--profile-top-inset)+4px)]"
+              className="absolute inset-0 flex items-start bg-[#E8E8E8] pl-[18px] pr-[174px] pt-[calc(var(--profile-top-inset)+4px)]"
             >
               <div className="flex h-[42px] min-w-0 items-center gap-2.5">
                 <Image src={avatarSrc} alt="" width={36} height={36} unoptimized className="size-9 shrink-0 rounded-full object-cover" />
@@ -300,7 +286,11 @@ export default function ProfileTab({
             </motion.div>
             <div className="relative flex items-start justify-end px-[18px] pt-1" style={{ height: PROFILE_HEADER_COMPACT }}>
               <div className="pointer-events-auto flex items-center gap-2">
-                <button type="button" onClick={() => void invite()} className="h-[42px] rounded-[15px] bg-black/[0.06] px-5 text-[15px] font-semibold transition-transform active:scale-95">
+                <button type="button" aria-haspopup="dialog" onClick={() => setInviteOpen(true)} className="flex h-[42px] items-center gap-1.5 rounded-[15px] bg-black/[0.06] pl-3.5 pr-4 text-[15px] font-semibold transition-transform active:scale-95">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
+                    <circle cx="9" cy="7.5" r="3.75" />
+                    <path d="M2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5M18.5 8v6m-3-3h6" />
+                  </svg>
                   Invite
                 </button>
                 <button type="button" onClick={() => navigate("settings")} aria-label="Profile settings" className="grid size-[42px] place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
@@ -310,7 +300,6 @@ export default function ProfileTab({
                   </svg>
                 </button>
               </div>
-              {inviteStatus && <p role="status" className="absolute right-[18px] top-full z-10 mt-2 rounded-full bg-black px-3 py-1.5 text-xs text-white">{inviteStatus}</p>}
             </div>
           </header>
           <div
@@ -320,14 +309,12 @@ export default function ProfileTab({
           >
             <Image src={avatarSrc} alt={profileName} width={76} height={76} unoptimized className="size-[76px] rounded-full object-cover" />
             <h1 className="mt-4 truncate text-[34px] font-semibold leading-tight tracking-tight">{username}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
-                <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("followers")} className="transition-transform active:scale-95">
-                  <span className="font-semibold text-black">{countFormat.format(followerCount)}</span> Followers
-                </button>
-                <button type="button" aria-haspopup="dialog" onClick={() => onOpenFollowList("following")} className="transition-transform active:scale-95">
-                  <span className="font-semibold text-black">{countFormat.format(followingCount)}</span> Following
-                </button>
-            </div>
+            <ProfileStats
+              followerCount={followerCount}
+              followingCount={followingCount}
+              results={results}
+              onOpenFollowList={onOpenFollowList}
+            />
           </div>
 
           <section aria-labelledby="profile-balance-title" className="mt-2 flex w-full flex-col gap-5 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
@@ -434,6 +421,7 @@ export default function ProfileTab({
           ))}
         </fieldset>
       </ProfilePage>
+      <InviteSheet open={inviteOpen} username={username} onClose={() => setInviteOpen(false)} />
     </div>
   );
 }

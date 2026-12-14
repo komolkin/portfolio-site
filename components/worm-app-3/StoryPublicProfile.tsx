@@ -5,10 +5,9 @@ import Image from "next/image";
 import { SheetBackIcon } from "@/components/playground/projects/api/ui";
 import { OutcomeSticker } from "./OutcomeSticker";
 import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
+import ProfileStats, { type PredictionRecord } from "./ProfileStats";
 import TopToast, { useTopToast } from "./TopToast";
 import { predictionDollars } from "./marketActivity";
-
-const counts = new Intl.NumberFormat("en-US");
 
 export type PublicPrediction = {
   id: string;
@@ -24,6 +23,7 @@ export default function StoryPublicProfile({
   avatar,
   followers,
   following,
+  results,
   isFollowing,
   predictions,
   onToggleFollow,
@@ -34,6 +34,7 @@ export default function StoryPublicProfile({
   avatar: string | null;
   followers: readonly FollowListPerson[];
   following: readonly FollowListPerson[];
+  results?: PredictionRecord;
   isFollowing: boolean;
   predictions: PublicPrediction[];
   onToggleFollow: () => void;
@@ -83,14 +84,12 @@ export default function StoryPublicProfile({
             </button>
           </div>
           <h1 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight">{name.toLowerCase()}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[18px] tabular-nums text-black/50">
-            <button type="button" aria-haspopup="dialog" onClick={() => setFollowList("followers")} className="transition-transform active:scale-95">
-              <span className="font-semibold text-black">{counts.format(followers.length)}</span> Followers
-            </button>
-            <button type="button" aria-haspopup="dialog" onClick={() => setFollowList("following")} className="transition-transform active:scale-95">
-              <span className="font-semibold text-black">{counts.format(following.length)}</span> Following
-            </button>
-          </div>
+          <ProfileStats
+            followerCount={followers.length}
+            followingCount={following.length}
+            results={results}
+            onOpenFollowList={setFollowList}
+          />
         </div>
         <section aria-labelledby="worm-story-profile-predictions" className="pt-5">
           <h2 id="worm-story-profile-predictions" className="mb-3 text-lg font-semibold">Predictions</h2>

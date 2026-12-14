@@ -43,6 +43,7 @@ import { OutcomeSticker, outcomeStickerStylesForLabel, type OutcomeStickerStyle 
 import CloseIcon from "./CloseIcon";
 import PositionsSheet, { type ClosedPositionRow, type PlacedCombo } from "./PositionsSheet";
 import ProfileTab from "./ProfileTab";
+import type { PredictionRecord } from "./ProfileStats";
 import type { ProfileActivityEntry, ProfileActivityEvent } from "./ProfileActivity";
 import SendWalletSheet from "./SendWalletSheet";
 import ProfileFollowSheet, { type FollowListKind, type FollowListPerson } from "./ProfileFollowSheet";
@@ -1201,8 +1202,9 @@ export function MarketCard({
   );
 }
 
+const PROFILE_NAME = "Nass";
 const STORY_USERS = [
-  { name: "Nass", avatar: "1", follows: [], predictions: [
+  { name: PROFILE_NAME, avatar: "1", follows: [], predictions: [
     { marketId: "nvidia-ceo", outcome: "Yes", stake: 25, entryPercent: 16 },
     { marketId: "scotus-ai", outcome: "Yes", stake: 10, entryPercent: 52 },
   ] },
@@ -1255,12 +1257,27 @@ const WORM_STORY_GROUP = {
   ],
 } as const satisfies StoryGroup;
 
+// Demo history from before the markets in the current feed.
+const profileResults = new Map<string, PredictionRecord>([
+  [PROFILE_NAME, { wins: 3, total: 4 }],
+  ["Tanya", { wins: 8, total: 12 }],
+  ["Leen", { wins: 9, total: 11 }],
+  ["Maya", { wins: 7, total: 10 }],
+  ["Sam", { wins: 0, total: 3 }],
+  ["Priya", { wins: 5, total: 8 }],
+]);
 const activityPredictions = new Map<string, StoryPosition[]>();
 const predictorNames = new Set<string>();
 for (const market of POSITION_MARKETS) {
   if (market.social) predictorNames.add(market.social.name);
   for (const { name, outcome, stake, entryPercent } of getMarketActivityPositions(market)) {
     predictorNames.add(name);
+    if (market.resolvedOutcome) {
+      const results = profileResults.get(name) ?? { wins: 0, total: 0 };
+      results.total++;
+      if (market.resolvedOutcome === outcome) results.wins++;
+      profileResults.set(name, results);
+    }
     const prediction = { marketId: market.id, outcome, stake, entryPercent };
     const previous = activityPredictions.get(name);
     if (previous) previous.push(prediction);
@@ -1335,6 +1352,7 @@ function PredictionProfile({ user, followedProfiles, onToggleFollow, onBack, bac
   return (
     <StoryPublicProfile
       name={user.name}
+      results={profileResults.get(user.name)}
       avatar={user.avatarSrc === undefined ? `/worm-app-3/stories/${user.avatar}.webp` : user.avatarSrc}
       followers={[...storyFollowers(user.avatar), ...(isFollowing ? [VIEWER] : [])]}
       following={PUBLIC_PROFILES.filter(({ avatar }) => user.avatar === PROFILE_AVATAR
@@ -3251,6 +3269,7 @@ export default function MainFeed({
                 onOpenActivityMarket={openPositionMarket}
                 followerCount={PROFILE_FOLLOWERS.length}
                 followingCount={profileFollowing.length}
+                results={profileResults.get(PROFILE_NAME)}
                 onOpenFollowList={setProfileFollowList}
                 onSignOut={() => {
                   switchFeedTab("home");

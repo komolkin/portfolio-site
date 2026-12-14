@@ -40,6 +40,24 @@
   margin-inline: auto;
 }
 
+.headerWordmark {
+  position: relative;
+  display: block;
+  width: 116px;
+  aspect-ratio: 116 / 31;
+  overflow: hidden;
+}
+
+/* Preserve the image crop in the Figma wordmark layer. */
+.headerWordmark img {
+  position: absolute;
+  top: -148.79%;
+  left: -7.81%;
+  width: 184.24%;
+  max-width: none;
+  height: 374.14%;
+}
+
 .marketIntro h1 {
   margin-block: 18px 26px;
   font-size: clamp(40px, 5.2vw, 68px);
