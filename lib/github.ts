@@ -139,34 +139,39 @@ async function countCommitsAcrossRepos(
   reposUrl.searchParams.set("sort", "pushed");
   reposUrl.searchParams.set("direction", "desc");
 
-  const response = await fetch(reposUrl, {
-    headers: githubHeaders(token),
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    console.error(
-      "GitHub list repos failed:",
-      response.status,
-      await response.text()
-    );
-    return null;
-  }
-
-  const repos = (await response.json()) as Array<{
+  type GitHubRepo = {
     name: string;
     full_name: string;
     owner: { login: string };
     pushed_at: string | null;
     fork: boolean;
-  }>;
-
-  if (!Array.isArray(repos)) return null;
+  };
 
   const sinceMs = Date.parse(since);
-  const candidates = repos.filter(
-    (repo) => repo.pushed_at && Date.parse(repo.pushed_at) >= sinceMs && !repo.fork
-  );
+  const eligibleRepos = new Map<string, GitHubRepo>();
+
+  for (let page = 1; ; page += 1) {
+    reposUrl.searchParams.set("page", String(page));
+    const response = await fetch(reposUrl, {
+      headers: githubHeaders(token),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      console.error("GitHub list repos failed:", response.status);
+      return null;
+    }
+
+    const repos = (await response.json()) as GitHubRepo[];
+    if (!Array.isArray(repos)) return null;
+    if (repos.length === 0) break;
+
+    for (const repo of repos) {
+      if (!repo.fork && repo.pushed_at && Date.parse(repo.pushed_at) >= sinceMs) {
+        eligibleRepos.set(repo.full_name, repo);
+      }
+    }
+  }
 
   // Always try explicitly configured extras (e.g. private portfolio) even if missing from list
   const extraRepos = (process.env.GITHUB_COMMIT_REPOS || "komolkin/portfolio-site")
@@ -174,11 +179,10 @@ async function countCommitsAcrossRepos(
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const seen = new Set(candidates.map((r) => r.full_name));
   const targets = [
-    ...candidates.map((r) => ({ owner: r.owner.login, repo: r.name, full: r.full_name })),
+    ...Array.from(eligibleRepos.values(), (r) => ({ owner: r.owner.login, repo: r.name, full: r.full_name })),
     ...extraRepos
-      .filter((full) => !seen.has(full))
+      .filter((full) => !eligibleRepos.has(full))
       .map((full) => {
         const [owner, repo] = full.split("/");
         return owner && repo ? { owner, repo, full } : null;
