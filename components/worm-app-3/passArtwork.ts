@@ -1,7 +1,18 @@
-// The same print is used as the WebGL face texture and the static fallback.
+import { allo } from "@/lib/fonts";
+
+export const passTitleFont = `700 76px ${allo.style.fontFamily}, sans-serif`;
+
+// WebGL uses the alpha as a mask. The static fallback uses the ink colors too.
 export function drawPassArtwork(canvas: HTMLCanvasElement, username: string, logo?: HTMLImageElement) {
   const ctx = canvas.getContext("2d")!;
-  const ink = "#101114";
+  const ink = ctx.createLinearGradient(0, 0, canvas.width, canvas.height * 0.45);
+  ink.addColorStop(0, "#101114");
+  ink.addColorStop(0.26, "#5e626a");
+  ink.addColorStop(0.34, "#17181c");
+  ink.addColorStop(0.52, "#4a4e56");
+  ink.addColorStop(0.61, "#101114");
+  ink.addColorStop(0.86, "#60646c");
+  ink.addColorStop(0.94, "#15161b");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   if (logo) {
@@ -20,7 +31,7 @@ export function drawPassArtwork(canvas: HTMLCanvasElement, username: string, log
   ctx.globalCompositeOperation = "source-over";
 
   ctx.fillStyle = ink;
-  ctx.font = "bold 76px Arial, sans-serif";
+  ctx.font = passTitleFont;
   ctx.fillText("Worm Pass", 44, 106);
   ctx.font = "500 40px monospace";
   ctx.fillText(`From @${username}`, 48, 167, 624);

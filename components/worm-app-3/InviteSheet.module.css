@@ -75,7 +75,7 @@
   position: absolute;
   max-height: 78%;
   max-width: 78%;
-  border-radius: 3.3%;
+  border-radius: 8%;
   transform: rotate(-3deg);
   box-shadow: 0 2px 0 #65676e, 0 9px 16px #11152224;
 }

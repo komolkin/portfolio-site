@@ -1,10 +1,10 @@
 import {
-  CanvasTexture, ExtrudeGeometry,
-  Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Shape, Vector2, WebGLRenderer,
+  ACESFilmicToneMapping, CanvasTexture, Euler, ExtrudeGeometry, Matrix4, Mesh, MeshPhysicalMaterial,
+  PerspectiveCamera, PlaneGeometry, Scene, Shape, Vector2, WebGLRenderer,
 } from "three";
 
 function cardGeometry(h: number) {
-  const radius = 0.065;
+  const radius = 0.16;
   const x = 1 - radius;
   const y = h - radius;
   const outline = new Shape();
@@ -14,109 +14,137 @@ function cardGeometry(h: number) {
   outline.absarc(-x, -y, radius, Math.PI, Math.PI * 1.5, false);
   outline.closePath();
   return new ExtrudeGeometry(outline, {
-    depth: 0.012, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 6, curveSegments: 14,
-  }).translate(0, 0, -0.024);
+    depth: 0.012, bevelThickness: 0.011, bevelSize: 0.015, bevelSegments: 8, curveSegments: 14,
+  }).translate(0, 0, -0.023);
 }
 
-// Evaluate the studio in reflected view space. Broad softboxes on the satin
-// face become sharp specular bands on the polished rim.
-const fragmentShader = `
-  varying vec3 local;
-  varying vec3 eye;
-  varying vec3 surfaceNormal;
-  uniform sampler2D details;
-  uniform float halfHeight;
-  uniform bool preview;
+// Evaluate the studio in the material's fragment shader. Sampling a prefiltered
+// cube instead would magnify its low-resolution roughness levels on the flat face.
+const studio = `
+  uniform mat4 studioRotation;
 
-  float strip(float d, float width, float blur) {
-    return 1.0 - smoothstep(width - blur, width + blur, abs(d));
+  // A Gaussian light reflected in a rough surface broadens and loses peak
+  // brightness. Include the pixel footprint to keep the narrow bevel antialiased.
+  float softbox(float offset, float width, float variance) {
+    float spread = width * width + variance;
+    return width * inversesqrt(spread) * exp(-0.5 * offset * offset / spread);
   }
 
-  vec3 studio(vec3 r, float blur) {
-    float horizon = r.y + r.x * 0.22;
-    float band = r.x - r.y * 0.48;
-    vec3 light = mix(vec3(0.13, 0.15, 0.18), vec3(0.84, 0.87, 0.91),
-      smoothstep(-0.06 - blur, 0.02 + blur, horizon));
-    light += vec3(0.59, 0.57, 0.55) * strip(horizon + 0.37, 0.14, 0.14 + blur);
-    light *= 1.0 - 0.76 * strip(band - 0.32, 0.09, 0.045 + blur);
-    light *= 1.0 - 0.72 * strip(horizon - 0.71, 0.12, 0.045 + blur);
-    light += vec3(1.0, 0.99, 0.97) * strip(band + 0.19, 0.085, 0.035 + blur);
-    light += vec3(0.9, 0.94, 1.0) * strip(band - 0.62, 0.05, 0.03 + blur);
-    light += vec3(0.9) * strip(horizon + 0.74, 0.035, 0.035 + blur);
-    return light;
-  }
+  vec3 studioLight(vec3 ray, float roughness) {
+    vec3 d = mat3(studioRotation) * ray;
+    vec2 p = mat2(.866, -.5, .5, .866) * vec2(-d.x, d.y);
+    float blur = 3.2 * roughness * roughness;
+    float variance = blur * blur + pow2(fwidth(p.x)) / 12.0;
 
-  void main() {
-    vec3 n = normalize(surfaceNormal);
-    vec3 v = normalize(eye);
-    bool face = local.z > -0.0001;
-    if (face) {
-      // A gently crowned surface bends the reflected light across the metal.
-      n = normalize(n + vec3(local.x * 0.085, local.y * 0.13, 0.0));
-    }
-    vec3 reflected = reflect(-v, n);
-    vec3 metal = studio(reflected, face ? 0.125 : 0.035);
-    if (face) {
-      vec2 uv = local.xy / vec2(2.0, halfHeight * 2.0) + 0.5;
-      float brush = fract(sin(dot(floor(uv * vec2(18., 830.)), vec2(12.9898, 78.233))) * 43758.5453);
-      metal = mix(vec3(0.66, 0.68, 0.71), metal, 0.72) + (brush - 0.5) * 0.04;
-      // Roll off bright reflections before they disappear into the white sheet.
-      vec3 peak = max(metal - 0.82, 0.0);
-      metal += peak / (1.0 + 5.0 * peak) - peak;
-      // Both surfaces use the same silver finish beneath their lettering.
-      metal = mix(metal, vec3(0.98), 0.42);
-      if (!preview) {
-        vec4 ink = texture2D(details, uv);
-        metal = mix(metal, ink.rgb, ink.a);
-      }
-    } else {
-      metal *= 0.78;
-    }
-    gl_FragColor = vec4(metal, 1.0);
+    float room = .055 + .26 * smoothstep(-.7, .85, d.y);
+    room += 2.8 * smoothstep(.75, .96, d.y);
+    room += 1.6 * softbox(d.y + .58, .038, variance);
+
+    float key = softbox(p.x + .32, .127, variance) * (1.25 + .95 * p.y);
+    float fill = softbox(p.x - .39, .098, variance) * (1.05 - .86 * p.y);
+    float lights = key + fill + .095;
+    lights *= 1. - .74 * smoothstep(.08, .39, p.y - .28 * p.x);
+    float strips = 3.1 * softbox(p.x - .155, .018, variance);
+    strips += 1.8 * softbox(p.x - .48, .012, variance);
+    strips += 2.4 * softbox(p.x + .54, .012, variance);
+    strips += 1.65 * softbox(p.x + .22, .015, variance);
+    strips += .85 * softbox(p.x + .082, .009, variance);
+    #ifdef PASS_FOIL
+      // The polished print catches narrow highlights while staying dark between them.
+      strips += 1.65 * softbox(p.x - .335, .012, variance);
+      strips += 1.55 * softbox(p.x + .365, .01, variance);
+      // Roll off the brightest reflections so the fine badge strokes stay legible.
+      lights = .36 * lights + 1.9 * strips / (1. + .24 * strips);
+    #else
+      lights += strips;
+    #endif
+    lights *= 1. - smoothstep(.48, .82, abs(p.y));
+    return 1.55 * (vec3(.92, .96, 1.) * room + lights * smoothstep(.1, .52, d.z));
   }
 `;
+
+function applyStudio(material: MeshPhysicalMaterial, rotation: Matrix4) {
+  material.dithering = true;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.studioRotation = { value: rotation };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\n${studio}`)
+      .replace("#include <lights_fragment_maps>", `
+        vec3 studioRay = reflect(-geometryViewDir, geometryNormal);
+        radiance += studioLight(studioRay, material.roughness);
+      `);
+  };
+}
+
+function passLettering(artwork: HTMLCanvasElement, halfHeight: number) {
+  // Extract the artwork's silhouette so the light alone supplies its color.
+  const mask = document.createElement("canvas");
+  mask.width = artwork.width;
+  mask.height = artwork.height;
+  const ctx = mask.getContext("2d")!;
+  const texture = new CanvasTexture(mask);
+  function refresh() {
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(artwork, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, mask.width, mask.height);
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, mask.width, mask.height);
+    texture.needsUpdate = true;
+  }
+  refresh();
+  const material = new MeshPhysicalMaterial({
+    color: 0x404348, metalness: 1, roughness: 0.053,
+    alphaMap: texture,
+    transparent: true, depthWrite: false,
+  });
+  material.defines = { ...material.defines, PASS_FOIL: 1 };
+  const mesh = new Mesh(new PlaneGeometry(2, 2 * halfHeight), material);
+  mesh.position.z = 0.0015;
+  return {
+    mesh,
+    refresh,
+    dispose() {
+      texture.dispose();
+      mesh.geometry.dispose();
+      material.dispose();
+    },
+  };
+}
 
 export function renderChromePass(canvas: HTMLCanvasElement, artwork: HTMLCanvasElement | null) {
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "low-power" });
   if (!context) return;
   const preview = !artwork;
-  const halfHeight = artwork ? artwork.height / artwork.width : 1 / 1.86;
-  const details = artwork ? new CanvasTexture(artwork) : null;
+  const halfHeight = artwork ? artwork.height / artwork.width : 1;
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9;
   const scene = new Scene();
-  const camera = new PerspectiveCamera(25, 1, 0.1, 10);
-  camera.position.z = preview ? 3.9 : 6.4;
-  const material = new ShaderMaterial({
-    uniforms: {
-      details: { value: details },
-      halfHeight: { value: halfHeight },
-      preview: { value: preview },
-    },
-    vertexShader: `
-      varying vec3 local;
-      varying vec3 eye;
-      varying vec3 surfaceNormal;
-      uniform bool preview;
-      uniform float halfHeight;
-      void main() {
-        local = position;
-        vec4 view = modelViewMatrix * vec4(position, 1.0);
-        eye = -view.xyz;
-        surfaceNormal = normalMatrix * normal;
-        // Keep the preview flush with its button while lighting follows the tilt.
-        gl_Position = preview
-          ? vec4(position.x, position.y / halfHeight, 0.0, 1.0)
-          : projectionMatrix * view;
-      }
-    `,
-    fragmentShader,
-  });
-  const surface = new Mesh(preview ? new PlaneGeometry(2, 2 * halfHeight) : cardGeometry(halfHeight), material);
+  const rotation = new Matrix4();
+  const angles = new Euler();
+  const camera = new PerspectiveCamera(34, 1, 0.1, 10);
+  camera.position.z = 4.2;
+  const face = new MeshPhysicalMaterial({ color: 0xb6b9bf, metalness: 1, roughness: 0.105 });
+  const rim = new MeshPhysicalMaterial({ color: 0xa2a5ab, metalness: 1, roughness: 0.055 });
+  const surface = preview
+    ? new Mesh(new PlaneGeometry(2, 2), face)
+    : new Mesh(cardGeometry(halfHeight), [face, rim]);
+  const lettering = artwork ? passLettering(artwork, halfHeight) : null;
+  applyStudio(face, rotation);
+  applyStudio(rim, rotation);
+  if (lettering) {
+    applyStudio(lettering.mesh.material, rotation);
+    surface.add(lettering.mesh);
+  }
   scene.add(surface);
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = new Vector2();
   const tilt = new Vector2();
+  const velocity = new Vector2();
   let frame = 0;
   let lastTime = 0;
   let phase = 0;
@@ -124,23 +152,30 @@ export function renderChromePass(canvas: HTMLCanvasElement, artwork: HTMLCanvasE
     const dt = Math.min(0.05, (time - lastTime) / 1000);
     lastTime = time;
     if (!reduced.matches) phase += dt * 0.85;
-    tilt.lerp(pointer, 1 - Math.exp(-dt * 9));
-    surface.rotation.set(
-      -0.045 + 0.095 * Math.sin(phase * 1.3) + tilt.y * 0.22,
-      0.14 * Math.cos(phase) + tilt.x * 0.32,
-      (preview ? 0.098 : 0.048) + 0.022 * Math.sin(phase),
-    );
-    surface.position.y = 0.02 + 0.025 * Math.sin(phase);
+    velocity.addScaledVector(pointer, 190 * dt).addScaledVector(tilt, -190 * dt);
+    velocity.multiplyScalar(Math.exp(-18 * dt));
+    tilt.addScaledVector(velocity, dt);
+    const pitch = -0.045 + 0.085 * Math.sin(phase * 1.3) + tilt.y * 0.22;
+    const yaw = 0.14 * Math.cos(phase) + tilt.x * 0.32;
+    if (preview) {
+      // Move only the reflected studio on the flat overview button.
+      rotation.makeRotationFromEuler(angles.set(pitch, yaw, 0));
+    } else {
+      surface.rotation.set(pitch, yaw, 0.048 + 0.022 * Math.sin(phase));
+      surface.position.y = 0.02 + 0.025 * Math.sin(phase);
+    }
     renderer.render(scene, camera);
     if (!reduced.matches) frame = requestAnimationFrame(draw);
   }
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height || context?.isContextLost()) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const dpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(preview ? Math.min(dpr, 2) : Math.min(3, Math.max(2, dpr)));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const visibleHeight = 2.55 * Math.max(halfHeight, 1 / camera.aspect);
+    if (preview) surface.scale.x = camera.aspect;
+    const visibleHeight = preview ? 2 : 2.55 * Math.max(halfHeight, 1 / camera.aspect);
     camera.fov = 2 * Math.atan(visibleHeight / (2 * camera.position.z)) * 180 / Math.PI;
     camera.updateProjectionMatrix();
     cancelAnimationFrame(frame);
@@ -149,6 +184,7 @@ export function renderChromePass(canvas: HTMLCanvasElement, artwork: HTMLCanvasE
   }
   function point(event: PointerEvent) {
     if (reduced.matches) return;
+    if (!preview && event.type === "pointerdown") canvas.setPointerCapture(event.pointerId);
     const rect = canvas.getBoundingClientRect();
     pointer.set(
       (event.clientX - rect.left) / rect.width * 2 - 1,
@@ -169,6 +205,7 @@ export function renderChromePass(canvas: HTMLCanvasElement, artwork: HTMLCanvasE
   const target = preview ? canvas.parentElement ?? canvas : canvas;
   target.addEventListener("pointerdown", point);
   target.addEventListener("pointermove", point);
+  target.addEventListener("lostpointercapture", reset);
   target.addEventListener("pointerleave", reset);
   target.addEventListener("pointercancel", reset);
   function dispose() {
@@ -179,18 +216,20 @@ export function renderChromePass(canvas: HTMLCanvasElement, artwork: HTMLCanvasE
     canvas.removeEventListener("webglcontextrestored", resize);
     target.removeEventListener("pointerdown", point);
     target.removeEventListener("pointermove", point);
+    target.removeEventListener("lostpointercapture", reset);
     target.removeEventListener("pointerleave", reset);
     target.removeEventListener("pointercancel", reset);
     delete canvas.dataset.ready;
     surface.geometry.dispose();
-    material.dispose();
-    details?.dispose();
+    face.dispose();
+    rim.dispose();
+    lettering?.dispose();
     renderer.dispose();
   }
   return {
     dispose,
     refreshArtwork() {
-      if (details) details.needsUpdate = true;
+      lettering?.refresh();
       if (reduced.matches) renderer.render(scene, camera);
     },
   };

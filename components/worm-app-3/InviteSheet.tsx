@@ -5,7 +5,7 @@ import { SheetBackIcon, SheetPager } from "@/components/playground/projects/api/
 import { ProfileListSheet } from "./ProfileFollowSheet";
 import InviteContacts from "./InviteContacts";
 import InviteReferrals, { invitedCount, predictionsPerInvite } from "./InviteReferrals";
-import { drawPassArtwork } from "./passArtwork";
+import { drawPassArtwork, passTitleFont } from "./passArtwork";
 import ShareIcon from "./ShareIcon";
 import ScratchCover from "./ScratchCover";
 import styles from "./InviteSheet.module.css";
@@ -268,12 +268,18 @@ function ChromeSurface({ username }: { username?: string }) {
     if (print && username !== undefined) {
       drawPassArtwork(print, username);
       const logo = new window.Image();
-      logo.onload = () => {
+      const redraw = () => {
         if (!active) return;
-        drawPassArtwork(print, username, logo);
+        drawPassArtwork(print, username, logo.naturalWidth ? logo : undefined);
         renderer?.refreshArtwork();
       };
+      logo.onload = redraw;
       logo.src = "/worm/waitlist-wordmark.png";
+      if (!document.fonts.check(passTitleFont)) {
+        void document.fonts.load(passTitleFont).then(redraw).catch(() => {
+          // Keep the fallback title if the local font fails to load.
+        });
+      }
     }
     import("./chromePass").then(({ renderChromePass }) => {
       if (active) renderer = renderChromePass(surface, print);
