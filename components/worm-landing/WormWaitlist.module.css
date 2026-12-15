@@ -340,6 +340,11 @@
   order: -1;
 }
 
+.inlineInvite {
+  grid-column: 1 / -1;
+  margin-bottom: 1.25rem;
+}
+
 @media (width < 768px) {
   .inlineTitle {
     font-size: clamp(54px, 17vw, 88px);
@@ -391,6 +396,11 @@
     --standalone-crate-scale: 1.05;
     grid-area: 1 / 2;
     order: 0;
+  }
+
+  .inlineInvite ~ .inlineTitle,
+  .inlineInvite ~ .inlineCube {
+    grid-row: 2;
   }
 }
 

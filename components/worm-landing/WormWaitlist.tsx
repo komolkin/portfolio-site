@@ -19,12 +19,14 @@ import styles from "./WormWaitlist.module.css";
 const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
 const LAYOUT_REVEAL_HEIGHT = 112;
+const SHOW_WAITLIST_HEADER = false;
 
 const LAYOUT_OPTIONS = [
-  "market-preview",
   "inline-box",
+  "market-preview",
   "chrome-box",
   "parachute",
+  "inline-invite",
 ] as const;
 
 type WaitlistLayout = (typeof LAYOUT_OPTIONS)[number];
@@ -169,7 +171,9 @@ export function WormWaitlist() {
   const [layout, setLayout] = useState<WaitlistLayout>(LAYOUT_OPTIONS[0]);
   const [playInlineEntrance, setPlayInlineEntrance] = useState(true);
   const showMarketPreview = layout === "market-preview";
-  const showInlineBox = layout === "inline-box";
+  const showHeader = SHOW_WAITLIST_HEADER && !showMarketPreview;
+  const showInvite = layout === "inline-invite";
+  const showInlineBox = layout === "inline-box" || showInvite;
   const showStackedBox = layout === "chrome-box";
   const activeLayoutIndex = LAYOUT_OPTIONS.indexOf(layout);
   const mainSpacing = done ? "pb-16" : showInlineBox ? styles.inlineMain : showStackedBox ? styles.chromeHero : "pb-16";
@@ -227,12 +231,15 @@ export function WormWaitlist() {
       <div
         role="radiogroup"
         aria-label="Waitlist layout"
-        className={`z-50 grid grid-cols-4 whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
+        className={`z-50 grid auto-cols-fr grid-flow-col whitespace-nowrap rounded-full border border-black/10 bg-white/90 p-1 text-center text-[12px] font-medium shadow-sm backdrop-blur ${styles.layoutSwitcher}`}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ transform: `translateX(${activeLayoutIndex * 100}%)` }}
+          className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-[#141416] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{
+            width: `calc((100% - 0.5rem) / ${LAYOUT_OPTIONS.length})`,
+            transform: `translateX(${activeLayoutIndex * 100}%)`,
+          }}
         />
         {LAYOUT_OPTIONS.map((value, index) => (
           <label key={value} className="relative cursor-pointer">
@@ -254,7 +261,7 @@ export function WormWaitlist() {
         ))}
       </div>
       <div className="relative z-10 h-full overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]">
-        {showMarketPreview ? null : (
+        {showHeader && (
           <WormWaitlistHeader
             logo={(
               <span className={styles.headerWordmark}>
@@ -269,7 +276,7 @@ export function WormWaitlist() {
           />
         )}
 
-        <main className={`relative flex flex-col items-center justify-center px-5 text-center sm:px-8 ${showMarketPreview ? "min-h-[100svh] py-12" : `min-h-[calc(100svh-5rem)] pt-8 ${mainSpacing}`}`}>
+        <main className={`relative flex flex-col items-center justify-center px-5 text-center sm:px-8 ${showHeader ? "min-h-[calc(100svh-5rem)]" : "min-h-[100svh]"} ${showMarketPreview ? "py-12" : `pt-8 ${mainSpacing}`}`}>
           <div className={`mx-auto w-full ${styles.heroEntrance} ${showMarketPreview || (showInlineBox && !done) ? "" : "max-w-[760px]"}`}>
             <AnimatePresence mode="wait" initial={false}>
               {showMarketPreview ? (
@@ -289,6 +296,21 @@ export function WormWaitlist() {
                 >
                   {showInlineBox ? (
                     <div className={styles.inlineHero}>
+                      {showInvite && (
+                        <div className={styles.inlineInvite}>
+                          <Image
+                            src="/worm-app-3/stories/1.webp"
+                            alt=""
+                            width={80}
+                            height={80}
+                            unoptimized
+                            className="mx-auto size-16 rounded-full bg-[#efefef] object-cover sm:size-20"
+                          />
+                          <p className="mt-3 text-[clamp(18px,1.8vw,28px)] font-medium leading-tight tracking-[-0.025em] text-black/55">
+                            <span className="text-black">Nass</span> invited you to
+                          </p>
+                        </div>
+                      )}
                       <h1 className={`font-medium leading-[0.98] tracking-[-0.045em] text-black ${styles.inlineTitle}`}>
                         <span>Social</span>{" "}<span><span>prediction</span></span>
                       </h1>

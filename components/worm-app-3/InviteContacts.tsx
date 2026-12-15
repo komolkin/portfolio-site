@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import styles from "./InviteSheet.module.css";
 
 // Prototype contacts use fictional numbers in the 555-01xx range.
 const contacts = [
@@ -38,10 +39,7 @@ export default function InviteContacts({ message }: { message: string }) {
   }
 
   return (
-    <div
-      className="flex flex-col"
-      style={{ height: "calc(var(--worm-device-height, 100dvh) * 0.9 - 76px - max(20px, env(safe-area-inset-bottom)))" }}
-    >
+    <div className={styles.listView}>
       <label data-sheet-no-drag className="mb-3 flex h-11 shrink-0 items-center gap-2.5 rounded-2xl bg-black/[0.04] px-3.5 focus-within:ring-2 focus-within:ring-black/15">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="size-[18px] shrink-0 text-black/40">
           <circle cx="10.5" cy="10.5" r="7.5" />

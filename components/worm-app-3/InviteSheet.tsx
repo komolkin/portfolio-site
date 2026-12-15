@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SheetBackIcon, SheetPager } from "@/components/playground/projects/api/ui";
 import { ProfileListSheet } from "./ProfileFollowSheet";
 import InviteContacts from "./InviteContacts";
+import InviteReferrals, { invitedCount, predictionsPerInvite } from "./InviteReferrals";
 import { drawPassArtwork } from "./passArtwork";
 import ShareIcon from "./ShareIcon";
 import ScratchCover from "./ScratchCover";
@@ -14,8 +14,10 @@ const inviteBase = "app.worm.wtf/in";
 const invitePath = `${inviteBase}/2G4-GH5`;
 const inviteUrl = `https://${invitePath}`;
 const inviteText = "Come make a prediction with me on Worm.";
+const totalPasses = 5;
+const availablePasses = totalPasses;
 const copiedMessage = "Invite link copied.";
-const viewTitles = { invite: "Invite friends", pass: "Worm Pass", contacts: "Invite Contacts" };
+const viewTitles = { invite: "Invite friends", pass: "Worm Pass", contacts: "Invite Contacts", referrals: "Referrals" };
 type InviteView = keyof typeof viewTitles;
 
 export default function InviteSheet({ open, username, onClose }: { open: boolean; username: string; onClose: () => void }) {
@@ -23,14 +25,16 @@ export default function InviteSheet({ open, username, onClose }: { open: boolean
   const backButton = useRef<HTMLButtonElement>(null);
   const passButton = useRef<HTMLButtonElement>(null);
   const contactsButton = useRef<HTMLButtonElement>(null);
+  const invitedButton = useRef<HTMLButtonElement>(null);
+  const isList = screen === "contacts" || screen === "referrals";
   const view = useRef<HTMLDivElement>(null);
   const previousView = useRef<InviteView>("invite");
 
   useLayoutEffect(() => {
     if (open && previousView.current !== screen) {
       view.current?.scrollIntoView({ block: "start" });
-      const trigger = previousView.current === "contacts" ? contactsButton : passButton;
-      const target = screen === "invite" ? trigger : backButton;
+      const triggers = { contacts: contactsButton, referrals: invitedButton, pass: passButton, invite: backButton };
+      const target = screen === "invite" ? triggers[previousView.current] : backButton;
       target.current?.focus({ preventScroll: true });
       if (screen === "invite") target.current?.scrollIntoView({ block: "nearest" });
     }
@@ -59,23 +63,27 @@ export default function InviteSheet({ open, username, onClose }: { open: boolean
           >
             <SheetBackIcon className="size-4" />
           </button>
-          <h2
-            aria-hidden={screen !== "contacts"}
-            className="pointer-events-none absolute inset-x-16 top-5 flex h-10 items-center justify-center text-[17px] font-semibold aria-[hidden=true]:opacity-0 motion-safe:transition-opacity"
-          >
-            {viewTitles.contacts}
-          </h2>
+          {(["contacts", "referrals"] as const).map((list) => (
+            <h2
+              key={list}
+              aria-hidden={screen !== list}
+              className="pointer-events-none absolute inset-x-16 top-5 flex h-10 items-center justify-center text-[17px] font-semibold aria-[hidden=true]:opacity-0 motion-safe:transition-opacity"
+            >
+              {viewTitles[list]}
+            </h2>
+          ))}
         </>
       )}
     >
       <div ref={view} className="-mx-5">
-        <SheetPager step={screen} direction={screen === "invite" ? -1 : 1}>
-          <div className={screen === "contacts" ? "px-5 pt-[42px]" : "px-5"}>
+        <SheetPager step={screen} direction={screen === "invite" ? -1 : 1} quick>
+          <div className={isList ? "px-5 pt-[42px]" : "px-5"}>
             {screen === "invite" && (
-              <InviteOverview passButton={passButton} contactsButton={contactsButton} onNavigate={setScreen} />
+              <InviteOverview passButton={passButton} contactsButton={contactsButton} invitedButton={invitedButton} onNavigate={setScreen} />
             )}
             {screen === "pass" && <WormPass username={username} />}
             {screen === "contacts" && <InviteContacts message={`${inviteText} ${inviteUrl}`} />}
+            {screen === "referrals" && <InviteReferrals />}
           </div>
         </SheetPager>
       </div>
@@ -92,9 +100,10 @@ function CopyIcon() {
   );
 }
 
-function InviteOverview({ passButton, contactsButton, onNavigate }: {
+function InviteOverview({ passButton, contactsButton, invitedButton, onNavigate }: {
   passButton: React.RefObject<HTMLButtonElement>;
   contactsButton: React.RefObject<HTMLButtonElement>;
+  invitedButton: React.RefObject<HTMLButtonElement>;
   onNavigate: (screen: InviteView) => void;
 }) {
   const linkInput = useRef<HTMLInputElement>(null);
@@ -122,28 +131,26 @@ function InviteOverview({ passButton, contactsButton, onNavigate }: {
     <>
       <div className="px-1 pb-3 pt-5 text-center">
         <h2 className="text-balance text-[clamp(23px,7cqw,30px)] font-semibold leading-[1.15] tracking-tight">
-          <span className="block">Invite a <span aria-hidden="true">✉️</span> friend,</span>{" "}
-          <span className="block">
-            you both get $5{" "}
-            <Image src="/worm-app-3/categories/cash.png" alt="" width={38} height={31} className="inline-block align-middle" />
-          </span>
+          Invite a friend, you both get <span className="whitespace-nowrap">{predictionsPerInvite} predictions</span>
         </h2>
-        <p className="mt-3 text-pretty text-[15px] leading-snug text-black/55">
-          Your friend just adds $10 and trades within 14 days. Easy money.
-        </p>
       </div>
 
       <div className="mt-4 space-y-3">
-        <dl aria-label="Referral stats" className="grid grid-cols-2 gap-3">
+        <div role="group" aria-label="Invite stats" className="grid grid-cols-2 gap-3">
+          <button
+            ref={invitedButton}
+            type="button"
+            onClick={() => onNavigate("referrals")}
+            className="rounded-[20px] bg-black/[0.04] px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black motion-safe:transition-transform motion-safe:active:scale-[0.98]"
+          >
+            <span className="block text-sm font-medium text-black/55">Invited</span>
+            <span className="mt-1 block text-[28px] font-semibold leading-none tracking-tight tabular-nums">{invitedCount}</span>
+          </button>
           <div className="rounded-[20px] bg-black/[0.04] px-4 py-3">
-            <dt className="text-sm font-medium text-black/55">Total earned</dt>
-            <dd className="mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums">$685</dd>
+            <div className="text-sm font-medium text-black/55">Predictions</div>
+            <div className="mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{invitedCount * predictionsPerInvite}</div>
           </div>
-          <div className="rounded-[20px] bg-black/[0.04] px-4 py-3">
-            <dt className="text-sm font-medium text-black/55">Referrals</dt>
-            <dd className="mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums">5</dd>
-          </div>
-        </dl>
+        </div>
 
         <button
           ref={passButton}
@@ -157,7 +164,7 @@ function InviteOverview({ passButton, contactsButton, onNavigate }: {
           <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span id="worm-invite-passes" className="text-base font-semibold">Worm Passes</span>
             <span id="worm-pass-availability" className="flex items-center gap-1 text-sm font-medium text-[#23252b]">
-              1 available
+              {availablePasses} available
               <SheetBackIcon className="size-3 rotate-180" />
             </span>
           </span>
@@ -338,7 +345,7 @@ function WormPass({ username }: { username: string }) {
         {!revealed && <ScratchCover onReveal={() => setRevealed(true)} />}
       </div>
       <p role="status" className="mt-2 text-sm leading-5 text-black/55">
-        {feedback || "1 pass available · Single use"}
+        {feedback || `${availablePasses}/${totalPasses} passes available`}
       </p>
       <div
         role="group"

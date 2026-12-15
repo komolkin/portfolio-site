@@ -1,3 +1,9 @@
+.listView {
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--worm-device-height, 100dvh) * 0.9 - 76px - max(20px, env(safe-area-inset-bottom)));
+}
+
 .passes,
 .cardPrint {
   background: linear-gradient(118deg, #959aa4, #fafafa 20%, #8e939d 45%, #e8ebee 73%, #bfc1c4);

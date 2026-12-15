@@ -685,22 +685,39 @@ export function SheetPager({
   step,
   direction,
   fill = false,
+  quick = false,
   children,
 }: {
   step: string;
   direction: 1 | -1;
   fill?: boolean;
+  quick?: boolean;
   children: ReactNode;
 }) {
   const reduceMotion = useReducedMotion();
-  const duration = reduceMotion ? 0 : fill ? 0.4 : 0.42;
+  const duration = reduceMotion ? 0 : quick ? 0.28 : fill ? 0.4 : 0.42;
   const transition = {
     duration,
     ease: SHEET_STEP_EASE,
-    opacity: { duration: reduceMotion ? 0 : duration * 0.85 },
+    opacity: quick
+      ? { delay: duration * 0.25, duration: duration * 0.6, ease: "easeOut" as const }
+      : { duration: duration * 0.85 },
   };
   const enterX = fill ? 22 : 16;
   const exitX = fill ? 16 : 12;
+  // popLayout positions the outgoing page immediately, so only its slide and fade need animating.
+  const exitProps = quick
+    ? {
+        pointerEvents: "none" as const,
+        transition: { duration: duration * 0.35, ease: "easeOut" as const },
+      }
+    : {
+        position: "absolute" as const,
+        top: 0,
+        left: 0,
+        width: "100%",
+        ...(fill ? { height: "100%", pointerEvents: "none" as const } : {}),
+      };
   const pageRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);
 
@@ -721,7 +738,7 @@ export function SheetPager({
   }, [step, fill]);
 
   const page = (
-    <AnimatePresence mode="sync" initial={false} custom={direction}>
+    <AnimatePresence mode={quick ? "popLayout" : "sync"} initial={false} custom={direction}>
       <motion.div
         key={step}
         ref={fill ? undefined : pageRef}
@@ -737,20 +754,12 @@ export function SheetPager({
           center: {
             x: 0,
             opacity: 1,
+            ...(quick ? { pointerEvents: "auto" as const } : {}),
           },
           exit: (dir: 1 | -1) => ({
             x: dir * -exitX,
             opacity: 0,
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            ...(fill
-              ? {
-                  height: "100%",
-                  pointerEvents: "none" as const,
-                }
-              : {}),
+            ...exitProps,
           }),
         }}
         transition={transition}
