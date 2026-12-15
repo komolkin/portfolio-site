@@ -288,8 +288,8 @@ export default function ProfileTab({
               <div className="pointer-events-auto flex items-center gap-2">
                 <button type="button" aria-haspopup="dialog" onClick={() => setInviteOpen(true)} className="flex h-[42px] items-center gap-1.5 rounded-[15px] bg-black/[0.06] pl-3.5 pr-4 text-[15px] font-semibold transition-transform active:scale-95">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
-                    <circle cx="9" cy="7.5" r="3.75" />
-                    <path d="M2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5M18.5 8v6m-3-3h6" />
+                    <path d="M13 3.5 3.6 6a2 2 0 0 0-1.4 2.45l2.85 10.6a2 2 0 0 0 2.45 1.4l2.75-.74" />
+                    <rect x="8.5" y="4.25" width="12" height="16" rx="2.25" transform="rotate(15 14.5 12.25)" />
                   </svg>
                   Invite
                 </button>

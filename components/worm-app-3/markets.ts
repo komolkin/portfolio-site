@@ -7,6 +7,8 @@ const DARIO_AMODEI_PHOTO = "/worm-app-3/bg/dario-amodei.webp?v=2";
 // Press Service of the President of the Republic of Azerbaijan, CC BY 4.0, converted to WebP.
 // https://commons.wikimedia.org/wiki/File:Xi_Jinping_in_July_2024.jpg
 const XI_JINPING_PHOTO = "/worm-app-3/bg/xi-jinping-2024.webp";
+// Federal Reserve, public domain. https://commons.wikimedia.org/wiki/File:Official_portrait_of_Kevin_M._Warsh.jpg
+const KEVIN_WARSH_PHOTO = "/worm-app-3/portraits/kevin-warsh.jpg";
 
 export type Market = {
   id: string;
@@ -26,6 +28,7 @@ export type Market = {
   breakingNews?: {
     image: string;
   };
+  pinnedInTrending?: boolean;
   affirmativeLabel?: string;
   outcomePortrait?: string;
   parentMarketId?: string;
@@ -57,6 +60,28 @@ export const MARKETS: readonly Market[] = [
       time: "Dec 2, 2026",
       url: "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
     }],
+  },
+  {
+    id: "fed-decision-january",
+    pinnedInTrending: true,
+    category: "Kevin Warsh",
+    topic: "politics",
+    question: "Fed Decision in January?",
+    thumb: KEVIN_WARSH_PHOTO,
+    backdrop: KEVIN_WARSH_PHOTO,
+    affirmativeLabel: "25 bps increase",
+    outcomePortrait: KEVIN_WARSH_PHOTO,
+    yesPercent: 80,
+    alternatives: [
+      { id: "unchanged", label: "No change", percent: 19, portrait: KEVIN_WARSH_PHOTO },
+      { id: "increase-50-plus", label: "50+ bps increase", percent: 1, portrait: KEVIN_WARSH_PHOTO },
+      { id: "decrease-50-plus", label: "50+ bps decrease", percent: 1, portrait: KEVIN_WARSH_PHOTO },
+      { id: "decrease-25", label: "25 bps decrease", percent: 1, portrait: KEVIN_WARSH_PHOTO },
+      { id: "other-increase", label: "Other increase", percent: 1, portrait: KEVIN_WARSH_PHOTO },
+      { id: "other-decrease", label: "Other decrease", percent: 1, portrait: KEVIN_WARSH_PHOTO },
+      { id: "no-decision", label: "No decision", percent: 1, portrait: KEVIN_WARSH_PHOTO },
+    ],
+    rules: "Compare the upper end of the federal funds target range immediately before and after the January 2027 FOMC decision. A change of less than 50 basis points other than 25 counts as Other increase or Other decrease. No decision wins if the Fed announces no rate decision in January.",
   },
   {
     id: "coventry-ipswich",

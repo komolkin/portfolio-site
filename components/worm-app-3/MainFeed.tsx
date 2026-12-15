@@ -74,6 +74,7 @@ import { cashOutSound } from "./tradeSounds";
 import type { WormAppIcon } from "./appIcons";
 import MarketScreen, {
   MARKET_SHEET_HEIGHT,
+  MarketOptionRow,
   type MarketScreenMarket,
   type MarketScreenOption,
   type MarketScreenPick,
@@ -191,18 +192,22 @@ const FEED_CATEGORIES: FeedCategory[] = [
   },
 ];
 
-function toMarketScreenData(market: Market): {
-  market: MarketScreenMarket;
-  pick: MarketScreenPick;
-} {
-  const results = MATCH_RESULT_MARKETS[market.id];
-  const eventOptions = EVENT_OUTCOME_MARKETS[market.id]?.map((contract) => ({
+function eventOption(contract: Market): MarketScreenOption {
+  return {
     id: `${contract.id}-Yes`,
     label: contract.affirmativeLabel ?? "Yes",
     portrait: contract.outcomePortrait,
     percent: contract.yesPercent,
     color: MARKET_COLORS.gain.accent,
-  }));
+  };
+}
+
+function toMarketScreenData(market: Market): {
+  market: MarketScreenMarket;
+  pick: MarketScreenPick;
+} {
+  const results = MATCH_RESULT_MARKETS[market.id];
+  const eventOptions = EVENT_OUTCOME_MARKETS[market.id]?.map(eventOption);
   const yesOption = {
     id: `${market.id}-Yes`,
     label: "Yes",
@@ -804,6 +809,19 @@ export function MarketCard({
 }) {
   const { market: rightMarket, outcome: rightOutcome } = resolveFeedOutcome(market, "No");
   const rightPercent = rightOutcome === "Yes" ? rightMarket.yesPercent : 100 - market.yesPercent;
+  const leftLabel = market.match?.home.shortName ?? market.affirmativeLabel ?? "Yes";
+  const rightLabel = market.match?.away.shortName ?? rightMarket.affirmativeLabel ?? "No";
+  const stackOdds = market.alternatives?.length && Math.max(leftLabel.length, rightLabel.length) > 10;
+
+  function actionLabel(label: string, percent: number) {
+    if (!stackOdds) return `${label} ${percent}%`;
+    return (
+      <span className="flex flex-col items-center gap-0.5 leading-tight">
+        <span className="text-[14px]">{label}</span>
+        <span className="tabular-nums">{percent}%</span>
+      </span>
+    );
+  }
   const activity = market.social;
   const featuredPredictor = activity && PUBLIC_PROFILES.find(({ name }) => name === activity.name);
   const [dragAmount, setDragAmount] = useState(0);
@@ -1117,7 +1135,25 @@ export function MarketCard({
                 className="mt-0"
               />
             </motion.div>
-          )) : (
+          )) : !chrome && market.alternatives?.length ? (
+            <div key="event-actions" className="relative z-[2] mt-6 flex flex-col gap-2">
+              {[market, rightMarket].map((contract, index) => {
+                const side = index === 0 ? "Yes" : "No";
+                const selected = index === 0 ? yesInCombo : noInCombo;
+                const accent = index === 0 ? MARKET_COLORS.gain.accent : MARKET_COLORS.loss.accent;
+                return (
+                  <MarketOptionRow
+                    key={contract.id}
+                    option={eventOption(contract)}
+                    compact
+                    activeColor={selected || dragOutcome === side ? accent : undefined}
+                    muted={dragOutcome !== null && dragOutcome !== side}
+                    onClick={() => onOutcomeClick(side)}
+                  />
+                );
+              })}
+            </div>
+          ) : (
             <motion.div
               key="trade-actions"
               initial={{ opacity: 0, y: 8 }}
@@ -1156,7 +1192,7 @@ export function MarketCard({
                       : undefined
                   }
                 >
-                  {`${market.match?.home.shortName ?? market.affirmativeLabel ?? "Yes"} ${market.yesPercent}%`}
+                  {actionLabel(leftLabel, market.yesPercent)}
                 </button>
                 <button
                   type="button"
@@ -1179,7 +1215,7 @@ export function MarketCard({
                       : undefined
                   }
                 >
-                  {`${market.match?.away.shortName ?? rightMarket.affirmativeLabel ?? "No"} ${rightPercent}%`}
+                  {actionLabel(rightLabel, rightPercent)}
                 </button>
               </div>
             </motion.div>
@@ -2612,13 +2648,16 @@ export default function MainFeed({
   const visibleMarkets = useMemo(() => {
     if (activeCategory !== "trending") return MARKETS.filter((market) => market.topic === activeCategory);
 
+    const pinned: Market[] = [];
     const preferred: Market[] = [];
     const remaining: Market[] = [];
     for (const market of MARKETS) {
       if (market === BREAKING_MARKET) continue;
-      (matchesInterests(market, interests) ? preferred : remaining).push(market);
+      if (market.pinnedInTrending) pinned.push(market);
+      else (matchesInterests(market, interests) ? preferred : remaining).push(market);
     }
-    return BREAKING_MARKET ? [BREAKING_MARKET, ...preferred, ...remaining] : [...preferred, ...remaining];
+    if (BREAKING_MARKET) pinned.unshift(BREAKING_MARKET);
+    return [...pinned, ...preferred, ...remaining];
   }, [activeCategory, interests]);
   const query = searchQuery.trim().toLowerCase();
   const searchResults = useMemo(() => {

@@ -207,14 +207,18 @@ function Overlay({ label, kind, close, children }: { label: string; kind: "searc
     element?.showModal();
     return () => element?.close();
   }, []);
+  function dismiss() {
+    dialog.current?.close();
+    close();
+  }
   return <dialog ref={dialog} aria-label={label} className={`${styles.dialog} ${styles[kind]}`}
-    onCancel={(event) => { event.preventDefault(); close(); }}
+    onCancel={(event) => { event.preventDefault(); dismiss(); }}
     onClick={(event) => {
       if (event.target !== event.currentTarget) return;
       const { x, y, width, height } = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < x || event.clientX > x + width || event.clientY < y || event.clientY > y + height) close();
+      if (event.clientX < x || event.clientX > x + width || event.clientY < y || event.clientY > y + height) dismiss();
     }}>
-    <button className={styles.dialogClose} type="button" aria-label="Close" onClick={close}><Icon name="close" /></button>
+    <button className={styles.dialogClose} type="button" aria-label="Close" onClick={dismiss}><Icon name="close" /></button>
     {children}
   </dialog>;
 }

@@ -15,7 +15,7 @@ export const CATEGORY_TRANSITION = { duration: 0.34, ease: [0.22, 1, 0.36, 1] } 
 export function marketBrowseCategory(market: Market): BrowseCategory | undefined {
   if (market.category === "CS2") return "esports";
   if (market.category === "Weather") return "weather";
-  if (market.topic === "crypto" || market.id === "fed-cut" || market.id === "openai-ipo") {
+  if (market.topic === "crypto" || market.id === "fed-cut" || market.id === "fed-decision-january" || market.id === "openai-ipo") {
     return "finance";
   }
   if (market.topic === "sports") {

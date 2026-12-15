@@ -56,7 +56,7 @@ const relatedCategories: Partial<Record<Interest, readonly string[]>> = {
 const relatedMarkets: Partial<Record<Interest, readonly string[]>> = {
   ai: ["nvidia-ceo", "openai-ipo", "scotus-ai"],
   business: ["openai-ipo", "nvidia-ceo", "box-office-billion"],
-  finance: ["fed-cut", "openai-ipo"],
+  finance: ["fed-cut", "fed-decision-january", "openai-ipo"],
 };
 
 export function matchesInterests(

@@ -583,6 +583,40 @@ function Emblem({
   );
 }
 
+const INITIAL_OPTION_COUNT = 2;
+
+export function MarketOptionRow({ option, compact, disabled, activeColor, muted, onClick, ariaLabel }: {
+  option: MarketScreenOption;
+  compact?: boolean;
+  ariaLabel?: string;
+  disabled?: boolean;
+  activeColor?: string;
+  muted?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={onClick}
+      style={{ backgroundColor: activeColor }}
+      className={`${MARKET_LIGHT_ACTION} flex min-h-[52px] w-full origin-center items-center justify-between rounded-[18px] py-2 text-left font-semibold transition-[transform,box-shadow,opacity] duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40 ${compact ? "gap-2 px-3 text-[15px]" : "gap-3 px-4 text-[16px]"} ${muted ? "opacity-40" : ""}`}
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        {option.portrait ? (
+          <Image src={option.portrait} alt="" width={32} height={32} className={`shrink-0 rounded-full object-cover ${compact ? "size-7" : "size-8"}`} />
+        ) : option.logo || option.mark ? (
+          <Emblem logo={option.logo} mark={option.mark} label={option.label} size={24} />
+        ) : null}
+        <span className={compact ? "leading-tight" : "truncate"}>{option.label}</span>
+      </span>
+      <span className="shrink-0 tabular-nums">{option.percent}%</span>
+    </button>
+  );
+}
+
 function formatCountdown(totalSeconds: number) {
   const s = Math.max(0, totalSeconds);
   const h = Math.floor(s / 3600);
@@ -740,6 +774,9 @@ export default function MarketScreen({
 }) {
   const [tab, setTab] = useState<(typeof marketTabs)[number][0]>("context");
   const tabsId = useId();
+  const [optionsExpanded, setOptionsExpanded] = useState(false);
+  const extraOptionCount = pick.options.length > 4 ? pick.options.length - INITIAL_OPTION_COUNT : 0;
+  const visibleOptions = extraOptionCount && !optionsExpanded ? pick.options.slice(0, INITIAL_OPTION_COUNT) : pick.options;
   const [sheetPage, setSheetPage] = useState<"main" | "context">("main");
   const [shareOpen, setShareOpen] = useState(false);
   const [shareEntered, setShareEntered] = useState(false);
@@ -757,6 +794,11 @@ export default function MarketScreen({
   const sharePageTransition = reducedMotion ? SHEET_INSTANT_TRANSITION : shareTransition;
   const sheetDraggingRef = useRef(false);
   const touchStartYRef = useRef(0);
+
+  function toggleOptions() {
+    setOptionsExpanded(!optionsExpanded);
+    scrollRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
+  }
 
   useLayoutEffect(() => {
     if (shareOpen && marketContentRef.current) marketContentRef.current.inert = true;
@@ -959,6 +1001,7 @@ export default function MarketScreen({
 
   useEffect(() => {
     setSheetPage("main");
+    setOptionsExpanded(false);
     setShareOpen(false);
   }, [pick.id]);
 
@@ -1279,8 +1322,8 @@ export default function MarketScreen({
             </div>
           </div>
         ) : (
-          <div className="mt-1 text-center">
-            {pick.background ? (
+          <div className={optionsExpanded ? "-mt-6 text-center" : "mt-1 text-center"}>
+            {pick.background && !optionsExpanded ? (
               <div className="mx-auto relative mb-4 size-[88px] overflow-hidden rounded-[12px]">
                 <Image
                   src={pick.background}
@@ -1296,7 +1339,7 @@ export default function MarketScreen({
             <p className="text-[14px] font-medium text-black/45">
               {market.title}
             </p>
-            <p className="mt-0.5 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-black">
+            <p className={`font-semibold leading-[1.15] tracking-[-0.02em] text-black ${optionsExpanded ? "mt-4 text-[24px]" : "mt-0.5 text-[28px]"}`}>
               {pick.title}
             </p>
             {pick.match && (
@@ -1396,34 +1439,29 @@ export default function MarketScreen({
             ))}
           </div>
         ) : (
-          <div className="mt-6 flex flex-col gap-2">
-            {pick.options.map((option) => (
-              <button
+          <div className={`flex flex-col ${optionsExpanded ? "mt-4 gap-1.5" : "mt-6 gap-2"}`}>
+            {visibleOptions.map((option) => (
+              <MarketOptionRow
                 key={option.id}
-                type="button"
-                aria-label={pick.match ? undefined : `Trade ${option.label} · ${option.percent}%`}
+                option={option}
+                ariaLabel={pick.match ? undefined : `Trade ${option.label} · ${option.percent}%`}
                 disabled={Boolean(pick.match && hasBinaryNoPosition && option.id === `${pick.id}-Yes`)}
                 onClick={() => onTrade?.(option)}
-                className={`${MARKET_LIGHT_ACTION} flex min-h-[52px] w-full origin-center items-center justify-between gap-3 rounded-[18px] px-4 py-2 text-left transition-[transform,box-shadow] duration-150 ease-out enabled:active:scale-[0.94] disabled:opacity-40`}
-              >
-                <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-                  {option.portrait ? (
-                    <Image src={option.portrait} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full object-cover" />
-                  ) : option.logo || option.mark ? (
-                    <Emblem
-                      logo={option.logo}
-                      mark={option.mark}
-                      label={option.label}
-                      size={24}
-                    />
-                  ) : null}
-                  <span className="min-w-0 truncate text-[16px] font-semibold text-black">{option.label}</span>
-                </div>
-                <span className="shrink-0 text-[16px] font-semibold tabular-nums text-black">
-                  {option.percent}%
-                </span>
-              </button>
+              />
             ))}
+            {extraOptionCount > 0 && (
+              <button
+                type="button"
+                aria-expanded={optionsExpanded}
+                onClick={toggleOptions}
+                className="flex min-h-11 items-center justify-center gap-1 rounded-[18px] text-[15px] font-semibold text-black/60 [overflow-anchor:none] hover:bg-black/[0.04] motion-safe:transition-transform motion-safe:active:scale-[0.97]"
+              >
+                {optionsExpanded ? "Show less" : `and ${extraOptionCount} more`}
+                <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`size-4 motion-safe:transition-transform ${optionsExpanded ? "rotate-180" : ""}`}>
+                  <path d="m4 6 4 4 4-4" />
+                </svg>
+              </button>
+            )}
           </div>
         )}
 
