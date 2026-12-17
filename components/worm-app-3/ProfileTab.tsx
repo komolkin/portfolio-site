@@ -10,7 +10,7 @@ import { DEMO_WALLET_ADDRESS } from "@/components/playground/projects/api/Deposi
 import { SHEET_EXIT_EASE } from "./sheetMotion";
 import type { FollowListKind } from "./ProfileFollowSheet";
 import ProfileStats, { type PredictionRecord } from "./ProfileStats";
-import InviteSheet from "./InviteSheet";
+import InviteSheet, { InviteButton } from "./InviteSheet";
 import ProfileActivity, { type ProfileActivityEntry } from "./ProfileActivity";
 import { WORM_APP_ICONS, type WormAppIcon } from "./appIcons";
 
@@ -177,6 +177,7 @@ function SettingsHeader({ title, backLabel = "Back to settings", onBack }: { tit
 }
 
 export default function ProfileTab({
+  active,
   scrollRef,
   appIcon,
   avatarSrc,
@@ -195,6 +196,7 @@ export default function ProfileTab({
   onSignOut,
   onResetOnboarding,
 }: {
+  active: boolean;
   scrollRef: MutableRefObject<HTMLElement | null>;
   appIcon: WormAppIcon;
   avatarSrc: string;
@@ -286,13 +288,7 @@ export default function ProfileTab({
             </motion.div>
             <div className="relative flex items-start justify-end px-[18px] pt-1" style={{ height: PROFILE_HEADER_COMPACT }}>
               <div className="pointer-events-auto flex items-center gap-2">
-                <button type="button" aria-haspopup="dialog" onClick={() => setInviteOpen(true)} className="flex h-[42px] items-center gap-1.5 rounded-[15px] bg-black/[0.06] pl-3.5 pr-4 text-[15px] font-semibold transition-transform active:scale-95">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
-                    <path d="M13 3.5 3.6 6a2 2 0 0 0-1.4 2.45l2.85 10.6a2 2 0 0 0 2.45 1.4l2.75-.74" />
-                    <rect x="8.5" y="4.25" width="12" height="16" rx="2.25" transform="rotate(15 14.5 12.25)" />
-                  </svg>
-                  Invite
-                </button>
+                <InviteButton active={active && page === "profile" && !inviteOpen} onClick={() => setInviteOpen(true)} />
                 <button type="button" onClick={() => navigate("settings")} aria-label="Profile settings" className="grid size-[42px] place-items-center rounded-full bg-black/[0.06] transition-transform active:scale-95">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
                     <path d="m10 2-.6 2.5-1.7 1-2.5-.8-2 3.5 1.8 1.8v2l-1.8 1.9 2 3.5 2.5-.7 1.7 1 .6 2.3h4l.6-2.4 1.7-1 2.5.8 2-3.5-1.8-1.9v-2l1.8-1.8-2-3.5-2.5.7-1.7-1L14 2Z" transform="translate(0 1)" />
@@ -317,7 +313,7 @@ export default function ProfileTab({
             />
           </div>
 
-          <section aria-labelledby="profile-balance-title" className="mt-2 flex w-full flex-col gap-5 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
+          <section aria-labelledby="profile-balance-title" className="mt-2 flex w-full flex-col gap-8 rounded-[22px] border border-black/[0.05] bg-gradient-to-br from-white via-white to-[#F3F3F3] p-[clamp(16px,5vw,20px)] shadow-sm [--number-flow-mask-height:0em]">
             <div className="min-w-0">
               <h2 id="profile-balance-title" className="text-sm font-medium text-black/55">Balance</h2>
               <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums">

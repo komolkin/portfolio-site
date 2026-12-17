@@ -38,6 +38,15 @@ export function drawPassArtwork(canvas: HTMLCanvasElement, username: string, log
 
   ctx.strokeStyle = ink;
   ctx.lineWidth = 4;
+  ctx.save();
+  ctx.globalAlpha = 0.7;
+  ctx.setLineDash([12, 12]);
+  ctx.beginPath();
+  ctx.moveTo(54, 558);
+  ctx.lineTo(666, 558);
+  ctx.stroke();
+  ctx.restore();
+
   ctx.beginPath();
   ctx.roundRect(48, 614, 330, 58, 7);
   ctx.stroke();

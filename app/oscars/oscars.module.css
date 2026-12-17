@@ -203,8 +203,20 @@
 }
 .heroContent, .hero h1 { position: relative; display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .hero h1 { width: 100%; gap: 20px; }
-.hero h1 img { width: 76%; max-width: 480px; height: auto; }
+.hero h1 > img { width: 76%; max-width: 480px; height: auto; }
 .hero h1 span { color: var(--gold); font-size: 12px; font-weight: 500; line-height: 16px; letter-spacing: .42em; text-transform: uppercase; }
+.hero h1 .awardsWordmark {
+  max-width: 12ch;
+  background: linear-gradient(180deg, #f9e5a1, #b99a57);
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(36px, 7.5vw, 96px);
+  font-weight: 500;
+  line-height: .98;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.shell[data-theme="light"] .awardsWordmark { background-image: linear-gradient(180deg, #947331, #654817); }
 .shell[data-theme="light"] .hero h1 img { filter: brightness(.63); }
 .heroDate { display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-weight: 500; letter-spacing: .08em; white-space: nowrap; }
 .shortCeremonyDate { display: none; }
@@ -242,10 +254,9 @@
 .featuredOdds > :is(img, .emptyThumbnail) { width: 88px; height: 88px; border-radius: 6px; }
 .featuredOdds .oddsLabel { align-items: center; }
 .featuredOdds .oddsName { flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; font-size: clamp(20px, 2.2vw, 26px); font-weight: 600; line-height: 1.15; color: var(--gold); }
-.featuredOdds .oddsName > span, .featuredOdds .oddsName small { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
-.featuredOdds .oddsName > .singleLineName { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.featuredOdds .oddsName > span, .featuredOdds .oddsName small { max-width: 100%; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .featuredOdds .oddsName small { flex: none; font-weight: 400; line-height: 1.4; }
-.featuredOdds .oddsLabel strong { flex: none; font-size: clamp(36px, 5vw, 60px); font-weight: 600; line-height: 1; letter-spacing: -.05em; }
+.featuredOdds .oddsLabel strong { flex: none; font-size: clamp(36px, 5vw, 60px); font-weight: 400; line-height: 1; letter-spacing: -.05em; }
 
 @media (max-width: 380px) {
   .featuredOdds > :is(img, .emptyThumbnail) { width: 56px; height: 56px; }
@@ -256,9 +267,11 @@
 .card { display: flex; flex-direction: column; gap: 16px; height: 100%; padding: 20px; }
 .card:is(:hover, :focus-visible) { border-color: #c9a64e40; }
 @media (prefers-reduced-motion: no-preference) {
-  .card { transition: border-color 200ms ease-out; }
+  .card { transition: border-color 200ms ease-out, scale 160ms ease-out; }
+  .card:active { scale: .97; transition-duration: 200ms, 90ms; }
 }
 .cardHeading { font-size: 13px; font-weight: 600; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; }
+.cardHeadingSeparator { color: var(--gold); }
 .nomination { gap: 6px; }
 .nomination li { min-height: 24px; }
 .nomination .oddsLabel strong { color: var(--muted); }

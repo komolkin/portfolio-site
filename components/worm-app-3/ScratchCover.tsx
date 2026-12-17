@@ -2,12 +2,10 @@
 
 import { useLayoutEffect, useRef, type PointerEvent } from "react";
 
-function paintFoil(canvas: HTMLCanvasElement) {
+function paintFoil(canvas: HTMLCanvasElement, width: number, height: number) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
 
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
   canvas.width = width * 2;
   canvas.height = height * 2;
   ctx.scale(2, 2);
@@ -43,7 +41,19 @@ export default function ScratchCover({ onReveal }: { onReveal: () => void }) {
   const last = useRef({ x: 0, y: 0 });
 
   useLayoutEffect(() => {
-    if (cover.current) paintFoil(cover.current);
+    const canvas = cover.current;
+    if (!canvas) return;
+
+    // The invite dialog is still hidden when its children mount. Wait for
+    // a usable size, then stop observing so resizing won't erase scratches.
+    const observer = new ResizeObserver(() => {
+      const { clientWidth, clientHeight } = canvas;
+      if (!clientWidth || !clientHeight) return;
+      observer.disconnect();
+      paintFoil(canvas, clientWidth, clientHeight);
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
   }, []);
 
   function scratch(event: PointerEvent<HTMLButtonElement>) {

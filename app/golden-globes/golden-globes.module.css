@@ -1,0 +1,17 @@
+.wordmark {
+  position: relative;
+  display: block;
+  width: min(76%, 480px);
+  aspect-ratio: 683 / 292;
+  overflow: hidden;
+}
+
+.wordmark img {
+  /* Match the crop of the original image in Figma. */
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 191.07%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%);
+}

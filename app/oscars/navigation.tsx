@@ -53,7 +53,21 @@ function CategoryLinks({ compact = false }: { compact?: boolean }) {
 type Panel = "search" | "menu" | "categories" | "login" | "agent";
 type Theme = "light" | "dark" | "system";
 
-export function Header() {
+export type MarketSearch = {
+  label: string;
+  markets: { title: string; href: string; keywords: string }[];
+};
+
+const oscarsSearch: MarketSearch = {
+  label: "Oscars 2027",
+  markets: categories.map(({ title, slug, winId, winners }) => ({
+    title,
+    href: marketUrl(slug, winId),
+    keywords: winners.map(([name, , film]) => `${name} ${film ?? ""}`).join(" "),
+  })),
+};
+
+export function Header({ search = oscarsSearch }: { search?: MarketSearch }) {
   const [panel, setPanel] = useState<Panel>();
   const [compact, setCompact] = useState(false);
   const [query, setQuery] = useState("");
@@ -109,8 +123,8 @@ export function Header() {
     setPanel((current) => current === next ? undefined : next);
   }
 
-  const searchResults = categories.filter(({ title, winners }) =>
-    `Oscars ${title} ${winners.map(([name, , film]) => `${name} ${film ?? ""}`).join(" ")}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const searchResults = search.markets.filter(({ title, keywords }) =>
+    `${search.label} ${title} ${keywords}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   function searchButton(extra: string) {
     return <button type="button" className={`${styles.headerButton} ${extra}`} aria-label="Search markets or type an action" onClick={() => open("search")}>
@@ -175,7 +189,7 @@ export function Header() {
             </button>)}
           </> : <>
             <p>Markets</p>
-            {searchResults.map(({ title, slug, winId }) => <a href={marketUrl(slug, winId)} key={slug}>Oscars 2027 · {title} <span aria-hidden="true">→</span></a>)}
+            {searchResults.map(({ title, href }) => <a href={href} key={href}>{search.label} · {title} <span aria-hidden="true">→</span></a>)}
             {searchResults.length === 0 && <p>No matching markets</p>}
           </>}
         </div>

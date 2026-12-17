@@ -1,92 +1,76 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { SheetBackIcon, SheetPager } from "@/components/playground/projects/api/ui";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ProfileListSheet } from "./ProfileFollowSheet";
-import InviteContacts from "./InviteContacts";
-import InviteReferrals, { invitedCount, predictionsPerInvite } from "./InviteReferrals";
 import { drawPassArtwork, passTitleFont } from "./passArtwork";
 import ShareIcon from "./ShareIcon";
 import ScratchCover from "./ScratchCover";
 import styles from "./InviteSheet.module.css";
 
-const inviteBase = "app.worm.wtf/in";
-const invitePath = `${inviteBase}/2G4-GH5`;
-const inviteUrl = `https://${invitePath}`;
-const inviteText = "Come make a prediction with me on Worm.";
 const totalPasses = 5;
 const availablePasses = totalPasses;
-const copiedMessage = "Invite link copied.";
-const viewTitles = { invite: "Invite friends", pass: "Worm Pass", contacts: "Invite Contacts", referrals: "Referrals" };
-type InviteView = keyof typeof viewTitles;
+const inviteLines = [
+  "See who calls it first.",
+  "Trade hot takes.",
+  "Settle the debate.",
+  "Earn bragging rights.",
+];
 
-export default function InviteSheet({ open, username, onClose }: { open: boolean; username: string; onClose: () => void }) {
-  const [screen, setScreen] = useState<InviteView>("invite");
-  const backButton = useRef<HTMLButtonElement>(null);
-  const passButton = useRef<HTMLButtonElement>(null);
-  const contactsButton = useRef<HTMLButtonElement>(null);
-  const invitedButton = useRef<HTMLButtonElement>(null);
-  const isList = screen === "contacts" || screen === "referrals";
-  const view = useRef<HTMLDivElement>(null);
-  const previousView = useRef<InviteView>("invite");
+function InviteHeadline() {
+  const [index, setIndex] = useState(0);
+  const reducedMotion = useReducedMotion();
 
-  useLayoutEffect(() => {
-    if (open && previousView.current !== screen) {
-      view.current?.scrollIntoView({ block: "start" });
-      const triggers = { contacts: contactsButton, referrals: invitedButton, pass: passButton, invite: backButton };
-      const target = screen === "invite" ? triggers[previousView.current] : backButton;
-      target.current?.focus({ preventScroll: true });
-      if (screen === "invite") target.current?.scrollIntoView({ block: "nearest" });
-    }
-    previousView.current = screen;
-  }, [open, screen]);
+  useEffect(() => {
+    if (reducedMotion) return;
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % inviteLines.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion]);
 
   return (
-    <ProfileListSheet
-      open={open}
-      title={viewTitles[screen]}
-      onClose={onClose}
-      onClosed={() => setScreen("invite")}
-      swipeToDismiss
-      fitContent
-      hideTitle
-      headerDetails={(
-        <>
-          <button
-            ref={backButton}
-            type="button"
-            aria-label="Back to invites"
-            disabled={screen === "invite"}
-            aria-hidden={screen === "invite"}
-            onClick={() => setScreen("invite")}
-            className="absolute left-5 top-5 grid size-10 place-items-center rounded-full bg-black/[0.06] active:scale-95 disabled:pointer-events-none disabled:opacity-0 motion-safe:transition"
+    <h2 className="px-1 pt-5 text-center text-[clamp(23px,7cqw,30px)] font-semibold leading-[1.15] tracking-tight">
+      Invite your friends.
+      <span className="sr-only"> {inviteLines[0]}</span>
+      <span aria-hidden="true" className="grid overflow-hidden">
+        <AnimatePresence initial={false}>
+          <motion.span
+            key={index}
+            className="col-start-1 row-start-1 flex justify-center gap-[0.21em]"
+            initial="below"
+            animate="visible"
+            exit="above"
+            variants={{
+              visible: { transition: { delayChildren: 0.14, staggerChildren: 0.075 } },
+              above: { transition: { staggerChildren: 0.05 } },
+            }}
           >
-            <SheetBackIcon className="size-4" />
-          </button>
-          {(["contacts", "referrals"] as const).map((list) => (
-            <h2
-              key={list}
-              aria-hidden={screen !== list}
-              className="pointer-events-none absolute inset-x-16 top-5 flex h-10 items-center justify-center text-[17px] font-semibold aria-[hidden=true]:opacity-0 motion-safe:transition-opacity"
-            >
-              {viewTitles[list]}
-            </h2>
-          ))}
-        </>
-      )}
-    >
-      <div ref={view} className="-mx-5">
-        <SheetPager step={screen} direction={screen === "invite" ? -1 : 1} quick>
-          <div className={isList ? "px-5 pt-[42px]" : "px-5"}>
-            {screen === "invite" && (
-              <InviteOverview passButton={passButton} contactsButton={contactsButton} invitedButton={invitedButton} onNavigate={setScreen} />
-            )}
-            {screen === "pass" && <WormPass username={username} />}
-            {screen === "contacts" && <InviteContacts message={`${inviteText} ${inviteUrl}`} />}
-            {screen === "referrals" && <InviteReferrals />}
-          </div>
-        </SheetPager>
-      </div>
+            {inviteLines[index].split(" ").map((word, position) => (
+              <motion.span
+                key={position}
+                variants={{
+                  below: { y: "100%", opacity: 0 },
+                  visible: { y: "0%", opacity: 1 },
+                  above: { y: "-100%", opacity: 0, transition: { duration: 0.24, ease: "easeIn" } },
+                }}
+                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {word}
+              </motion.span>
+            ))}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    </h2>
+  );
+}
+
+export default function InviteSheet({ open, username, onClose }: { open: boolean; username: string; onClose: () => void }) {
+  return (
+    <ProfileListSheet open={open} title="Invite friends" onClose={onClose} swipeToDismiss fitContent hideTitle>
+      <InviteHeadline />
+      <WormPass username={username} />
     </ProfileListSheet>
   );
 }
@@ -100,123 +84,8 @@ function CopyIcon() {
   );
 }
 
-function InviteOverview({ passButton, contactsButton, invitedButton, onNavigate }: {
-  passButton: React.RefObject<HTMLButtonElement>;
-  contactsButton: React.RefObject<HTMLButtonElement>;
-  invitedButton: React.RefObject<HTMLButtonElement>;
-  onNavigate: (screen: InviteView) => void;
-}) {
-  const linkInput = useRef<HTMLInputElement>(null);
-  const copyTimer = useRef<number>();
-  const [status, setStatus] = useState("");
-  const copied = status === copiedMessage;
-
-  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      window.clearTimeout(copyTimer.current);
-      setStatus(copiedMessage);
-      copyTimer.current = window.setTimeout(() => setStatus(""), 3000);
-    } catch {
-      window.clearTimeout(copyTimer.current);
-      linkInput.current?.focus();
-      linkInput.current?.select();
-      setStatus("Link selected. Copy it to share.");
-    }
-  }
-
-  return (
-    <>
-      <div className="px-1 pb-3 pt-5 text-center">
-        <h2 className="text-balance text-[clamp(23px,7cqw,30px)] font-semibold leading-[1.15] tracking-tight">
-          Invite a friend, you both get <span className="whitespace-nowrap">{predictionsPerInvite} predictions</span>
-        </h2>
-      </div>
-
-      <div className="mt-4 space-y-3">
-        <div role="group" aria-label="Invite stats" className="grid grid-cols-2 gap-3">
-          <button
-            ref={invitedButton}
-            type="button"
-            onClick={() => onNavigate("referrals")}
-            className="rounded-[20px] bg-black/[0.04] px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black motion-safe:transition-transform motion-safe:active:scale-[0.98]"
-          >
-            <span className="block text-sm font-medium text-black/55">Invited</span>
-            <span className="mt-1 block text-[28px] font-semibold leading-none tracking-tight tabular-nums">{invitedCount}</span>
-          </button>
-          <div className="rounded-[20px] bg-black/[0.04] px-4 py-3">
-            <div className="text-sm font-medium text-black/55">Predictions</div>
-            <div className="mt-1 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{invitedCount * predictionsPerInvite}</div>
-          </div>
-        </div>
-
-        <button
-          ref={passButton}
-          type="button"
-          aria-labelledby="worm-invite-passes"
-          aria-describedby="worm-pass-availability worm-pass-description"
-          onClick={() => onNavigate("pass")}
-          className={`block w-full rounded-[20px] p-4 text-left motion-safe:transition-transform motion-safe:active:scale-[0.98] ${styles.passes}`}
-        >
-          <ChromeSurface />
-          <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span id="worm-invite-passes" className="text-base font-semibold">Worm Passes</span>
-            <span id="worm-pass-availability" className="flex items-center gap-1 text-sm font-medium text-[#23252b]">
-              {availablePasses} available
-              <SheetBackIcon className="size-3 rotate-180" />
-            </span>
-          </span>
-          <span id="worm-pass-description" className="mt-1 block text-sm text-[#23252b]">A pass lets a friend skip the waitlist.</span>
-        </button>
-
-        <section aria-labelledby="worm-invite-share" className="rounded-[20px] border border-black/10 bg-white p-4">
-          <h3 id="worm-invite-share" className="text-sm font-semibold">Share your invite link</h3>
-          <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-black/[0.05] p-1 pl-3">
-            <div className="relative min-w-0 flex-1 text-sm text-black/70">
-              <input
-                aria-label="Invite link"
-                ref={linkInput}
-                readOnly
-                value={invitePath}
-                onFocus={(event) => {
-                  if (copied) {
-                    window.clearTimeout(copyTimer.current);
-                    setStatus("");
-                  }
-                  event.currentTarget.select();
-                }}
-                className={`block w-full truncate bg-transparent ${copied ? "text-transparent" : ""}`}
-              />
-              <span role="status" className="pointer-events-none absolute inset-0 truncate">
-                {copied ? status : ""}
-              </span>
-            </div>
-            <button type="button" aria-label="Copy link" onClick={() => void copyLink()} className="grid size-10 shrink-0 place-items-center rounded-[11px] bg-transparent text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
-              <CopyIcon />
-            </button>
-          </div>
-          <p role="status" className={status && !copied ? "mt-2 text-xs text-black/65" : "sr-only"}>
-            {copied ? "" : status}
-          </p>
-          <button
-            ref={contactsButton}
-            type="button"
-            onClick={() => onNavigate("contacts")}
-            className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-[18px] bg-black px-4 py-2 text-center text-base font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black motion-safe:transition-transform motion-safe:active:scale-95"
-          >
-            Invite contacts
-          </button>
-        </section>
-      </div>
-
-    </>
-  );
-}
-
 const passCode = "K7X-M9R";
-const passUrl = `https://${inviteBase}/${passCode}`;
+const passUrl = `https://app.worm.wtf/in/${passCode}`;
 const passMessage = `Skip the waitlist with my Worm Pass. Your code is ${passCode}.`;
 const encodedPass = encodeURIComponent(`${passMessage} ${passUrl}`);
 const passChannels = [
@@ -252,8 +121,21 @@ const passChannels = [
   },
 ];
 
-const shareAction = "flex min-w-[72px] shrink-0 snap-start flex-col items-center gap-1.5 whitespace-nowrap rounded-xl font-medium motion-safe:transition-transform motion-safe:active:scale-95";
+const shareAction = "flex min-w-[64px] shrink-0 snap-start flex-col items-center gap-1.5 whitespace-nowrap rounded-xl font-medium motion-safe:transition-transform motion-safe:active:scale-95";
 const shareCircle = "grid size-12 place-items-center rounded-full bg-black/[0.045]";
+
+export function InviteButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-haspopup="dialog" onClick={onClick} className={`${styles.inviteButton} flex h-[42px] items-center gap-1.5 rounded-[15px] pl-3.5 pr-4 text-[15px] font-semibold text-black transition-transform active:scale-95`}>
+      {active && <ChromeSurface />}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-5">
+        <path d="M13 3.5 3.6 6a2 2 0 0 0-1.4 2.45l2.85 10.6a2 2 0 0 0 2.45 1.4l2.75-.74" />
+        <rect x="8.5" y="4.25" width="12" height="16" rx="2.25" transform="rotate(15 14.5 12.25)" />
+      </svg>
+      Invite
+    </button>
+  );
+}
 
 function ChromeSurface({ username }: { username?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -261,8 +143,8 @@ function ChromeSurface({ username }: { username?: string }) {
 
   useLayoutEffect(() => {
     const surface = canvas.current;
-    if (!surface) return;
     const print = artwork.current;
+    if (!surface) return;
     let active = true;
     let renderer: ReturnType<typeof import("./chromePass").renderChromePass>;
     if (print && username !== undefined) {
@@ -334,7 +216,7 @@ function WormPass({ username }: { username: string }) {
   }
 
   return (
-    <div className="pt-4 text-center">
+    <div className="pt-1 text-center">
       <ChromeSurface username={username} />
       <div className="relative h-[52px]">
         <button
@@ -357,7 +239,7 @@ function WormPass({ username }: { username: string }) {
         role="group"
         aria-label="Share Worm Pass"
         data-sheet-no-drag
-        className="-mx-5 mt-4 flex snap-x snap-proximity scroll-px-3 justify-between gap-2 overflow-x-auto overscroll-x-contain px-3 py-1 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-5 mt-4 flex snap-x snap-proximity scroll-px-3 justify-between gap-1.5 overflow-x-auto overscroll-x-contain px-3 py-1 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <button type="button" onClick={() => void sendPass()} className={shareAction}>
           <span className={shareCircle}>

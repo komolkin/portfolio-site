@@ -3297,6 +3297,7 @@ export default function MainFeed({
           {isSignedIn && (
             <div hidden={!showingProfile} className="h-full">
               <ProfileTab
+                active={showingProfile}
                 appIcon={appIcon}
                 avatarSrc={PROFILE_AVATAR_SRC}
                 onChooseAppIcon={onChooseAppIcon}

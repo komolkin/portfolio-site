@@ -20,6 +20,7 @@ const STORAGE_KEY = "worm_waitlist_submitted";
 const DONE_EVENT = "worm-waitlist-done";
 const LAYOUT_REVEAL_HEIGHT = 112;
 const SHOW_WAITLIST_HEADER = false;
+const WAITLIST_COUNT = 20_345;
 
 const LAYOUT_OPTIONS = [
   "inline-box",
@@ -337,6 +338,12 @@ export function WormWaitlist() {
                     }}
                   >
                     <EarlyAccessForm large={showInlineBox} onDone={() => setDone(true)} />
+                    {layout === "inline-box" && (
+                      <p className="mt-3 text-balance text-[clamp(14px,1.15vw,19px)] font-medium tracking-[-0.015em] text-black/55">
+                        <span className="tabular-nums text-black">{WAITLIST_COUNT.toLocaleString("en-US")}</span>{" "}
+                        early birds already in line
+                      </p>
+                    )}
                   </div>
                 </motion.div>
               ) : (
