@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import AppleMark from "@/components/worm-landing/AppleMark";
 import Spotlight from "./Spotlight";
 import { Combo, MarketCard } from "./Feed";
 import { markets } from "./markets";
@@ -180,18 +181,126 @@ function FooterLogo() {
 
 const appPath = "/worm-app-3";
 
-function Footer() {
+function AppDownload() {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [qrSrc, setQrSrc] = useState("");
 
-  useEffect(() => {
+  function showCode() {
     const url = new URL(appPath, window.location.origin);
     setQrSrc(
-      `https://api.qrserver.com/v1/create-qr-code/?size=432x432&qzone=4&data=${encodeURIComponent(url.href)}`,
+      `https://api.qrserver.com/v1/create-qr-code/?size=600x600&qzone=4&data=${encodeURIComponent(url.href)}`,
     );
-  }, []);
+    dialog.current?.showModal();
+  }
 
   return (
+    <div className={s.appActions}>
+      <a className={s.appAction} href={appPath}>
+        <AppleMark />
+        Download
+      </a>
+      <button
+        type="button"
+        className={s.qrButton}
+        aria-label="Show Worm app QR code"
+        aria-haspopup="dialog"
+        onClick={showCode}
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <path d="M14 13v4h4v4h4M18 14h3v3M14 19v3" />
+          <path d="M5.5 6.5h2m9 0h2m-13 11h2" />
+        </svg>
+      </button>
+      <dialog
+        ref={dialog}
+        className={s.qrDialog}
+        aria-labelledby="app-qr-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path
+                d="M3 3l10 10M13 3 3 13"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+          <h2 id="app-qr-title">Get the Worm app</h2>
+          <p>Scan with your phone’s camera</p>
+          {qrSrc && (
+            <img
+              src={qrSrc}
+              width={240}
+              height={240}
+              referrerPolicy="no-referrer"
+              alt="QR code for the Worm app"
+            />
+          )}
+          <a href={appPath}>Open app ↗</a>
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
+function Footer() {
+  return (
     <footer className={s.footer}>
+      <div className={s.download}>
+        <div className={s.appCopy}>
+          <img
+            src="/worm-app-3/blue-icon-192.png"
+            width={52}
+            height={52}
+            alt=""
+          />
+          <h2>
+            Your next prediction
+            <br />
+            starts here
+          </h2>
+          <AppDownload />
+        </div>
+        <div className={s.phone} aria-hidden="true">
+          <div className={s.screen}>
+            <div className={s.status}>
+              9:41
+              <svg viewBox="0 0 46 12" fill="currentColor">
+                <path d="M0 11V8h3v3zm4 0V6h3v5zm4 0V4h3v7zm4 0V1h3v10zM18 4q6-6 12 0l-6 7z" />
+                <rect x="33" y="2" width="12" height="8" rx="2" />
+              </svg>
+            </div>
+            <img
+              src="/worm-main/AppFeed.png"
+              width={786}
+              height={1600}
+              loading="lazy"
+              alt=""
+            />
+          </div>
+        </div>
+      </div>
       <FooterLogo />
       <div className={s.links}>
         <img
@@ -204,39 +313,12 @@ function Footer() {
             {links(list)}
           </div>
         ))}
-        <a className={s.download} href={appPath} aria-label="Get the Worm app">
-          <div className={s.appCode}>
-            {qrSrc && (
-              <img
-                src={qrSrc}
-                width={132}
-                height={132}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                alt="Scan to open the Worm app"
-              />
-            )}
-          </div>
-          <span className={s.appAction}>
-            Get the app
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M3.5 12.5 12 4M4.5 4H12v7.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-        </a>
+        <p className={s.notice}>
+          Trading prediction markets involves risk, and leveraged positions can
+          lose more than expected through liquidation. Only trade what you can
+          afford to lose.
+        </p>
       </div>
-      <p className={s.notice}>
-        Trading prediction markets involves risk, and leveraged positions can
-        lose more than expected through liquidation. Only trade what you can
-        afford to lose.
-      </p>
       <div className={s.legal}>
         <span>© 2026 Worm Inc.</span>
         {links([
