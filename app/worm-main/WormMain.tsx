@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import AppleMark from "@/components/worm-landing/AppleMark";
 import Spotlight from "./Spotlight";
 import { Combo, MarketCard } from "./Feed";
 import { markets } from "./markets";
@@ -201,7 +200,12 @@ function AppDownload() {
         aria-haspopup="dialog"
         onClick={showCode}
       >
-        <AppleMark />
+        <svg viewBox="0 0 12 14.4" fill="currentColor" aria-hidden>
+          <path
+            transform="translate(.508 .612)"
+            d="M8.968 6.984C8.968 5.328 10.336 4.536 10.408 4.464C9.616 3.312 8.392 3.168 7.96 3.168C6.952 3.024 5.944 3.744 5.44 3.744C4.936 3.744 4.144 3.168 3.28 3.168C2.2 3.168 1.12 3.816 .544 4.824C-.608 6.84 .256 9.864 1.408 11.52C1.984 12.312 2.632 13.176 3.496 13.176C4.36 13.176 4.648 12.672 5.656 12.672C6.664 12.672 6.952 13.176 7.816 13.176C8.7 13.176 9.245 12.425 9.9 11.5C10.4 10.77 10.76 9.99 10.984 9.288C10.18 8.95 8.968 8.24 8.968 6.984ZM7.312 2.16C7.744 1.584 8.104 .792 7.96 0C7.312 .072 6.52 .432 6.088 1.008C5.656 1.512 5.296 2.304 5.44 3.096C6.16 3.168 6.88 2.736 7.312 2.16Z"
+          />
+        </svg>
         Download
       </button>
       <dialog
