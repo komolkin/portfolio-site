@@ -1098,9 +1098,10 @@
   height: 40px;
   border-radius: 24px;
   background: var(--control);
-  border: 1px solid var(--outline);
+  border: 0;
   color: inherit;
-  width: clamp(100px, 36cqw, 120px);
+  width: calc(clamp(100px, 36cqw, 120px) + 4px);
+  padding-right: 4px;
   gap: 7px;
   font-size: 13px;
 }
