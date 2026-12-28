@@ -10,12 +10,12 @@ const categories = [
   "Trending",
   "Combos",
   "Live",
+  "Culture",
   "Politics",
   "Sports",
   "Crypto",
   "Tech",
   "Finance",
-  "Culture",
   "Weather",
 ];
 const site = "https://www.worm.wtf";
@@ -180,72 +180,25 @@ function FooterLogo() {
 
 const appPath = "/worm-app-3";
 
-function AppDownload() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [qrSrc, setQrSrc] = useState("");
-
-  function showCode() {
-    const url = new URL(appPath, window.location.origin);
-    setQrSrc(
-      `https://api.qrserver.com/v1/create-qr-code/?size=600x600&qzone=4&data=${encodeURIComponent(url.href)}`,
-    );
-    dialog.current?.showModal();
-  }
-
+function AppDownload({ onClick, secondary = false }: {
+  onClick: () => void;
+  secondary?: boolean;
+}) {
   return (
-    <>
-      <button
-        type="button"
-        className={s.appAction}
-        aria-haspopup="dialog"
-        onClick={showCode}
-      >
-        <svg viewBox="0 0 12 14.4" fill="currentColor" aria-hidden>
-          <path
-            transform="translate(.508 .612)"
-            d="M8.968 6.984C8.968 5.328 10.336 4.536 10.408 4.464C9.616 3.312 8.392 3.168 7.96 3.168C6.952 3.024 5.944 3.744 5.44 3.744C4.936 3.744 4.144 3.168 3.28 3.168C2.2 3.168 1.12 3.816 .544 4.824C-.608 6.84 .256 9.864 1.408 11.52C1.984 12.312 2.632 13.176 3.496 13.176C4.36 13.176 4.648 12.672 5.656 12.672C6.664 12.672 6.952 13.176 7.816 13.176C8.7 13.176 9.245 12.425 9.9 11.5C10.4 10.77 10.76 9.99 10.984 9.288C10.18 8.95 8.968 8.24 8.968 6.984ZM7.312 2.16C7.744 1.584 8.104 .792 7.96 0C7.312 .072 6.52 .432 6.088 1.008C5.656 1.512 5.296 2.304 5.44 3.096C6.16 3.168 6.88 2.736 7.312 2.16Z"
-          />
-        </svg>
-        Download
-      </button>
-      <dialog
-        ref={dialog}
-        className={s.qrDialog}
-        aria-labelledby="app-qr-title"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
-      >
-        <div>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => dialog.current?.close()}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-              <path
-                d="M3 3l10 10M13 3 3 13"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-          <h2 id="app-qr-title">Get the Worm app</h2>
-          <p>Scan with your phone’s camera</p>
-          {qrSrc && (
-            <img
-              src={qrSrc}
-              width={240}
-              height={240}
-              referrerPolicy="no-referrer"
-              alt="QR code for the Worm app"
-            />
-          )}
-          <a href={appPath}>Open app ↗</a>
-        </div>
-      </dialog>
-    </>
+    <button
+      type="button"
+      className={secondary ? s.contextDownload : s.appAction}
+      aria-haspopup="dialog"
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 12 14.4" fill="currentColor" aria-hidden>
+        <path
+          transform="translate(.508 .612)"
+          d="M8.968 6.984C8.968 5.328 10.336 4.536 10.408 4.464C9.616 3.312 8.392 3.168 7.96 3.168C6.952 3.024 5.944 3.744 5.44 3.744C4.936 3.744 4.144 3.168 3.28 3.168C2.2 3.168 1.12 3.816 .544 4.824C-.608 6.84 .256 9.864 1.408 11.52C1.984 12.312 2.632 13.176 3.496 13.176C4.36 13.176 4.648 12.672 5.656 12.672C6.664 12.672 6.952 13.176 7.816 13.176C8.7 13.176 9.245 12.425 9.9 11.5C10.4 10.77 10.76 9.99 10.984 9.288C10.18 8.95 8.968 8.24 8.968 6.984ZM7.312 2.16C7.744 1.584 8.104 .792 7.96 0C7.312 .072 6.52 .432 6.088 1.008C5.656 1.512 5.296 2.304 5.44 3.096C6.16 3.168 6.88 2.736 7.312 2.16Z"
+        />
+      </svg>
+      {secondary ? "Download Worm App" : "Download"}
+    </button>
   );
 }
 
@@ -279,7 +232,7 @@ function PreviewStories() {
   );
 }
 
-function AppPromo() {
+function AppPromo({ onDownload }: { onDownload: () => void }) {
   return (
     <article className={s.download}>
       <div className={s.appCopy}>
@@ -290,7 +243,7 @@ function AppPromo() {
           <br />
           starts here
         </h2>
-        <AppDownload />
+        <AppDownload onClick={onDownload} />
       </div>
       <div className={s.phone} aria-hidden="true">
         <div className={s.screen}>
@@ -362,6 +315,17 @@ function Footer() {
 }
 
 export default function WormMain() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [qrSrc, setQrSrc] = useState("");
+
+  function showCode() {
+    const url = new URL(appPath, window.location.origin);
+    setQrSrc(
+      `https://api.qrserver.com/v1/create-qr-code/?size=600x600&qzone=4&data=${encodeURIComponent(url.href)}`,
+    );
+    dialog.current?.showModal();
+  }
+
   const [compact, setCompact] = useState(false);
   const [dark, setDark] = useState(false);
   const [query, setQuery] = useState("");
@@ -505,7 +469,11 @@ export default function WormMain() {
         </nav>
       </header>
       <main className={s.body}>
-        {featured && <Spotlight />}
+        {featured && (
+          <Spotlight>
+            <AppDownload secondary onClick={showCode} />
+          </Spotlight>
+        )}
         <section
           aria-label="Markets"
           className={s.grid}
@@ -514,7 +482,7 @@ export default function WormMain() {
           {results.map((m) => (
             <MarketCard market={m} key={m.path} />
           ))}
-          {featured ? <AppPromo /> : combo && <Combo />}
+          {featured ? <AppPromo onDownload={showCode} /> : combo && <Combo />}
         </section>
         {!results.length && !combo && (
           <p className={s.empty}>
@@ -526,6 +494,43 @@ export default function WormMain() {
         )}
         <Footer />
       </main>
+      <dialog
+        ref={dialog}
+        className={s.qrDialog}
+        aria-labelledby="app-qr-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path
+                d="M3 3l10 10M13 3 3 13"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+          <h2 id="app-qr-title">Get the Worm app</h2>
+          <p>Scan with your phone’s camera</p>
+          {qrSrc && (
+            <img
+              src={qrSrc}
+              width={240}
+              height={240}
+              referrerPolicy="no-referrer"
+              alt="QR code for the Worm app"
+            />
+          )}
+          <a href={appPath}>Open app ↗</a>
+        </div>
+      </dialog>
     </div>
   );
 }

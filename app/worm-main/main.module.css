@@ -258,6 +258,7 @@
   filter: invert(1);
 }
 .spotlight {
+  position: relative;
   margin: 24px auto 40px;
 }
 .stage {
@@ -309,15 +310,196 @@
   aspect-ratio: 246/410;
   background-image: url(/worm-main/Dallas12.png);
 }
-.stage[data-sport="CBB"] .side > div {
-  max-width: 253px;
-  aspect-ratio: 253/410;
-  background-image: url(/worm-main/jerseys.png);
-  background-size: 340.76% auto;
-  background-position: 14.69% 97.57%;
+.stage[data-sport="Elections"] {
+  animation: none;
 }
-.stage[data-sport="CBB"] .side:nth-child(2) > div {
-  background-position-x: 85.21%;
+.candidate {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  width: 26%;
+  max-height: 100%;
+  object-fit: contain;
+  mask-image: linear-gradient(black 68%, transparent);
+}
+.candidate:nth-child(2) {
+  right: 0;
+}
+.electionHeading {
+  width: 46%;
+  max-width: 545px;
+  margin-inline: auto;
+  text-align: center;
+  padding-top: 12px;
+  color: var(--muted);
+}
+.electionHeading h2 {
+  margin-top: 9px;
+  color: var(--ink);
+  text-wrap: balance;
+  font-size: clamp(20px, 2.45vw, 34px);
+  line-height: 1.12;
+}
+.stage[data-sport="Elections"] .point span {
+  width: 62px;
+  font-size: 15px;
+}
+.stage[data-sport="Elections"] .scrubber {
+  right: 80px;
+}
+.stage[data-sport="Elections"] .series {
+  width: calc(100% - 80px);
+}
+.stage[data-sport="Elections"] .actions a:last-child {
+  background: var(--soft);
+  color: var(--ink);
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .candidate {
+    top: 72px;
+    max-height: 144px;
+  }
+  .electionHeading {
+    font-size: 12px;
+  }
+  .electionHeading h2 {
+    font-size: clamp(16px, 4.5vw, 24px);
+  }
+  .stage[data-sport="Elections"] .actions {
+    gap: 8px;
+  }
+  .stage[data-sport="Elections"] .actions a {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+}
+.featurePortrait {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  scale: -1 1;
+  mask-image: linear-gradient(black 70%, transparent);
+  --entry: 10%;
+  animation: slideArtwork 580ms ease-out;
+}
+.featureHeading {
+  width: 43%;
+  margin: 0 auto;
+  text-align: center;
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 20px;
+}
+.featureMeta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+}
+.viral {
+  width: 4em;
+  height: 1.33em;
+  object-fit: contain;
+}
+.featureHeading h2 {
+  margin-top: 9px;
+  color: var(--ink);
+  text-wrap: balance;
+  font-size: clamp(20px, 2.45vw, 34px);
+  line-height: 1.12;
+}
+.featureContext {
+  animation: enter 350ms ease-out;
+}
+.featureContext h3 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+}
+.featureContext p {
+  margin: 10px 0 16px;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: clamp(14px, 1.15vw, 16px);
+  line-height: 1.4;
+}
+.featureContext a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.25;
+}
+.featureContext small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+/* Amicons · https://amicons.design/icons/arrow-up */
+.featureContext small::after {
+  content: "";
+  display: inline-block;
+  vertical-align: -2px;
+  margin-left: 5px;
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+  mask: url(/worm-main/ArrowUp.png) center / contain no-repeat;
+  transform: rotate(45deg);
+}
+.featureContext img {
+  width: 30%;
+  max-width: 100px;
+  aspect-ratio: 1.45;
+  object-fit: cover;
+  border-radius: 10px;
+}
+@media (min-width: 851px) {
+  .featureContext {
+    position: absolute;
+    top: 221px;
+    right: 0;
+    width: 25%;
+    translate: 0 -50%;
+  }
+  .stage[data-feature] :is(.chart, .actions) {
+    width: min(544px, 42%);
+  }
+}
+@media (min-width: 851px) and (max-width: 970px) {
+  .featureContext {
+    top: 189px;
+  }
+  .featureContext a {
+    padding: 10px 0;
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 850px) {
+  .featureContext {
+    margin: 24px auto 0;
+    max-width: 560px;
+  }
+  .featurePortrait {
+    width: 36%;
+    object-fit: contain;
+  }
+  .featureHeading {
+    width: 56%;
+    margin-left: 41%;
+  }
+  .stage[data-feature] :is(.chart, .actions) {
+    left: 69%;
+    width: 56%;
+  }
 }
 .stage[data-sport="Soccer"] .side > div {
   aspect-ratio: 498/598;
@@ -536,7 +718,7 @@
   --radius: 24px;
   display: flex;
   position: relative;
-  flex: 0 1 624px;
+  flex: 0 1 832px;
   min-width: 0;
 }
 .indicator {
@@ -584,22 +766,7 @@
 .selector img {
   width: 100%;
 }
-/* Isolate the blue ball from the sprite at the NBA icon's visible diameter. */
-.selector button:nth-child(3) span {
-  mask-image: radial-gradient(
-    ellipse 44.5% 46% at center,
-    black 97%,
-    transparent 100%
-  );
-}
-.selector button:nth-child(3) img {
-  position: absolute;
-  width: 326%;
-  max-width: none;
-  top: -6.66%;
-  left: -6.66%;
-}
-.selector button:nth-child(7) img {
+.selector button[data-category="BTC"] img {
   width: 78%;
 }
 .selector > button:not(.timer),
@@ -1106,6 +1273,22 @@
   font-weight: 600;
   line-height: 1.2;
 }
+.contextDownload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--soft);
+}
+.contextDownload:hover {
+  background: var(--line);
+}
+.contextDownload svg,
 .appAction svg {
   width: 12px;
   height: 14.4px;
@@ -1227,7 +1410,7 @@
   height: 32px;
   background: var(--soft);
 }
-.appCopy .qrDialog h2 {
+.qrDialog h2 {
   margin: 0;
   max-width: none;
   font-size: 24px;
@@ -1413,8 +1596,28 @@
     max-width: 96px;
     margin: 0;
   }
-  .stage[data-sport="CBB"] .side > div {
-    max-width: 100px;
+  .featurePortrait {
+    width: 36%;
+    height: 138px;
+  }
+  .stage[data-feature] .chart {
+    width: 94%;
+    left: 50%;
+  }
+  .stage[data-feature] .actions {
+    width: 100%;
+    left: 50%;
+  }
+  .featureHeading {
+    margin-left: auto;
+    margin-right: 0;
+    width: 63%;
+    font-size: 12px;
+    padding-top: 10px;
+  }
+  .featureHeading h2 {
+    margin-top: 6px;
+    font-size: clamp(17px, 4.7vw, 24px);
   }
   .stage[data-sport="Soccer"] .side > div {
     max-width: 136px;

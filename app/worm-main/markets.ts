@@ -10,6 +10,19 @@ export type Market = {
   actions: string[];
 };
 
+export const republicanNominee: Market = {
+  title: "Republican Presidential Nominee 2028",
+  icon: "RepublicanPresidentialNominee2028",
+  path: "/event/republican-presidential-nominee-2028",
+  category: "Politics",
+  detail: "$165K Vol.",
+  outcomes: [
+    ["J.D. Vance", 31, "#e9151e", "JDVance"],
+    ["Marco Rubio", 23.2, "#3e7bfa", "MarcoRubio"],
+  ],
+  actions: ["69 more markets"],
+};
+
 // Snapshot shown in the Trending design. Each card links to its original market.
 export const markets: Market[] = [
   {
@@ -98,18 +111,7 @@ export const markets: Market[] = [
     ],
     actions: ["Paul", "Doumbé"],
   },
-  {
-    title: "Republican Presidential Nominee 2028",
-    icon: "RepublicanPresidentialNominee2028",
-    path: "/event/republican-presidential-nominee-2028",
-    category: "Politics",
-    detail: "$158.2K Vol.",
-    outcomes: [
-      ["J.D. Vance", 29, "#e9151e", "JDVance"],
-      ["Marco Rubio", 21, "#3e7bfa", "MarcoRubio"],
-    ],
-    actions: ["69 more markets"],
-  },
+  republicanNominee,
   {
     title: "NHL",
     icon: "NationalHockeyLeague",
