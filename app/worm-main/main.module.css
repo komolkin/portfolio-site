@@ -1131,7 +1131,6 @@
   background: #e8e8e8;
   color: black;
   overflow: hidden;
-  padding-top: 4cqw;
 }
 .appPreview {
   position: relative;
@@ -1160,20 +1159,22 @@
   pointer-events: none;
 }
 .status {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0 9cqw;
-  height: 7cqw;
+  height: 13cqw;
   font-size: 4cqw;
 }
 .status::after {
   content: "";
   position: absolute;
-  left: 35%;
-  width: 30%;
-  height: 8cqw;
-  border-radius: 5cqw;
+  inset: 0;
+  margin: auto;
+  width: 26%;
+  height: 6.5cqw;
+  border-radius: 999px;
   background: #000;
 }
 .status svg {
