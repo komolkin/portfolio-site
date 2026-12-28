@@ -245,11 +245,40 @@ function AppDownload() {
   );
 }
 
+const previewStories = [
+  { name: "Add prediction", view: characterViews[0], color: "#ffdfb4", x: 61 },
+  { name: "Tanya", view: characterViews[4], color: "#9cebd9", x: 151 },
+  { name: "Leen", view: characterViews[8], color: "#f49a81", x: 237 },
+  { name: "Maya", view: characterViews[5], color: "#c5bafa", x: 323 },
+  { name: "Sam", view: characterViews[2], color: "#acdfff", x: 409 },
+];
+
+function PreviewStories() {
+  return (
+    <svg className={s.previewStories} viewBox="0 0 393 126">
+      {previewStories.map(({ name, view, color, x }, index) => (
+        <g key={name} transform={`translate(${x} 48)`}>
+          <circle r="35" fill={color} stroke="black" strokeWidth="2.5" />
+          <svg x="-27" y="-27" width="54" height="54" viewBox={view}>
+            <image href="/worm-main/Characters.png" width="1402" height="1122" />
+          </svg>
+          {index === 0 && (
+            <g transform="translate(24 24)">
+              <circle r="11" stroke="white" fill="black" />
+              <path d="M-5 0H5M0-5V5" stroke="white" strokeWidth="1.5" />
+            </g>
+          )}
+          <text y="54" textAnchor="middle" fontSize="12">{name}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 function AppPromo() {
   return (
     <article className={s.download}>
       <div className={s.appCopy}>
-        <p>Get the Worm app</p>
         <h2>
           Your next
           <br />
@@ -276,6 +305,7 @@ function AppPromo() {
               loading="lazy"
               alt=""
             />
+            <PreviewStories />
             <svg className={s.previewTabs} viewBox="0 0 353 62" fill="currentColor">
               <rect x="4" y="4" width="69" height="54" rx="27" opacity=".06" />
               <path transform="translate(26.5 19)" d="M11.019 1.959a2 2 0 0 1 2.09.079l7.11 4.74A4 4 0 0 1 22 10.104V19.5a2.5 2.5 0 0 1-2.5 2.5H17a2.5 2.5 0 0 1-2.5-2.5V17a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v2.5A2.5 2.5 0 0 1 7 22H4.5A2.5 2.5 0 0 1 2 19.5v-9.395a4 4 0 0 1 1.781-3.328l7.11-4.74z" />
