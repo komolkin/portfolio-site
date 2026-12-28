@@ -194,34 +194,15 @@ function AppDownload() {
   }
 
   return (
-    <div className={s.appActions}>
-      <a className={s.appAction} href={appPath}>
-        <AppleMark />
-        Download
-      </a>
+    <>
       <button
         type="button"
-        className={s.qrButton}
-        aria-label="Show Worm app QR code"
+        className={s.appAction}
         aria-haspopup="dialog"
         onClick={showCode}
       >
-        <svg
-          width="21"
-          height="21"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <path d="M14 13v4h4v4h4M18 14h3v3M14 19v3" />
-          <path d="M5.5 6.5h2m9 0h2m-13 11h2" />
-        </svg>
+        <AppleMark />
+        Download
       </button>
       <dialog
         ref={dialog}
@@ -260,37 +241,34 @@ function AppDownload() {
           <a href={appPath}>Open app ↗</a>
         </div>
       </dialog>
-    </div>
+    </>
   );
 }
 
-function Footer() {
+function AppPromo() {
   return (
-    <footer className={s.footer}>
-      <div className={s.download}>
-        <div className={s.appCopy}>
-          <img
-            src="/worm-app-3/blue-icon-192.png"
-            width={52}
-            height={52}
-            alt=""
-          />
-          <h2>
-            Your next prediction
-            <br />
-            starts here
-          </h2>
-          <AppDownload />
-        </div>
-        <div className={s.phone} aria-hidden="true">
-          <div className={s.screen}>
-            <div className={s.status}>
-              9:41
-              <svg viewBox="0 0 46 12" fill="currentColor">
-                <path d="M0 11V8h3v3zm4 0V6h3v5zm4 0V4h3v7zm4 0V1h3v10zM18 4q6-6 12 0l-6 7z" />
-                <rect x="33" y="2" width="12" height="8" rx="2" />
-              </svg>
-            </div>
+    <article className={s.download}>
+      <div className={s.appCopy}>
+        <p>Get the Worm app</p>
+        <h2>
+          Your next
+          <br />
+          prediction
+          <br />
+          starts here
+        </h2>
+        <AppDownload />
+      </div>
+      <div className={s.phone} aria-hidden="true">
+        <div className={s.screen}>
+          <div className={s.status}>
+            9:41
+            <svg viewBox="0 0 46 12" fill="currentColor">
+              <path d="M0 11V8h3v3zm4 0V6h3v5zm4 0V4h3v7zm4 0V1h3v10zM18 4q6-6 12 0l-6 7z" />
+              <rect x="33" y="2" width="12" height="8" rx="2" />
+            </svg>
+          </div>
+          <div className={s.appPreview}>
             <img
               src="/worm-main/AppFeed.png"
               width={786}
@@ -298,9 +276,26 @@ function Footer() {
               loading="lazy"
               alt=""
             />
+            <svg className={s.previewTabs} viewBox="0 0 353 62" fill="currentColor">
+              <rect x="4" y="4" width="69" height="54" rx="27" opacity=".06" />
+              <path transform="translate(26.5 19)" d="M11.019 1.959a2 2 0 0 1 2.09.079l7.11 4.74A4 4 0 0 1 22 10.104V19.5a2.5 2.5 0 0 1-2.5 2.5H17a2.5 2.5 0 0 1-2.5-2.5V17a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v2.5A2.5 2.5 0 0 1 7 22H4.5A2.5 2.5 0 0 1 2 19.5v-9.395a4 4 0 0 1 1.781-3.328l7.11-4.74z" />
+              <g opacity=".65">
+                <path transform="translate(95.5 19)" d="M11 2a9 9 0 0 1 7.03 14.616l3.677 3.677.068.076a1 1 0 0 1-1.406 1.406l-.076-.068-3.677-3.677A9 9 0 1 1 11 2m0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14" />
+                <path transform="translate(234.5 19) scale(.917 1)" d="M18 2a4 4 0 0 1 4 4v13.046c0 2.588-3.058 3.962-4.993 2.242L12 16.838l-5.007 4.45C5.058 23.008 2 21.634 2 19.046V6a4 4 0 0 1 4-4zM6 4a2 2 0 0 0-2 2v13.046c0 .863 1.02 1.32 1.664.748l5.007-4.451a2 2 0 0 1 2.658 0l5.007 4.45c.645.574 1.664.116 1.664-.747V6a2 2 0 0 0-2-2z" />
+                <path transform="translate(302.5 19)" d="M12 2a6 6 0 0 1 3.932 10.53c1.134.342 2.075.834 2.852 1.428 1.535 1.174 2.34 2.677 2.759 3.974a2.92 2.92 0 0 1-.645 2.93c-.668.723-1.664 1.138-2.71 1.138H5.811c-1.046 0-2.042-.415-2.71-1.139a2.92 2.92 0 0 1-.644-2.93c.418-1.296 1.223-2.799 2.758-3.973.777-.594 1.718-1.086 2.852-1.429A6 6 0 0 1 12 2m0 12c-2.707 0-4.443.684-5.57 1.546-1.132.866-1.742 1.983-2.07 2.999a.92.92 0 0 0 .21.96c.26.281.708.495 1.241.495h12.377c.533 0 .98-.214 1.24-.495.24-.26.333-.58.21-.96-.328-1.016-.937-2.133-2.07-3C16.443 14.685 14.707 14 12 14m0-10a4 4 0 1 0 0 8 4 4 0 0 0 0-8" />
+              </g>
+              <text x="176.5" y="37" textAnchor="middle" fontSize="16">0</text>
+            </svg>
           </div>
         </div>
       </div>
+    </article>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className={s.footer}>
       <FooterLogo />
       <div className={s.links}>
         <img
@@ -485,7 +480,7 @@ export default function WormMain() {
           {results.map((m) => (
             <MarketCard market={m} key={m.path} />
           ))}
-          {combo && <Combo />}
+          {featured ? <AppPromo /> : combo && <Combo />}
         </section>
         {!results.length && !combo && (
           <p className={s.empty}>
